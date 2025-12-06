@@ -1,0 +1,27 @@
+{
+  "type": "module",
+  "name": "tutorial-tabs-manager",
+  "version": "1.0.0",
+  "description": "Tab Manager for Chrome Dev Docs",
+  "scripts": {
+    "dev": "extension dev",
+    "dev-firefox": "extension dev --browser=firefox --polyfill",
+    "start": "extension start",
+    "build": "extension build"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.17",
+    "@types/chrome": "^0.0.281",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "autoprefixer": "^10.4.22",
+    "extension": "latest",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^4.1.17",
+    "typescript": "^5.7.2"
+  }
+}

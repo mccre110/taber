@@ -1,0 +1,46 @@
+{
+  "name": "Browser Extension Development",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "ms-vscode.vscode-typescript-next",
+        "bradlc.vscode-tailwindcss",
+        "ms-vscode.vscode-json",
+        "ms-playwright.playwright",
+        "ms-vscode.vscode-chrome-debug",
+        "waderyan.gitblame",
+        "eamodio.gitlens"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "editor.codeActionsOnSave": {
+          "source.fixAll.eslint": "explicit"
+        },
+        "typescript.tsdk": "node_modules/typescript/lib",
+        "typescript.enablePromptUseWorkspaceTsdk": true
+      }
+    }
+  },
+  "forwardPorts": [3000, 5173, 5901, 6080, 8080],
+  "portsAttributes": {
+    "6080": {
+      "label": "noVNC",
+      "onAutoForward": "notify"
+    },
+    "5901": {
+      "label": "VNC Server",
+      "onAutoForward": "ignore"
+    }
+  },
+  "postCreateCommand": "npm install --include=dev || echo 'No package.json found, skipping npm install'",
+  "postStartCommand": "/home/node/start-vnc.sh",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/taber,type=bind",
+  "workspaceFolder": "/workspaces/taber",
+  "remoteUser": "node"
+}
