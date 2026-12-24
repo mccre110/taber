@@ -39,7 +39,7 @@ export const App: React.FC = () => {
     const loadTabsAndGroups = async () => {
       setIsLoading(true);
       try {
-        // Get current window
+        // chrome.windows.getCurrent() resolves to a Window, not an array
         const currentWindow = await chrome.windows.getCurrent();
 
         // Get all tabs in current window

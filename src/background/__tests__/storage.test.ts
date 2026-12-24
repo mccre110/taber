@@ -39,6 +39,11 @@ global.chrome = {
         return Promise.resolve();
       }),
     },
+    session: {
+      get: jest.fn().mockResolvedValue({}),
+      set: jest.fn().mockResolvedValue(undefined),
+      remove: jest.fn().mockResolvedValue(undefined),
+    },
   },
 } as any;
 

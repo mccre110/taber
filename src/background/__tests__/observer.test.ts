@@ -44,7 +44,7 @@ describe('TabObserver', () => {
       }
     );
 
-    observer = new TabObserver();
+    observer = new TabObserver({ switchDwellMs: 0 });
     observer.start();
   });
 
@@ -327,7 +327,10 @@ describe('TabObserver', () => {
 
   describe('Memory Management', () => {
     it('should enforce max event log size', () => {
-      const smallObserver = new TabObserver({ eventLogMaxSize: 5 });
+      const smallObserver = new TabObserver({
+        eventLogMaxSize: 5,
+        switchDwellMs: 0,
+      });
       smallObserver.start();
 
       // Create 10 tabs

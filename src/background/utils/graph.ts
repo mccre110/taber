@@ -221,6 +221,60 @@ export class WeightedGraph {
   }
 
   /**
+   * Average-linkage clustering: merge the two clusters whose mean pairwise
+   * score is highest, and only while that mean meets the threshold.
+   */
+  findAverageLinkageClusters(
+    threshold: number,
+    getScore: (a: number, b: number) => number,
+    canMerge?: (clusterA: number[], clusterB: number[]) => boolean
+  ): number[][] {
+    let clusters: number[][] = this.getNodeIds().map((id) => [id]);
+
+    const meanScore = (a: number[], b: number[]): number => {
+      let total = 0;
+      let count = 0;
+      for (const idA of a) {
+        for (const idB of b) {
+          total += getScore(idA, idB);
+          count++;
+        }
+      }
+      return count === 0 ? 0 : total / count;
+    };
+
+    while (clusters.length > 1) {
+      let bestI = -1;
+      let bestJ = -1;
+      let bestMean = -1;
+
+      for (let i = 0; i < clusters.length; i++) {
+        for (let j = i + 1; j < clusters.length; j++) {
+          if (canMerge && !canMerge(clusters[i], clusters[j])) {
+            continue;
+          }
+          const mean = meanScore(clusters[i], clusters[j]);
+          if (mean > bestMean) {
+            bestMean = mean;
+            bestI = i;
+            bestJ = j;
+          }
+        }
+      }
+
+      if (bestI === -1 || bestMean < threshold) {
+        break;
+      }
+
+      const merged = [...clusters[bestI], ...clusters[bestJ]];
+      clusters = clusters.filter((_, index) => index !== bestI && index !== bestJ);
+      clusters.push(merged);
+    }
+
+    return clusters;
+  }
+
+  /**
    * Creates a copy of the graph
    * @returns New WeightedGraph instance with same structure
    */

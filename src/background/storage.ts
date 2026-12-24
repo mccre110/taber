@@ -2,6 +2,7 @@
 // Storage management for cluster state and settings
 
 import { Cluster } from './types';
+import { ObserverPersistState } from './observer';
 
 export interface ClusteringSettings {
   enabled: boolean;
@@ -19,6 +20,52 @@ export const DEFAULT_SETTINGS: ClusteringSettings = {
 
 const SETTINGS_KEY = 'clusteringSettings';
 const CLUSTER_STATE_KEY = 'clusterState';
+const SESSION_STATE_KEY = 'taberSessionState';
+
+export interface GroupMappingRecord {
+  clusterId: string;
+  groupId: number;
+}
+
+export interface AppliedGroupStyle {
+  title: string;
+  color: chrome.tabGroups.ColorEnum;
+}
+
+export interface SessionState {
+  tabCreationTimes: Record<string, number>;
+  groupMappings: GroupMappingRecord[];
+  lastAppliedStyles: Record<string, AppliedGroupStyle>;
+  manualGroupAdditions: Record<string, number>;
+  manualGroupRemovals: number[];
+  observer: ObserverPersistState;
+}
+
+export const EMPTY_SESSION_STATE: SessionState = {
+  tabCreationTimes: {},
+  groupMappings: [],
+  lastAppliedStyles: {},
+  manualGroupAdditions: {},
+  manualGroupRemovals: [],
+  observer: { switchCounts: {}, lastActivatedByWindow: {} },
+};
+
+function clampSettings(settings: ClusteringSettings): ClusteringSettings {
+  const threshold = Number.isFinite(settings.threshold)
+    ? settings.threshold
+    : DEFAULT_SETTINGS.threshold;
+  const intervalSeconds = Number.isFinite(settings.intervalSeconds)
+    ? settings.intervalSeconds
+    : DEFAULT_SETTINGS.intervalSeconds;
+
+  return {
+    enabled: settings.enabled ?? DEFAULT_SETTINGS.enabled,
+    threshold: Math.max(0.3, Math.min(0.6, threshold)),
+    intervalSeconds: Math.max(30, Math.min(300, intervalSeconds)),
+    autogroupingPaused:
+      settings.autogroupingPaused ?? DEFAULT_SETTINGS.autogroupingPaused,
+  };
+}
 
 /**
  * Load settings from chrome.storage.local
@@ -31,11 +78,10 @@ export async function loadSettings(): Promise<ClusteringSettings> {
       return { ...DEFAULT_SETTINGS };
     }
 
-    // Merge with defaults to handle new settings added over time
-    return {
+    return clampSettings({
       ...DEFAULT_SETTINGS,
       ...result[SETTINGS_KEY],
-    };
+    });
   } catch (error) {
     console.error('Failed to load settings:', error);
     return { ...DEFAULT_SETTINGS };
@@ -49,12 +95,7 @@ export async function saveSettings(
   settings: ClusteringSettings
 ): Promise<void> {
   try {
-    // Validate settings
-    const validatedSettings = {
-      ...settings,
-      threshold: Math.max(0.3, Math.min(0.6, settings.threshold)),
-      intervalSeconds: Math.max(30, Math.min(300, settings.intervalSeconds)),
-    };
+    const validatedSettings = clampSettings(settings);
 
     await chrome.storage.local.set({ [SETTINGS_KEY]: validatedSettings });
     console.log('Settings saved:', validatedSettings);
@@ -107,12 +148,67 @@ export async function saveClusterState(clusters: Cluster[]): Promise<void> {
   }
 }
 
+function sessionArea(): chrome.storage.StorageArea | undefined {
+  return chrome.storage?.session;
+}
+
+/**
+ * Load worker-session state (creation times, group maps, overrides).
+ */
+export async function loadSessionState(): Promise<SessionState> {
+  try {
+    const area = sessionArea();
+    if (!area) {
+      return { ...EMPTY_SESSION_STATE };
+    }
+    const result = await area.get([SESSION_STATE_KEY]);
+    if (!result[SESSION_STATE_KEY]) {
+      return { ...EMPTY_SESSION_STATE };
+    }
+    return {
+      ...EMPTY_SESSION_STATE,
+      ...result[SESSION_STATE_KEY],
+    };
+  } catch (error) {
+    console.error('Failed to load session state:', error);
+    return { ...EMPTY_SESSION_STATE };
+  }
+}
+
+/**
+ * Persist worker-session state so a restart does not rebuild every group.
+ */
+export async function saveSessionState(state: SessionState): Promise<void> {
+  try {
+    const area = sessionArea();
+    if (!area) {
+      return;
+    }
+    await area.set({ [SESSION_STATE_KEY]: state });
+  } catch (error) {
+    console.error('Failed to save session state:', error);
+  }
+}
+
+export async function clearSessionState(): Promise<void> {
+  try {
+    const area = sessionArea();
+    if (!area) {
+      return;
+    }
+    await area.remove(SESSION_STATE_KEY);
+  } catch (error) {
+    console.error('Failed to clear session state:', error);
+  }
+}
+
 /**
  * Clear all stored data
  */
 export async function clearStorage(): Promise<void> {
   try {
     await chrome.storage.local.remove([SETTINGS_KEY, CLUSTER_STATE_KEY]);
+    await clearSessionState();
     console.log('Storage cleared');
   } catch (error) {
     console.error('Failed to clear storage:', error);

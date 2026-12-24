@@ -1,6 +1,8 @@
 // Copyright 2024
 // Keyword extraction utilities for tab title analysis
 
+import { parse as parseTld } from 'tldts';
+
 /**
  * Common stop words to filter out from titles
  */
@@ -102,6 +104,45 @@ const STOP_WORDS = new Set([
   'your',
 ]);
 
+const SITE_SUFFIX =
+  /\s+[-|–—:]\s+(youtube|google|gmail|docs|github|gitlab|stackoverflow|reddit|twitter|x|facebook|linkedin|amazon|wikipedia|medium|notion|figma|slack)\s*$/i;
+
+/**
+ * Strips a trailing site name such as " - YouTube" so it is not treated as content.
+ */
+export function stripSiteSuffix(title: string): string {
+  return title.replace(SITE_SUFFIX, '').trim();
+}
+
+function splitTitleWords(normalized: string): string[] {
+  // Segmenter is useful for scripts written without spaces. Latin titles keep
+  // hyphenated tokens such as "ci-cd" by splitting on whitespace only.
+  const needsSegmenter = /[^\u0000-\u024F\s-]/.test(normalized);
+  const Segmenter = (
+    Intl as typeof Intl & {
+      Segmenter?: new (
+        locales?: string,
+        options?: { granularity: string }
+      ) => {
+        segment: (input: string) => Iterable<{ segment: string; isWordLike?: boolean }>;
+      };
+    }
+  ).Segmenter;
+  if (needsSegmenter && Segmenter) {
+    const segmenter = new Segmenter(undefined, { granularity: 'word' });
+    const words: string[] = [];
+    for (const part of segmenter.segment(normalized)) {
+      if (part.isWordLike) {
+        words.push(part.segment);
+      }
+    }
+    if (words.length > 0) {
+      return words;
+    }
+  }
+  return normalized.split(/\s+/).filter((word) => word.length > 0);
+}
+
 /**
  * Extracts keywords from a title string
  * @param title The title to extract keywords from
@@ -116,81 +157,67 @@ export function extractKeywords(
     return [];
   }
 
-  // Convert to lowercase and normalize
-  const normalized = title
+  const withoutSuffix = stripSiteSuffix(title);
+
+  // Convert to lowercase and keep letters/numbers from any script
+  const normalized = withoutSuffix
     .toLowerCase()
-    // Remove special characters but keep spaces and hyphens
-    .replace(/[^\w\s-]/g, ' ')
-    // Replace multiple spaces with single space
+    .replace(/[^\p{L}\p{N}\s+#.-]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
-  // Split into words
-  const words = normalized.split(/\s+/);
+  const words = splitTitleWords(normalized);
 
-  // Filter and count words
   const wordCounts = new Map<string, number>();
   const wordPositions = new Map<string, number>();
 
   words.forEach((word, index) => {
-    // Skip very short words (1 char), numbers, and stop words
-    // Allow 2-char words if they're uppercase acronyms (like CI, CD, AI)
-    const isTooShort =
-      word.length < 2 || (word.length === 2 && !word.match(/^[a-z]{2}$/));
-    if (isTooShort || STOP_WORDS.has(word) || /^\d+$/.test(word)) {
+    const cleaned = word.replace(/^[-.]+|[-.]+$/g, '');
+    if (!cleaned || cleaned === '-' || cleaned === '--' || cleaned === '---') {
       return;
     }
 
-    // Track first position (earlier words are slightly more important)
-    if (!wordPositions.has(word)) {
-      wordPositions.set(word, index);
+    const isTooShort = cleaned.length < 2;
+    if (isTooShort || STOP_WORDS.has(cleaned) || /^\d+$/.test(cleaned)) {
+      return;
     }
 
-    // Count occurrences
-    wordCounts.set(word, (wordCounts.get(word) || 0) + 1);
+    if (!wordPositions.has(cleaned)) {
+      wordPositions.set(cleaned, index);
+    }
+
+    wordCounts.set(cleaned, (wordCounts.get(cleaned) || 0) + 1);
   });
 
-  // Score words using frequency and position
   const scored = Array.from(wordCounts.entries()).map(([word, count]) => {
     const position = wordPositions.get(word) || 0;
-    // Earlier words get slight boost, frequency matters more
-    const positionScore = 1 - (position / words.length) * 0.3;
+    const positionScore = 1 - (position / Math.max(words.length, 1)) * 0.3;
     const frequencyScore = count;
     const score = frequencyScore * 2 + positionScore;
     return { word, score };
   });
 
-  // Sort by score (descending) and take top N
   scored.sort((a, b) => b.score - a.score);
 
   return scored.slice(0, maxKeywords).map((item) => item.word);
 }
 
 /**
- * Calculates Jaccard similarity between two keyword sets
- * @param keywords1 First set of keywords
- * @param keywords2 Second set of keywords
- * @returns Jaccard similarity score (0-1)
+ * Calculates Jaccard similarity between two keyword sets.
+ * Empty sets score 0: missing keywords are not evidence of similarity.
  */
 export function calculateKeywordSimilarity(
   keywords1: string[],
   keywords2: string[]
 ): number {
-  if (keywords1.length === 0 && keywords2.length === 0) {
-    return 1.0; // Both empty = identical
-  }
-
   if (keywords1.length === 0 || keywords2.length === 0) {
-    return 0.0; // One empty = no similarity
+    return 0.0;
   }
 
   const set1 = new Set(keywords1);
   const set2 = new Set(keywords2);
 
-  // Intersection
   const intersection = new Set([...set1].filter((x) => set2.has(x)));
-
-  // Union
   const union = new Set([...set1, ...set2]);
 
   return intersection.size / union.size;
@@ -202,7 +229,61 @@ export function calculateKeywordSimilarity(
  */
 export interface ParsedUrl {
   domain: string;
+  hostname: string;
+  hostKey: string;
+  registrableDomain: string;
   basePath: string;
+  path: string;
+  port: string;
+  isIp: boolean;
+  resourceKey: string;
+}
+
+function stripWww(hostname: string): string {
+  return hostname.replace(/^www\./i, '');
+}
+
+function isIpHostname(hostname: string): boolean {
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname)) {
+    return true;
+  }
+  return hostname.includes(':');
+}
+
+function resourceKeyForUrl(urlObj: URL, hostKey: string): string {
+  const host = stripWww(urlObj.hostname).toLowerCase();
+
+  if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtu.be') {
+    const videoId =
+      urlObj.searchParams.get('v') ||
+      (host === 'youtu.be'
+        ? urlObj.pathname.split('/').filter(Boolean)[0]
+        : undefined);
+    if (videoId) {
+      return `youtube:${videoId}`;
+    }
+  }
+
+  if (host === 'docs.google.com') {
+    const match = urlObj.pathname.match(
+      /^\/(document|spreadsheets|presentation|forms)\/d\/([^/]+)/
+    );
+    if (match) {
+      return `gdocs:${match[1]}:${match[2]}`;
+    }
+  }
+
+  if (
+    (host === 'google.com' || host.endsWith('.google.com')) &&
+    urlObj.pathname === '/search'
+  ) {
+    const query = urlObj.searchParams.get('q');
+    if (query) {
+      return `gsearch:${query}`;
+    }
+  }
+
+  return `${hostKey}${urlObj.pathname}`;
 }
 
 /**
@@ -214,13 +295,42 @@ export interface ParsedUrl {
 export function parseUrl(url: string, depth: number = 2): ParsedUrl {
   try {
     const urlObj = new URL(url);
+    const hostname = urlObj.hostname;
+    const stripped = stripWww(hostname);
+    const port = urlObj.port;
+    const hostKey = port ? `${stripped}:${port}` : stripped;
     const pathParts = urlObj.pathname.split('/').filter((p) => p.length > 0);
+    const tld = parseTld(hostname, { allowPrivateDomains: true });
+    const isLocal =
+      stripped === 'localhost' || stripped.endsWith('.localhost');
+    const isIp = Boolean(tld.isIp) || isIpHostname(hostname) || isLocal;
+    const registrableDomain = isIp
+      ? hostKey
+      : tld.domain || stripped;
+
     return {
-      domain: urlObj.hostname,
+      domain: hostname,
+      hostname,
+      hostKey,
+      registrableDomain,
       basePath: '/' + pathParts.slice(0, depth).join('/'),
+      path: urlObj.pathname || '/',
+      port,
+      isIp,
+      resourceKey: resourceKeyForUrl(urlObj, hostKey),
     };
   } catch {
-    return { domain: '', basePath: '' };
+    return {
+      domain: '',
+      hostname: '',
+      hostKey: '',
+      registrableDomain: '',
+      basePath: '',
+      path: '',
+      port: '',
+      isIp: false,
+      resourceKey: '',
+    };
   }
 }
 
@@ -241,4 +351,17 @@ export function extractDomain(url: string): string {
  */
 export function extractBasePath(url: string, depth: number = 2): string {
   return parseUrl(url, depth).basePath;
+}
+
+/**
+ * Human-readable site name for fallback group titles.
+ */
+export function siteNameFromUrl(url: string): string {
+  const parsed = parseUrl(url);
+  const source = parsed.registrableDomain || parsed.hostKey || parsed.domain;
+  if (!source) {
+    return 'Untitled Group';
+  }
+  const label = source.split('.')[0] || source;
+  return label.charAt(0).toUpperCase() + label.slice(1);
 }

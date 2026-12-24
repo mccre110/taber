@@ -65,11 +65,13 @@ export const Settings: React.FC<SettingsProps> = ({ onClose, open = true }) => {
       const validThreshold = Math.max(0.3, Math.min(0.6, threshold));
       const validInterval = Math.max(30, Math.min(300, intervalSeconds));
 
+      const existing = await chrome.storage.local.get(['clusteringSettings']);
       const settings: ClusteringSettings = {
         enabled,
         threshold: validThreshold,
         intervalSeconds: validInterval,
-        autogroupingPaused: false, // Keep existing pause state
+        autogroupingPaused:
+          existing.clusteringSettings?.autogroupingPaused ?? false,
       };
 
       await chrome.storage.local.set({ clusteringSettings: settings });
@@ -149,7 +151,7 @@ export const Settings: React.FC<SettingsProps> = ({ onClose, open = true }) => {
                   }}
                 />
                 <p className="text-muted-foreground text-xs">
-                  Lower values create more groups (0.3 - 0.6)
+                  Higher values keep groups smaller and stricter (0.3 - 0.6)
                 </p>
               </div>
 
