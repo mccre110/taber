@@ -96,16 +96,6 @@ export function toClosedItems(
   return items.slice(0, limit);
 }
 
-export function hostOf(url: string | undefined): string {
-  if (!url) return '';
-  try {
-    const { hostname, protocol } = new URL(url);
-    return hostname.replace(/^www\./, '') || protocol.replace(':', '');
-  } catch {
-    return '';
-  }
-}
-
 /** Open tabs whose title, address or group name contains every typed word. */
 export function matchTabs(
   query: string,

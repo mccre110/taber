@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
-import { Pause, Play, RefreshCw, Settings } from 'lucide-react';
+import { Layers, Settings } from 'lucide-react';
 import { Settings as SettingsDialog } from '@/components/Settings';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { useGroupControl } from '@/hooks/useGroupControl';
+import { tabHost } from '@/lib/tabs';
+import { cn } from '@/lib/utils';
 import { ExpandableList } from './ExpandableList';
 import { Favicon } from './Favicon';
 import { SearchBox } from './SearchBox';
 import { ROW_CLASS, TabRow } from './TabRow';
 import { TaskCard } from './TaskCard';
 import { reopen } from './actions';
-import { hostOf } from './model';
 import { useNewTabData } from './useNewTabData';
 
 const SECTION_TITLE = 'mb-3 text-sm font-medium';
@@ -19,9 +22,17 @@ export const NewTab: React.FC = () => {
     useNewTabData();
   const control = useGroupControl();
   const [showSettings, setShowSettings] = useState(false);
+  const [message, setMessage] = useState('');
 
-  const togglePause = () =>
-    (control.isPaused ? control.unpause() : control.pause()).catch(() => {});
+  const run = async (action: () => Promise<void>, failure: string) => {
+    setMessage('');
+    try {
+      await action();
+    } catch {
+      // useGroupControl has already logged the error.
+      setMessage(`${failure}. Try again.`);
+    }
+  };
 
   return (
     <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-6 pb-16">
@@ -29,21 +40,37 @@ export const NewTab: React.FC = () => {
         <img src="/icons/icon-48.png" alt="" className="size-7 rounded-md" />
         <span className="font-semibold">Taber</span>
         <div className="ml-auto flex items-center gap-1">
+          <p
+            role="status"
+            className="text-muted-foreground mr-2 text-sm empty:hidden"
+          >
+            {message}
+          </p>
+          <div
+            className={cn(
+              'mr-2 flex items-center gap-2',
+              !control.isReady && 'invisible'
+            )}
+          >
+            <Label htmlFor="auto-grouping">Auto-grouping</Label>
+            <Switch
+              id="auto-grouping"
+              checked={!control.isPaused}
+              disabled={control.isLoading}
+              onCheckedChange={(on) =>
+                on
+                  ? run(control.unpause, "Couldn't resume auto-grouping")
+                  : run(control.pause, "Couldn't pause auto-grouping")
+              }
+            />
+          </div>
           <Button
             variant="ghost"
             disabled={control.isLoading}
-            onClick={() => control.regroup().catch(() => {})}
+            onClick={() => run(control.regroup, "Couldn't group tabs")}
           >
-            <RefreshCw />
-            Regroup
-          </Button>
-          <Button
-            variant="ghost"
-            disabled={control.isLoading}
-            onClick={togglePause}
-          >
-            {control.isPaused ? <Play /> : <Pause />}
-            {control.isPaused ? 'Resume grouping' : 'Pause grouping'}
+            <Layers />
+            Group tabs now
           </Button>
           <Button
             variant="ghost"
@@ -74,7 +101,7 @@ export const NewTab: React.FC = () => {
                         <Favicon url={site.url} className="size-5" />
                       </span>
                       <span className="w-full truncate text-center text-xs">
-                        {site.title || hostOf(site.url)}
+                        {site.title || tabHost(site.url)}
                       </span>
                     </a>
                   </li>
@@ -103,7 +130,7 @@ export const NewTab: React.FC = () => {
               ) : (
                 <p className="text-muted-foreground rounded-xl border border-dashed px-4 py-8 text-center text-sm">
                   {control.isPaused
-                    ? 'No groups. Grouping is paused.'
+                    ? 'No groups. Auto-grouping is paused.'
                     : 'No groups yet. Related tabs show up here once Taber groups them.'}
                 </p>
               )}
@@ -143,7 +170,7 @@ export const NewTab: React.FC = () => {
                             {item.title}
                           </span>
                           <span className="text-muted-foreground max-w-32 shrink-0 truncate text-xs">
-                            {item.tabCount > 1 ? 'Window' : hostOf(item.url)}
+                            {item.tabCount > 1 ? 'Window' : tabHost(item.url)}
                           </span>
                         </button>
                       </li>

@@ -1,11 +1,12 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowRight, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { tabHost } from '@/lib/tabs';
 import { cn } from '@/lib/utils';
 import { Favicon } from './Favicon';
-import { focusTab, goOrSearch } from './actions';
+import { goOrSearch, switchTo } from './actions';
 import { groupColor } from '@/lib/group-colors';
-import { hostOf, matchTabs, toAddress, type TaskGroup } from './model';
+import { matchTabs, toAddress, type TaskGroup } from './model';
 
 interface SearchBoxProps {
   tasks: TaskGroup[];
@@ -48,7 +49,7 @@ export const SearchBox: React.FC<SearchBoxProps> = ({ tasks, loose }) => {
 
   const choose = (index: number) => {
     const action =
-      index === 0 ? goOrSearch(text) : focusTab(matches[index - 1].tab);
+      index === 0 ? goOrSearch(text) : switchTo(matches[index - 1].tab);
     action.catch((error) => console.error('Search failed:', error));
   };
 
@@ -152,7 +153,7 @@ export const SearchBox: React.FC<SearchBoxProps> = ({ tasks, loose }) => {
                   />
                 )}
                 <span className="truncate">
-                  {task ? task.title : hostOf(tab.url)}
+                  {task ? task.title : tabHost(tab.url)}
                 </span>
               </span>
             </li>

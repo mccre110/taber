@@ -1,4 +1,5 @@
 // Browser actions behind the new tab page's links.
+import { focusTab } from '@/lib/tabs';
 import { toAddress } from './model';
 
 /**
@@ -11,11 +12,8 @@ async function leaveTo(action: () => Promise<unknown>): Promise<void> {
   if (self?.id !== undefined) await chrome.tabs.remove(self.id);
 }
 
-export async function focusTab(tab: chrome.tabs.Tab): Promise<void> {
-  await leaveTo(async () => {
-    await chrome.tabs.update(tab.id!, { active: true });
-    await chrome.windows.update(tab.windowId, { focused: true });
-  });
+export async function switchTo(tab: chrome.tabs.Tab): Promise<void> {
+  await leaveTo(() => focusTab(tab));
 }
 
 export async function reopen(sessionId: string): Promise<void> {
