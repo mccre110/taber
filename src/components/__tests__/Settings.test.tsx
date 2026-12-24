@@ -31,6 +31,11 @@ global.chrome = {
   },
 } as any;
 
+function getThresholdInput() {
+  const group = screen.getByRole('group', { name: /Clustering Threshold/ });
+  return group.querySelector('input') as HTMLInputElement;
+}
+
 describe('Settings component', () => {
   const mockOnClose = jest.fn();
 
@@ -47,8 +52,10 @@ describe('Settings component', () => {
       expect(screen.getByText('Settings')).toBeInTheDocument();
     });
 
-    expect(screen.getByLabelText('Auto-grouping Enabled')).toBeInTheDocument();
-    expect(screen.getByLabelText(/Clustering Threshold/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('switch', { name: 'Auto-grouping Enabled' })
+    ).toBeInTheDocument();
+    expect(getThresholdInput()).toBeInTheDocument();
     expect(
       screen.getByLabelText('Clustering Interval (seconds)')
     ).toBeInTheDocument();
@@ -61,17 +68,15 @@ describe('Settings component', () => {
       expect(screen.getByText('Settings')).toBeInTheDocument();
     });
 
-    const enabledCheckbox = screen.getByLabelText(
-      'Auto-grouping Enabled'
-    ) as HTMLInputElement;
-    const thresholdSlider = screen.getByLabelText(
-      /Clustering Threshold/
-    ) as HTMLInputElement;
+    const enabledSwitch = screen.getByRole('switch', {
+      name: 'Auto-grouping Enabled',
+    });
+    const thresholdSlider = getThresholdInput();
     const intervalInput = screen.getByLabelText(
       'Clustering Interval (seconds)'
     ) as HTMLInputElement;
 
-    expect(enabledCheckbox.checked).toBe(true);
+    expect(enabledSwitch).toBeChecked();
     expect(parseFloat(thresholdSlider.value)).toBe(0.4);
     expect(parseInt(intervalInput.value, 10)).toBe(60);
   });
@@ -90,17 +95,15 @@ describe('Settings component', () => {
       expect(screen.getByText('Settings')).toBeInTheDocument();
     });
 
-    const enabledCheckbox = screen.getByLabelText(
-      'Auto-grouping Enabled'
-    ) as HTMLInputElement;
-    const thresholdSlider = screen.getByLabelText(
-      /Clustering Threshold/
-    ) as HTMLInputElement;
+    const enabledSwitch = screen.getByRole('switch', {
+      name: 'Auto-grouping Enabled',
+    });
+    const thresholdSlider = getThresholdInput();
     const intervalInput = screen.getByLabelText(
       'Clustering Interval (seconds)'
     ) as HTMLInputElement;
 
-    expect(enabledCheckbox.checked).toBe(false);
+    expect(enabledSwitch).not.toBeChecked();
     expect(parseFloat(thresholdSlider.value)).toBe(0.5);
     expect(parseInt(intervalInput.value, 10)).toBe(90);
   });
@@ -112,9 +115,7 @@ describe('Settings component', () => {
       expect(screen.getByText('Settings')).toBeInTheDocument();
     });
 
-    const thresholdSlider = screen.getByLabelText(
-      /Clustering Threshold/
-    ) as HTMLInputElement;
+    const thresholdSlider = getThresholdInput();
 
     fireEvent.change(thresholdSlider, { target: { value: '0.5' } });
 
@@ -145,15 +146,15 @@ describe('Settings component', () => {
       expect(screen.getByText('Settings')).toBeInTheDocument();
     });
 
-    const enabledCheckbox = screen.getByLabelText(
-      'Auto-grouping Enabled'
-    ) as HTMLInputElement;
+    const enabledSwitch = screen.getByRole('switch', {
+      name: 'Auto-grouping Enabled',
+    });
 
-    expect(enabledCheckbox.checked).toBe(true);
+    expect(enabledSwitch).toBeChecked();
 
-    fireEvent.click(enabledCheckbox);
+    fireEvent.click(enabledSwitch);
 
-    expect(enabledCheckbox.checked).toBe(false);
+    expect(enabledSwitch).not.toBeChecked();
   });
 
   it('should save settings when Save button is clicked', async () => {
@@ -163,9 +164,7 @@ describe('Settings component', () => {
       expect(screen.getByText('Settings')).toBeInTheDocument();
     });
 
-    const thresholdSlider = screen.getByLabelText(
-      /Clustering Threshold/
-    ) as HTMLInputElement;
+    const thresholdSlider = getThresholdInput();
     const intervalInput = screen.getByLabelText(
       'Clustering Interval (seconds)'
     ) as HTMLInputElement;
@@ -205,9 +204,7 @@ describe('Settings component', () => {
       expect(screen.getByText('Settings')).toBeInTheDocument();
     });
 
-    const thresholdSlider = screen.getByLabelText(
-      /Clustering Threshold/
-    ) as HTMLInputElement;
+    const thresholdSlider = getThresholdInput();
     const saveButton = screen.getByText('Save Settings');
 
     // Manually set value outside range (simulating edge case)
@@ -268,17 +265,15 @@ describe('Settings component', () => {
     const resetButton = screen.getByText('Reset');
     fireEvent.click(resetButton);
 
-    const enabledCheckbox = screen.getByLabelText(
-      'Auto-grouping Enabled'
-    ) as HTMLInputElement;
-    const thresholdSlider = screen.getByLabelText(
-      /Clustering Threshold/
-    ) as HTMLInputElement;
+    const enabledSwitch = screen.getByRole('switch', {
+      name: 'Auto-grouping Enabled',
+    });
+    const thresholdSlider = getThresholdInput();
     const intervalInput = screen.getByLabelText(
       'Clustering Interval (seconds)'
     ) as HTMLInputElement;
 
-    expect(enabledCheckbox.checked).toBe(true);
+    expect(enabledSwitch).toBeChecked();
     expect(parseFloat(thresholdSlider.value)).toBe(0.4);
     expect(parseInt(intervalInput.value, 10)).toBe(60);
   });
@@ -290,7 +285,7 @@ describe('Settings component', () => {
       expect(screen.getByText('Settings')).toBeInTheDocument();
     });
 
-    const closeButton = screen.getByLabelText('Close');
+    const closeButton = screen.getByRole('button', { name: 'Close' });
     fireEvent.click(closeButton);
 
     expect(mockOnClose).toHaveBeenCalled();

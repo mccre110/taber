@@ -13,27 +13,34 @@
 // limitations under the License.
 
 import React from 'react';
-import { ProcessedTab } from '../types';
 import { api } from '../utils/api';
 
+export interface DisplayTab {
+  id?: number;
+  title?: string;
+  pathname?: string;
+  windowId?: number;
+}
+
 interface TabItemProps {
-  tab: ProcessedTab;
+  tab: DisplayTab;
 }
 
 export const TabItem: React.FC<TabItemProps> = ({ tab }) => {
   const handleClick = async () => {
+    if (tab.id === undefined || tab.windowId === undefined) return;
     // need to focus window as well as the active tab
     await api.tabs.update(tab.id, { active: true });
     await api.windows.update(tab.windowId, { focused: true });
   };
 
   return (
-    <li className="p-1 odd:bg-gray-200/30 even:bg-white cursor-pointer hover:bg-blue-50 transition-colors">
+    <li className="hover:bg-muted/70 cursor-pointer border-b px-3 py-2 transition-colors last:border-b-0">
       <a className="block" onClick={handleClick}>
-        <h3 className="title font-semibold text-gray-900 text-sm">
-          {tab.title}
-        </h3>
-        <p className="pathname text-xs text-gray-600 mt-0.5">{tab.pathname}</p>
+        <h3 className="title text-sm font-medium">{tab.title}</h3>
+        <p className="pathname text-muted-foreground mt-0.5 text-xs">
+          {tab.pathname}
+        </p>
       </a>
     </li>
   );

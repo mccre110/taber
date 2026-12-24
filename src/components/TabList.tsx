@@ -13,11 +13,11 @@
 // limitations under the License.
 
 import React from 'react';
-import { ProcessedTab } from '../types';
-import { TabItem } from './TabItem';
+import { TabItem, type DisplayTab } from './TabItem';
+import { Card, CardContent } from '@/components/ui/card';
 
 interface TabListProps {
-  tabs: ProcessedTab[];
+  tabs: DisplayTab[];
 }
 
 export const TabList: React.FC<TabListProps> = ({ tabs }) => {
@@ -26,10 +26,14 @@ export const TabList: React.FC<TabListProps> = ({ tabs }) => {
   }
 
   return (
-    <ul className="list-none p-0 m-0 border border-gray-200 rounded-lg overflow-hidden shadow-sm">
-      {tabs.map((tab) => (
-        <TabItem key={tab.id} tab={tab} />
-      ))}
-    </ul>
+    <Card size="sm" className="py-0">
+      <CardContent className="px-0">
+        <ul className="m-0 list-none p-0">
+          {tabs.map((tab) => (
+            <TabItem key={tab.id} tab={tab} />
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   );
 };
