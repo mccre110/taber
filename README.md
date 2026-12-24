@@ -1,14 +1,155 @@
-# Tab Manager For Chrome Dev Docs
+# Taber
 
-This Chrome extension helps you manage and group your tabs related to Google Chrome Developer documentation. It organizes tabs into a group titled "DOCS" for easier navigation and enhanced productivity.
+Taber is a Manifest V3 browser extension that groups open tabs into tasks. It watches tab titles, URLs, creation times, and switching patterns, then applies Chrome tab groups so related work stays together.
 
-Purpose of this extension is to demonstrate [chrome.tabGroups](https://developer.chrome.com/docs/extensions/reference/api/tabGroups) API to interact with the browser's tab grouping system.
+The popup is titled **Taber - Task-Aware Tab Manager**. The packaged extension name in `manifest.json` is still **Tab Manager for Chrome Dev Docs**.
 
- ## Running This Extension
+Grouping runs in the background. The popup shows current groups and tabs, and exposes regroup, pause, ungroup, and settings controls.
 
-1. Clone this repository.
-2. Load this directory in Chrome as an [unpacked extension](https://developer.chrome.com/docs/extensions/mv3/getstarted/development-basics/#load-unpacked).
-3. Open these two URLs in separate tabs:  
-   - [https://developer.chrome.com/docs/extensions](https://developer.chrome.com/docs/extensions)  
-   - [https://developer.chrome.com/docs/extensions/reference/api](https://developer.chrome.com/docs/extensions/reference/api)
-4. Click the extension icon in the Chrome toolbar, then select the "Tab Manager for Chrome Dev Docs" extension. A popup will appear having title "Google Dev Docs" and button named "Group Tabs". Click on the button to group the two tabs.
+## What it does
+
+On startup, and then on a timer, Taber:
+
+1. Collects open tabs that have an id, URL, and title.
+2. Scores every pair of tabs for similarity.
+3. Clusters tabs whose scores meet the similarity threshold.
+4. Creates or updates Chrome tab groups for clusters with two or more tabs.
+5. Saves cluster state in `chrome.storage.local`.
+
+Single-tab clusters stay ungrouped. Tabs the user manually adds to a group, or removes from a group, are respected until that tab is closed.
+
+### Similarity
+
+Each pair gets a weighted score from four signals:
+
+| Signal | Default weight | What it measures |
+| --- | --- | --- |
+| Temporal | 0.30 | How close the tabs were created. Full credit inside a 3-minute window, then exponential decay. |
+| Domain | 0.25 | Same host, shared URL path, or related subdomains. |
+| Title | 0.25 | Jaccard overlap of keywords extracted from the titles. |
+| Switch | 0.20 | How often the user switches between the two tabs. Five or more switches scores 1.0. |
+
+Default clustering threshold is **0.4**. Lower values create more groups.
+
+Group names come from the most common title keywords in the cluster (up to three words). Colors are chosen from Chrome’s tab-group palette.
+
+### Popup
+
+Open the extension icon to:
+
+- See active groups in the current window and the full tab list
+- Click a tab to focus it
+- **Re-run Grouping Now** — cluster immediately, even while paused
+- **Pause Auto-Grouping** / **Resume Auto-Grouping**
+- **Ungroup All** — remove tab groups after a confirmation prompt
+- **Settings** — enable or disable auto-grouping, set the threshold (0.3–0.6), and set the interval (30–300 seconds)
+
+Defaults: auto-grouping on, threshold `0.4`, interval `60` seconds.
+
+### Permissions and data
+
+The extension requests `tabs`, `tabGroups`, and `storage`, plus host permission for `https://developer.chrome.com/*`. Grouping uses tab titles, URLs, and activation history. Settings and cluster state stay in `chrome.storage.local` on the local browser profile.
+
+## Requirements
+
+- Node.js 18 or newer (the devcontainer uses Node 22)
+- npm
+- Chrome or Chromium for the default build
+- For end-to-end tests: a display (headed browser) and Playwright’s Chromium and Firefox builds
+
+## Install
+
+```bash
+git clone https://github.com/mccre110/taber.git
+cd taber
+npm ci
+```
+
+`npm install` also works if you are changing dependencies.
+
+## Develop
+
+Start a Chrome session with the extension loaded:
+
+```bash
+npm run dev
+```
+
+Firefox development build:
+
+```bash
+npm run dev-firefox
+```
+
+`npm start` is an alias for the Extension.js start command.
+
+## Build
+
+```bash
+npm run build
+```
+
+This writes an unpacked Chrome extension to `dist/chrome`. Load that folder from `chrome://extensions` with Developer mode enabled (**Load unpacked**).
+
+A Firefox production build writes to `dist/firefox`:
+
+```bash
+npx extension build --browser=firefox --polyfill
+```
+
+## Tests
+
+Unit tests use Jest and jsdom. They cover the background observer, similarity, clustering, group manager, storage, message handlers, and popup controls.
+
+```bash
+npm test
+npm run test:watch
+npm run test:coverage
+```
+
+End-to-end tests build the extension first, then launch a headed browser:
+
+```bash
+npx playwright install chromium firefox
+
+npm run test:e2e              # Jest e2e (settings persistence)
+npm run test:e2e:chrome       # Playwright, Chromium
+npm run test:e2e:firefox      # Playwright, Firefox
+npm run test:e2e:playwright   # Playwright, both browsers
+npm run test:e2e:all          # Jest e2e, then Playwright
+npm run test:all              # unit tests, then all e2e
+```
+
+Playwright specs live in `e2e/playwright`. The Jest e2e file is `e2e/settings-persistence.e2e.test.ts`.
+
+## Lint and format
+
+```bash
+npm run lint
+npm run lint:fix
+npm run format
+npm run format:check
+```
+
+## Project layout
+
+```
+manifest.json              Extension manifest
+popup.html                 Popup document
+src/popup.tsx              React popup entry
+src/App.tsx                Popup UI
+src/components/            Controls, settings, tab list
+src/background/index.ts    Background worker, timer, messages
+src/background/observer.ts Tab event log and switch history
+src/background/similarity.ts
+src/background/clustering.ts
+src/background/groupManager.ts
+src/background/storage.ts
+e2e/                       End-to-end tests
+```
+
+`milestone1.md` describes the original MVP. `milestone2.md` describes planned later work.
+
+## Dev container
+
+`.devcontainer` provides Node 22, Chromium, Firefox, and a headed XFCE desktop over noVNC. See [`.devcontainer/README.md`](.devcontainer/README.md).
