@@ -50,6 +50,9 @@ playwright/.cache/
 # Extension CLI build output
 .extension/
 
+# Static landing site build output
+site/dist/
+
 # Local Cursor plans
 .cursor/plans/
 

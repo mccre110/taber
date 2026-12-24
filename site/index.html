@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Taber — Task-aware Chrome tab manager</title>
+    <meta
+      name="description"
+      content="Taber is a Chrome extension that automatically groups related tabs into named Chrome tab groups using timing, domain, title keywords, and how you switch between tabs."
+    />
+    <link rel="icon" href="assets/favicon.png" type="image/png" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a class="brand" href="#top">
+          <img src="assets/icon-128.png" width="36" height="36" alt="" />
+          <span>Taber</span>
+        </a>
+        <nav aria-label="Page">
+          <a href="#how">How it works</a>
+          <a href="#controls">Controls</a>
+          <a href="#install">Install</a>
+          <a class="nav-github" href="https://github.com/mccre110/taber">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero wrap" id="top">
+        <p class="eyebrow">Chrome extension · Manifest V3</p>
+        <h1>Tabs that belong together stay together.</h1>
+        <p class="lede">
+          Taber watches how you browse and groups related tabs into Chrome tab
+          groups. It names each group from shared keywords, then keeps grouping
+          in the background while you work.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#install">Load the unpacked extension</a>
+          <a class="btn btn-ghost" href="https://github.com/mccre110/taber"
+            >View the source</a
+          >
+        </div>
+
+        <div class="mock" aria-hidden="true">
+          <div class="mock-bar">
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="mock-title">Current window</span>
+          </div>
+          <div class="mock-groups">
+            <article class="group group-blue">
+              <p class="group-name">Github Actions Workflow</p>
+              <p>4 tabs · grouped from titles, domain, and switching</p>
+            </article>
+            <article class="group group-green">
+              <p class="group-name">Travel Booking</p>
+              <p>3 tabs · opened within the same few minutes</p>
+            </article>
+            <article class="group group-orange">
+              <p class="group-name">Aws Debugging</p>
+              <p>5 tabs · same host and overlapping keywords</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section wrap" id="how">
+        <h2>How grouping works</h2>
+        <p class="section-lede">
+          A background service worker scores pairs of tabs, clusters anything
+          above the similarity threshold, and applies Chrome tab groups without
+          extra browsing-history permission.
+        </p>
+        <ul class="signal-grid">
+          <li>
+            <h3>When tabs open</h3>
+            <p>
+              Tabs created close together score higher. The default window is
+              three minutes, then the score decays.
+            </p>
+          </li>
+          <li>
+            <h3>Where they live</h3>
+            <p>
+              Shared domains and URL paths raise the score, so docs, tickets,
+              and dashboards on the same site tend to cluster.
+            </p>
+          </li>
+          <li>
+            <h3>What they say</h3>
+            <p>
+              Title keywords are extracted and compared. Group names come from
+              the top two or three keywords in the cluster.
+            </p>
+          </li>
+          <li>
+            <h3>How you switch</h3>
+            <p>
+              Repeated switches between the same pair of tabs count as a
+              relationship, even when titles look different.
+            </p>
+          </li>
+        </ul>
+        <ol class="pipeline">
+          <li>
+            <strong>Observe.</strong> Tab create, activate, update, and remove
+            events are logged locally.
+          </li>
+          <li>
+            <strong>Score.</strong> Each pair gets a weighted mix of time
+            (0.30), domain (0.25), title (0.25), and switching (0.20).
+          </li>
+          <li>
+            <strong>Cluster.</strong> Tabs above the threshold (default 0.40)
+            become a connected group.
+          </li>
+          <li>
+            <strong>Apply.</strong> Chrome tab groups are created or updated on
+            a timer (default every 60 seconds).
+          </li>
+        </ol>
+      </section>
+
+      <section class="section wrap" id="controls">
+        <h2>Popup controls</h2>
+        <p class="section-lede">
+          Click the toolbar icon for Taber. The popup lists active groups and
+          every tab in the current window, and it stays in sync as tabs change.
+        </p>
+        <div class="control-grid">
+          <article>
+            <h3>Re-run grouping now</h3>
+            <p>Runs the clustering pass immediately instead of waiting for the timer.</p>
+          </article>
+          <article>
+            <h3>Pause or resume</h3>
+            <p>Stops automatic grouping until you turn it back on. The popup shows when grouping is paused.</p>
+          </article>
+          <article>
+            <h3>Ungroup all</h3>
+            <p>Removes every tab group in the current window after a confirmation prompt.</p>
+          </article>
+          <article>
+            <h3>Settings</h3>
+            <p>
+              Turn auto-grouping on or off, set the clustering threshold from
+              0.30 to 0.60, and set the interval from 30 to 300 seconds.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section wrap privacy">
+        <h2>Stays on your machine</h2>
+        <p>
+          Taber stores clustering settings and group state in
+          <code>chrome.storage.local</code>. It asks for
+          <code>tabs</code>, <code>tabGroups</code>, and
+          <code>storage</code>. Grouping uses tab titles, URLs, timestamps, and
+          switch history already available to the extension.
+        </p>
+      </section>
+
+      <section class="section wrap" id="install">
+        <h2>Install from source</h2>
+        <p class="section-lede">
+          This repository is a Chrome extension you load unpacked. There is no
+          Chrome Web Store listing in the project yet.
+        </p>
+        <ol class="install-steps">
+          <li>
+            Clone
+            <a href="https://github.com/mccre110/taber">github.com/mccre110/taber</a>.
+          </li>
+          <li>Install dependencies with <code>npm ci</code>.</li>
+          <li>Build with <code>npm run build</code>.</li>
+          <li>
+            Open <code>chrome://extensions</code>, enable Developer mode, and
+            load the unpacked build from the output directory.
+          </li>
+          <li>
+            Open a handful of related tabs, then use
+            <strong>Re-run grouping now</strong> from the popup.
+          </li>
+        </ol>
+        <p class="dev-note">
+          For live reload during development, run <code>npm run dev</code>.
+        </p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-inner">
+        <p>Taber · task-aware tab manager for Chrome</p>
+        <a href="https://github.com/mccre110/taber">mccre110/taber</a>
+      </div>
+    </footer>
+  </body>
+</html>
