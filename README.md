@@ -151,9 +151,24 @@ src/background/clustering.ts
 src/background/groupManager.ts
 src/background/storage.ts
 e2e/                       End-to-end tests
+site/                      Landing page
 ```
 
 `milestone1.md` describes the original MVP. `milestone2.md` describes planned later work.
+
+## Landing page
+
+`site` holds the landing page, a separate Vite app built with React, Tailwind, and shadcn/ui. Its live demo imports the grouping code from `src/background`.
+
+```bash
+cd site
+npm ci
+npm run dev
+```
+
+Links, the demo video, and screenshots are set in `site/src/site.ts`. Put media files in `site/public/media` and set their `src` to replace the placeholders.
+
+`.github/workflows/pages.yml` publishes the page when changes to it reach `main`. In the repository settings, set **Pages > Source** to **GitHub Actions** first.
 
 ## Dev container
 
