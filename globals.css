@@ -1,3 +1,5 @@
 /* Tailwind CSS v4 import */
 @import "tailwindcss";
+/* The landing page has its own build. */
+@source not "./site";
 

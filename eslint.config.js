@@ -8,7 +8,7 @@ import globals from 'globals';
 
 export default [
   {
-    ignores: ['dist/**', 'node_modules/**', 'coverage/**', '*.cjs', 'popup.js'],
+    ignores: ['dist/**', 'site/dist/**', 'node_modules/**', 'coverage/**', '*.cjs', 'popup.js'],
   },
   js.configs.recommended,
   {
