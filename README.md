@@ -94,8 +94,32 @@ This writes an unpacked Chrome extension to `dist/chrome`. Load that folder from
 A Firefox production build writes to `dist/firefox`:
 
 ```bash
-npx extension build --browser=firefox --polyfill
+npm run build:firefox
 ```
+
+Zip packages for sideloading:
+
+```bash
+npm run package
+```
+
+That writes `release-assets/taber-chrome-<version>.zip` and `release-assets/taber-firefox-<version>.xpi`.
+
+## Release
+
+`.github/workflows/release.yml` builds those packages and attaches them to a GitHub release. It does not publish to the Chrome Web Store or Firefox Add-ons.
+
+Cut a release in either way:
+
+1. Push a version tag: `git tag v1.0.0 && git push origin v1.0.0`
+2. Or publish a GitHub release for an existing version tag
+
+The workflow checks out that tag, runs unit tests, stamps the tag version into the built manifests, packages Chrome and Firefox, and uploads:
+
+- `taber-chrome-<version>.zip`
+- `taber-firefox-<version>.xpi`
+
+If the tag was pushed without a GitHub release, the workflow creates one. Tags with a hyphen (`v1.0.0-rc.1`) are marked as prereleases.
 
 ## Tests
 
