@@ -44,7 +44,7 @@ const CONTROLS = [
   {
     icon: Hand,
     title: "Your moves win",
-    text: "Drag a tab into or out of a group and Taber leaves it there until you close it.",
+    text: "Drag a tab into or out of a group and automatic grouping leaves it where you put it.",
   },
   {
     icon: Pause,
@@ -187,7 +187,7 @@ export function App() {
         <Section
           id="how"
           title="Four signals decide what goes together"
-          intro="Taber scores every pair of open tabs. Pairs that score above your threshold end up in the same group, named after the words their titles share."
+          intro="Taber scores every pair of open tabs, then builds groups whose tabs match well enough on average. Each group is named after words its titles share."
         >
           <Signals />
         </Section>

@@ -13,6 +13,7 @@
 // limitations under the License.
 
 import React from 'react';
+import { Button } from '@/components/ui/button';
 
 interface GroupButtonProps {
   isGrouped: boolean;
@@ -34,12 +35,12 @@ export const GroupButton: React.FC<GroupButtonProps> = ({
   };
 
   return (
-    <button
-      className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-medium py-2 px-4 rounded-lg transition-colors duration-200 mb-4"
+    <Button
+      className="mb-4 w-full"
       onClick={onToggleGroup}
       disabled={isLoading || hasNoTabs}
     >
       {getButtonText()}
-    </button>
+    </Button>
   );
 };

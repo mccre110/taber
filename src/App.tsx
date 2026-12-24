@@ -13,9 +13,20 @@
 // limitations under the License.
 
 import React, { useState, useEffect } from 'react';
+import { Settings } from 'lucide-react';
 import { ControlPanel } from './components/ControlPanel';
 import { TabList } from './components/TabList';
-import { Settings } from './components/Settings';
+import { Settings as SettingsDialog } from './components/Settings';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
 
 export const App: React.FC = () => {
   const [tabs, setTabs] = useState<chrome.tabs.Tab[]>([]);
@@ -28,15 +39,17 @@ export const App: React.FC = () => {
     const loadTabsAndGroups = async () => {
       setIsLoading(true);
       try {
-        // Get current window
-        const [window] = await chrome.windows.getCurrent();
+        // chrome.windows.getCurrent() resolves to a Window, not an array
+        const currentWindow = await chrome.windows.getCurrent();
 
         // Get all tabs in current window
-        const allTabs = await chrome.tabs.query({ windowId: window.id });
+        const allTabs = await chrome.tabs.query({ windowId: currentWindow.id });
         setTabs(allTabs);
 
         // Get all tab groups
-        const groups = await chrome.tabGroups.query({ windowId: window.id });
+        const groups = await chrome.tabGroups.query({
+          windowId: currentWindow.id,
+        });
         setTabGroups(groups);
       } catch (error) {
         console.error('Failed to load tabs and groups:', error);
@@ -70,65 +83,82 @@ export const App: React.FC = () => {
   }, []);
 
   return (
-    <div className="w-96 p-4 bg-gray-50 min-h-screen">
-      <div className="flex justify-between items-center mb-4">
-        <h1 className="text-2xl font-bold text-gray-900">
-          Taber - Task-Aware Tab Manager
-        </h1>
-        <button
+    <div className="bg-muted/40 min-h-screen w-96 p-4">
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-base leading-tight font-semibold tracking-tight">
+            Taber - Task-Aware Tab Manager
+          </h1>
+          <p className="text-muted-foreground mt-1 text-xs">
+            Group and manage tabs in this window
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
           onClick={() => setShowSettings(true)}
-          className="px-3 py-1 text-sm bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition-colors"
           title="Open settings"
         >
-          ⚙️ Settings
-        </button>
+          <Settings />
+          Settings
+        </Button>
       </div>
 
       <ControlPanel />
 
       {isLoading ? (
-        <div className="mt-4 p-4 text-center text-gray-600">
-          Loading tabs...
-        </div>
+        <Card className="mt-4">
+          <CardContent className="text-muted-foreground py-2 text-center">
+            Loading tabs...
+          </CardContent>
+        </Card>
       ) : (
         <>
           {tabGroups.length > 0 && (
             <div className="mt-4 space-y-2">
-              <h2 className="text-lg font-semibold text-gray-800">
-                Active Groups ({tabGroups.length})
-              </h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold">Active Groups</h2>
+                <Badge variant="secondary">{tabGroups.length}</Badge>
+              </div>
               {tabGroups.map((group) => {
                 const groupTabs = tabs.filter(
                   (tab) => tab.groupId === group.id
                 );
                 return (
-                  <div
+                  <Card
                     key={group.id}
-                    className="p-3 bg-white rounded-lg shadow-sm border-l-4"
+                    size="sm"
+                    className="border-l-4"
                     style={{ borderLeftColor: group.color || '#3b82f6' }}
                   >
-                    <h3 className="font-medium text-gray-900 mb-1">
-                      {group.title || 'Unnamed Group'}
-                    </h3>
-                    <p className="text-sm text-gray-600">
-                      {groupTabs.length} tab{groupTabs.length !== 1 ? 's' : ''}
-                    </p>
-                  </div>
+                    <CardHeader>
+                      <CardTitle>{group.title || 'Unnamed Group'}</CardTitle>
+                      <CardDescription>
+                        {groupTabs.length} tab
+                        {groupTabs.length !== 1 ? 's' : ''}
+                      </CardDescription>
+                    </CardHeader>
+                  </Card>
                 );
               })}
             </div>
           )}
 
           <div className="mt-4">
-            <h2 className="text-lg font-semibold text-gray-800 mb-2">
-              All Tabs ({tabs.length})
-            </h2>
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-sm font-semibold">All Tabs</h2>
+              <Badge variant="outline">{tabs.length}</Badge>
+            </div>
+            <Separator className="mb-2" />
             <TabList tabs={tabs} />
           </div>
         </>
       )}
 
-      {showSettings && <Settings onClose={() => setShowSettings(false)} />}
+      <SettingsDialog
+        open={showSettings}
+        onClose={() => setShowSettings(false)}
+      />
     </div>
   );
 };

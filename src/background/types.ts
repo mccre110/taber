@@ -35,6 +35,10 @@ export interface TabMetadata {
   windowId: number;
   createdAt: number;
   keywords: string[];
+  /** False when the creation time was not observed (for example after a restart). */
+  createdAtKnown?: boolean;
+  pinned?: boolean;
+  openerTabId?: number;
 }
 
 export interface SimilarityScore {
@@ -56,11 +60,16 @@ export interface Cluster {
   color: chrome.tabGroups.ColorEnum;
   createdAt: number;
   updatedAt: number;
+  windowId?: number;
+  /** True when the user renamed the Chrome group; automatic naming must leave it. */
+  userNamed?: boolean;
 }
 
 export interface ObserverConfig {
   eventLogMaxAge?: number; // milliseconds, default 1 hour
   eventLogMaxSize?: number; // max events to keep, default 1000
+  /** Milliseconds a tab must stay active before a switch is counted. 0 counts immediately. */
+  switchDwellMs?: number;
 }
 
 export type EventListener = (event: TabEvent) => void;

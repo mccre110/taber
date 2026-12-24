@@ -37,8 +37,10 @@ const HISTORY: TabActivationHistory = {
   activations: new Map(),
   switchCounts: new Map([
     ["1-4", 5],
+    ["1-7", 4],
     ["4-7", 4],
     ["2-6", 4],
+    ["2-9", 4],
     ["6-9", 5],
     ["3-8", 2],
   ]),
@@ -51,8 +53,8 @@ export interface DemoGroup {
   tabs: DemoTab[]
 }
 
-// Taber picks random colors. The demo ties color to the first tab so that
-// groups keep their color while the slider moves.
+// Taber picks the least-used Chrome group color. The demo ties color to the
+// first tab instead, so groups keep their color while the slider moves.
 const COLORS: Record<number, string> = {
   1: "var(--group-blue)",
   2: "var(--group-pink)",
@@ -74,5 +76,7 @@ export function groupDemoTabs(threshold: number) {
         tabs,
       })
   }
+  groups.sort((a, b) => a.key - b.key)
+  loose.sort((a, b) => a.id - b.id)
   return { groups, loose }
 }

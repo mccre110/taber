@@ -9,21 +9,41 @@ import {
   EventListener,
 } from './types';
 
+const SWITCH_HALF_LIFE_MS = 30 * 60 * 1000;
+const DEFAULT_DWELL_MS = 1500;
+
+interface DecayedSwitch {
+  count: number;
+  updatedAt: number;
+}
+
+export interface ObserverPersistState {
+  switchCounts: Record<string, DecayedSwitch>;
+  lastActivatedByWindow: Record<string, number>;
+}
+
 export class TabObserver {
   private eventLog: TabEvent[] = [];
   private activationHistory: TabActivationHistory = {
     activations: new Map(),
     switchCounts: new Map(),
   };
+  private decayedSwitches = new Map<string, DecayedSwitch>();
   private listeners: Set<EventListener> = new Set();
-  private config: Required<ObserverConfig>;
-  private cleanupInterval: NodeJS.Timeout | null = null;
-  private lastActivatedTabId: number | null = null;
+  private config: Required<ObserverConfig> & { switchDwellMs: number };
+  private cleanupInterval: ReturnType<typeof setInterval> | null = null;
+  private lastActivatedByWindow = new Map<number, number>();
+  private pendingDwell = new Map<
+    number,
+    { tabId: number; timer: ReturnType<typeof setTimeout> }
+  >();
+  private recentlyClosed = new Set<number>();
 
   constructor(config: ObserverConfig = {}) {
     this.config = {
       eventLogMaxAge: config.eventLogMaxAge ?? 60 * 60 * 1000, // 1 hour
       eventLogMaxSize: config.eventLogMaxSize ?? 1000,
+      switchDwellMs: config.switchDwellMs ?? DEFAULT_DWELL_MS,
     };
   }
 
@@ -36,7 +56,6 @@ export class TabObserver {
     chrome.tabs.onRemoved.addListener(this.handleTabRemoved);
     chrome.tabs.onUpdated.addListener(this.handleTabUpdated);
 
-    // Start cleanup interval to prune old events
     this.cleanupInterval = setInterval(
       () => {
         this.pruneOldEvents();
@@ -58,44 +77,62 @@ export class TabObserver {
       clearInterval(this.cleanupInterval);
       this.cleanupInterval = null;
     }
+
+    for (const pending of this.pendingDwell.values()) {
+      clearTimeout(pending.timer);
+    }
+    this.pendingDwell.clear();
   }
 
-  /**
-   * Add a listener to be notified of tab events
-   */
   public addEventListener(listener: EventListener): void {
     this.listeners.add(listener);
   }
 
-  /**
-   * Remove a listener
-   */
   public removeEventListener(listener: EventListener): void {
     this.listeners.delete(listener);
   }
 
-  /**
-   * Get the full event log
-   */
   public getEventLog(): TabEvent[] {
     return [...this.eventLog];
   }
 
-  /**
-   * Get activation history
-   */
   public getActivationHistory(): TabActivationHistory {
+    this.refreshDecayedCounts();
     return {
       activations: new Map(this.activationHistory.activations),
       switchCounts: new Map(this.activationHistory.switchCounts),
     };
   }
 
-  /**
-   * Get events for a specific tab
-   */
   public getEventsForTab(tabId: number): TabEvent[] {
     return this.eventLog.filter((event) => event.tabId === tabId);
+  }
+
+  public exportPersistState(): ObserverPersistState {
+    this.refreshDecayedCounts();
+    return {
+      switchCounts: Object.fromEntries(this.decayedSwitches.entries()),
+      lastActivatedByWindow: Object.fromEntries(
+        Array.from(this.lastActivatedByWindow.entries()).map(([windowId, tabId]) => [
+          String(windowId),
+          tabId,
+        ])
+      ),
+    };
+  }
+
+  public importPersistState(state: ObserverPersistState | undefined): void {
+    if (!state) {
+      return;
+    }
+    this.decayedSwitches = new Map(Object.entries(state.switchCounts || {}));
+    this.lastActivatedByWindow = new Map(
+      Object.entries(state.lastActivatedByWindow || {}).map(([windowId, tabId]) => [
+        Number(windowId),
+        tabId,
+      ])
+    );
+    this.refreshDecayedCounts();
   }
 
   /**
@@ -105,7 +142,13 @@ export class TabObserver {
     this.eventLog = [];
     this.activationHistory.activations.clear();
     this.activationHistory.switchCounts.clear();
-    this.lastActivatedTabId = null;
+    this.decayedSwitches.clear();
+    this.lastActivatedByWindow.clear();
+    for (const pending of this.pendingDwell.values()) {
+      clearTimeout(pending.timer);
+    }
+    this.pendingDwell.clear();
+    this.recentlyClosed.clear();
   }
 
   private handleTabCreated = (tab: chrome.tabs.Tab): void => {
@@ -125,35 +168,83 @@ export class TabObserver {
   private handleTabActivated = (
     activeInfo: chrome.tabs.TabActiveInfo
   ): void => {
+    const previousTabId = this.lastActivatedByWindow.get(activeInfo.windowId);
     const event: TabEvent = {
       type: TabEventType.ACTIVATED,
       tabId: activeInfo.tabId,
       timestamp: Date.now(),
       metadata: {
         windowId: activeInfo.windowId,
-        previousTabId: this.lastActivatedTabId ?? undefined,
+        previousTabId: previousTabId ?? undefined,
       },
     };
 
-    // Track activation history
     const activations =
       this.activationHistory.activations.get(activeInfo.tabId) || [];
     activations.push(event.timestamp);
     this.activationHistory.activations.set(activeInfo.tabId, activations);
 
-    // Track switch patterns (A -> B, then B -> A)
-    if (this.lastActivatedTabId !== null) {
-      const pair = this.createTabPairKey(
-        this.lastActivatedTabId,
-        activeInfo.tabId
-      );
-      const currentCount = this.activationHistory.switchCounts.get(pair) || 0;
-      this.activationHistory.switchCounts.set(pair, currentCount + 1);
-    }
-
-    this.lastActivatedTabId = activeInfo.tabId;
+    this.scheduleSwitchCount(activeInfo.windowId, activeInfo.tabId, previousTabId);
     this.addEvent(event);
   };
+
+  private scheduleSwitchCount(
+    windowId: number,
+    tabId: number,
+    previousTabId: number | undefined
+  ): void {
+    const existing = this.pendingDwell.get(windowId);
+    if (existing) {
+      clearTimeout(existing.timer);
+      this.pendingDwell.delete(windowId);
+    }
+
+    const commit = () => {
+      this.pendingDwell.delete(windowId);
+      if (
+        previousTabId !== undefined &&
+        previousTabId !== tabId &&
+        !this.recentlyClosed.has(previousTabId)
+      ) {
+        this.incrementSwitch(previousTabId, tabId);
+      }
+      this.lastActivatedByWindow.set(windowId, tabId);
+    };
+
+    if (this.config.switchDwellMs <= 0) {
+      commit();
+      return;
+    }
+
+    const timer = setTimeout(commit, this.config.switchDwellMs);
+    this.pendingDwell.set(windowId, { tabId, timer });
+  }
+
+  private incrementSwitch(tabId1: number, tabId2: number): void {
+    const pair = this.createTabPairKey(tabId1, tabId2);
+    const now = Date.now();
+    const current = this.decayedSwitches.get(pair);
+    const decayed = current
+      ? current.count * Math.pow(0.5, (now - current.updatedAt) / SWITCH_HALF_LIFE_MS)
+      : 0;
+    const next = { count: decayed + 1, updatedAt: now };
+    this.decayedSwitches.set(pair, next);
+    this.activationHistory.switchCounts.set(pair, next.count);
+  }
+
+  private refreshDecayedCounts(): void {
+    const now = Date.now();
+    this.activationHistory.switchCounts.clear();
+    for (const [pair, value] of this.decayedSwitches.entries()) {
+      const decayed =
+        value.count * Math.pow(0.5, (now - value.updatedAt) / SWITCH_HALF_LIFE_MS);
+      if (decayed < 0.05) {
+        this.decayedSwitches.delete(pair);
+        continue;
+      }
+      this.activationHistory.switchCounts.set(pair, decayed);
+    }
+  }
 
   private handleTabRemoved = (
     tabId: number,
@@ -168,23 +259,27 @@ export class TabObserver {
       },
     };
 
-    // Clean up activation history for removed tab
+    this.recentlyClosed.add(tabId);
+    setTimeout(() => this.recentlyClosed.delete(tabId), 2000);
+
     this.activationHistory.activations.delete(tabId);
 
-    // Clean up switch counts involving this tab
     const keysToDelete: string[] = [];
-    this.activationHistory.switchCounts.forEach((_, key) => {
-      if (
-        key.includes(`-${tabId}-`) ||
-        key.startsWith(`${tabId}-`) ||
-        key.endsWith(`-${tabId}`)
-      ) {
+    this.decayedSwitches.forEach((_, key) => {
+      if (key.startsWith(`${tabId}-`) || key.endsWith(`-${tabId}`)) {
         keysToDelete.push(key);
       }
     });
-    keysToDelete.forEach((key) =>
-      this.activationHistory.switchCounts.delete(key)
-    );
+    keysToDelete.forEach((key) => {
+      this.decayedSwitches.delete(key);
+      this.activationHistory.switchCounts.delete(key);
+    });
+
+    for (const [windowId, lastTabId] of this.lastActivatedByWindow.entries()) {
+      if (lastTabId === tabId) {
+        this.lastActivatedByWindow.delete(windowId);
+      }
+    }
 
     this.addEvent(event);
   };
@@ -194,7 +289,6 @@ export class TabObserver {
     changeInfo: chrome.tabs.TabChangeInfo,
     tab: chrome.tabs.Tab
   ): void => {
-    // Only log meaningful updates (url or title changes)
     if (!changeInfo.url && !changeInfo.title) {
       return;
     }
@@ -216,12 +310,10 @@ export class TabObserver {
   private addEvent(event: TabEvent): void {
     this.eventLog.push(event);
 
-    // Enforce max size
     if (this.eventLog.length > this.config.eventLogMaxSize) {
       this.eventLog.shift();
     }
 
-    // Notify listeners
     this.listeners.forEach((listener) => {
       try {
         listener(event);
@@ -237,7 +329,6 @@ export class TabObserver {
       (event) => event.timestamp > cutoffTime
     );
 
-    // Prune old activation timestamps
     this.activationHistory.activations.forEach((timestamps, tabId) => {
       const recentTimestamps = timestamps.filter((ts) => ts > cutoffTime);
       if (recentTimestamps.length === 0) {
@@ -246,16 +337,16 @@ export class TabObserver {
         this.activationHistory.activations.set(tabId, recentTimestamps);
       }
     });
+
+    this.refreshDecayedCounts();
   }
 
   private createTabPairKey(tabId1: number, tabId2: number): string {
-    // Create a consistent key for tab pairs (order doesn't matter)
     const [a, b] = tabId1 < tabId2 ? [tabId1, tabId2] : [tabId2, tabId1];
     return `${a}-${b}`;
   }
 }
 
-// Singleton instance
 let observerInstance: TabObserver | null = null;
 
 export function getObserver(config?: ObserverConfig): TabObserver {

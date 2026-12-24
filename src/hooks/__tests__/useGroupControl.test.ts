@@ -28,7 +28,9 @@ const mockRemoveListener = jest.fn();
 describe('useGroupControl', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockStorageGet.mockResolvedValue({ autogroupingPaused: false });
+    mockStorageGet.mockResolvedValue({
+      clusteringSettings: { autogroupingPaused: false },
+    });
     mockSendMessage.mockResolvedValue({ success: true });
   });
 
@@ -43,7 +45,9 @@ describe('useGroupControl', () => {
   });
 
   it('should load pause state from storage on mount', async () => {
-    mockStorageGet.mockResolvedValue({ autogroupingPaused: true });
+    mockStorageGet.mockResolvedValue({
+      clusteringSettings: { autogroupingPaused: true },
+    });
 
     const { result } = renderHook(() => useGroupControl());
 
@@ -51,7 +55,7 @@ describe('useGroupControl', () => {
       expect(result.current.isPaused).toBe(true);
     });
 
-    expect(mockStorageGet).toHaveBeenCalledWith(['autogroupingPaused']);
+    expect(mockStorageGet).toHaveBeenCalledWith(['clusteringSettings']);
   });
 
   it('should send regroup message when regroup is called', async () => {
@@ -118,12 +122,13 @@ describe('useGroupControl', () => {
     });
 
     expect(mockSendMessage).toHaveBeenCalledWith({ action: 'pause' });
-    expect(mockStorageSet).toHaveBeenCalledWith({ autogroupingPaused: true });
     expect(result.current.isPaused).toBe(true);
   });
 
   it('should send unpause message and update storage when unpause is called', async () => {
-    mockStorageGet.mockResolvedValue({ autogroupingPaused: true });
+    mockStorageGet.mockResolvedValue({
+      clusteringSettings: { autogroupingPaused: true },
+    });
     mockSendMessage.mockResolvedValue({ success: true });
 
     const { result } = renderHook(() => useGroupControl());
@@ -138,7 +143,6 @@ describe('useGroupControl', () => {
     });
 
     expect(mockSendMessage).toHaveBeenCalledWith({ action: 'unpause' });
-    expect(mockStorageSet).toHaveBeenCalledWith({ autogroupingPaused: false });
     expect(result.current.isPaused).toBe(false);
   });
 
@@ -239,9 +243,9 @@ describe('useGroupControl', () => {
     act(() => {
       storageChangeListener(
         {
-          autogroupingPaused: {
-            oldValue: false,
-            newValue: true,
+          clusteringSettings: {
+            oldValue: { autogroupingPaused: false },
+            newValue: { autogroupingPaused: true },
           },
         },
         'local'

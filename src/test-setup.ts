@@ -1,5 +1,41 @@
 import '@testing-library/jest-dom';
 
+class ResizeObserverMock {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+globalThis.ResizeObserver =
+  ResizeObserverMock as unknown as typeof ResizeObserver;
+
+if (!HTMLElement.prototype.hasPointerCapture) {
+  HTMLElement.prototype.hasPointerCapture = () => false;
+}
+if (!HTMLElement.prototype.setPointerCapture) {
+  HTMLElement.prototype.setPointerCapture = () => {};
+}
+if (!HTMLElement.prototype.releasePointerCapture) {
+  HTMLElement.prototype.releasePointerCapture = () => {};
+}
+if (!HTMLElement.prototype.scrollIntoView) {
+  HTMLElement.prototype.scrollIntoView = () => {};
+}
+
+if (typeof window.PointerEvent === 'undefined') {
+  class PointerEventPolyfill extends MouseEvent {
+    pointerType: string;
+    constructor(type: string, params: PointerEventInit = {}) {
+      super(type, params);
+      this.pointerType = params.pointerType ?? '';
+    }
+  }
+  window.PointerEvent = PointerEventPolyfill as unknown as typeof PointerEvent;
+  globalThis.PointerEvent = window.PointerEvent;
+}
+
+const sessionStore: { [key: string]: unknown } = {};
+
 // Mock Chrome API for unit tests
 global.chrome = {
   tabs: {
@@ -27,15 +63,48 @@ global.chrome = {
   },
   tabGroups: {
     update: jest.fn(),
-    query: jest.fn(),
+    query: jest.fn().mockResolvedValue([]),
     get: jest.fn(),
     TAB_GROUP_ID_NONE: -1,
   },
   storage: {
     local: {
-      get: jest.fn(),
-      set: jest.fn(),
-      remove: jest.fn(),
+      get: jest.fn().mockResolvedValue({}),
+      set: jest.fn().mockResolvedValue(undefined),
+      remove: jest.fn().mockResolvedValue(undefined),
+    },
+    session: {
+      get: jest.fn(async (keys: string[] | string) => {
+        const result: { [key: string]: unknown } = {};
+        const keyArray = Array.isArray(keys) ? keys : [keys];
+        keyArray.forEach((key) => {
+          if (sessionStore[key] !== undefined) {
+            result[key] = sessionStore[key];
+          }
+        });
+        return result;
+      }),
+      set: jest.fn(async (items: { [key: string]: unknown }) => {
+        Object.assign(sessionStore, items);
+      }),
+      remove: jest.fn(async (keys: string | string[]) => {
+        const keyArray = Array.isArray(keys) ? keys : [keys];
+        keyArray.forEach((key) => {
+          delete sessionStore[key];
+        });
+      }),
+    },
+    onChanged: {
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+    },
+  },
+  alarms: {
+    create: jest.fn().mockResolvedValue(undefined),
+    clear: jest.fn().mockResolvedValue(true),
+    onAlarm: {
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
     },
   },
   runtime: {
@@ -51,5 +120,6 @@ global.chrome = {
   },
   windows: {
     update: jest.fn(),
+    getCurrent: jest.fn().mockResolvedValue({ id: 1 }),
   },
 } as any;

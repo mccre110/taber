@@ -44,7 +44,7 @@ describe('TabObserver', () => {
       }
     );
 
-    observer = new TabObserver();
+    observer = new TabObserver({ switchDwellMs: 0 });
     observer.start();
   });
 
@@ -154,7 +154,7 @@ describe('TabObserver', () => {
       const history = observer.getActivationHistory();
       // Should track switches between tab 1 and 2
       const switchKey = history.switchCounts.get('1-2');
-      expect(switchKey).toBeGreaterThanOrEqual(3); // 1->2, 2->1, 1->2
+      expect(switchKey).toBeGreaterThan(2.9); // 1->2, 2->1, 1->2, allowing decay
     });
 
     it('should detect multiple switches between the same tabs', () => {
@@ -166,7 +166,7 @@ describe('TabObserver', () => {
 
       const history = observer.getActivationHistory();
       const switchCount = history.switchCounts.get('1-2');
-      expect(switchCount).toBeGreaterThanOrEqual(9); // 9 switches total
+      expect(switchCount).toBeGreaterThan(8.9); // 9 switches total, allowing decay
     });
   });
 
@@ -327,7 +327,10 @@ describe('TabObserver', () => {
 
   describe('Memory Management', () => {
     it('should enforce max event log size', () => {
-      const smallObserver = new TabObserver({ eventLogMaxSize: 5 });
+      const smallObserver = new TabObserver({
+        eventLogMaxSize: 5,
+        switchDwellMs: 0,
+      });
       smallObserver.start();
 
       // Create 10 tabs

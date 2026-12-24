@@ -7,9 +7,14 @@ import {
   Cluster,
   SimilarityScore,
 } from './types';
-import { calculateSimilarityMatrix, SimilarityConfig } from './similarity';
+import {
+  calculateSimilarity,
+  calculateSimilarityMatrix,
+  SimilarityConfig,
+  pairKey,
+} from './similarity';
 import { WeightedGraph } from './utils/graph';
-import { extractKeywords } from './utils/keywords';
+import { siteNameFromUrl } from './utils/keywords';
 
 /**
  * Configuration for clustering
@@ -21,6 +26,10 @@ export interface ClusteringConfig {
   similarityConfig?: Partial<SimilarityConfig>;
   /** Precomputed pair scores; when set, the graph reuses this matrix */
   similarityMatrix?: Map<string, SimilarityScore>;
+  /** Cluster IDs that already have a Chrome group; used as a matching tie-break */
+  groupedClusterIds?: Set<string>;
+  /** Manual cannot-link pairs, keyed as "id1-id2" with id1 < id2 */
+  cannotLink?: Set<string>;
 }
 
 const DEFAULT_CONFIG: ClusteringConfig = {
@@ -42,85 +51,96 @@ const AVAILABLE_COLORS: chrome.tabGroups.ColorEnum[] = [
   'orange',
 ];
 
-// Track used colors to avoid reusing too quickly
-const usedColors = new Set<chrome.tabGroups.ColorEnum>();
-
 /**
- * Gets a random color that hasn't been used recently
- * @returns A color from the available palette
+ * Picks the least-used colour among visible groups.
  */
-function getRandomColor(): chrome.tabGroups.ColorEnum {
-  // If all colors used, reset the tracker
-  if (usedColors.size >= AVAILABLE_COLORS.length) {
-    usedColors.clear();
+export function pickLeastUsedColor(
+  used: chrome.tabGroups.ColorEnum[]
+): chrome.tabGroups.ColorEnum {
+  const counts = new Map<chrome.tabGroups.ColorEnum, number>();
+  for (const color of AVAILABLE_COLORS) {
+    counts.set(color, 0);
+  }
+  for (const color of used) {
+    counts.set(color, (counts.get(color) || 0) + 1);
   }
 
-  // Get available colors not recently used
-  const availableColors = AVAILABLE_COLORS.filter((c) => !usedColors.has(c));
-  const color =
-    availableColors[Math.floor(Math.random() * availableColors.length)];
+  let best = AVAILABLE_COLORS[0];
+  let bestCount = Number.POSITIVE_INFINITY;
+  for (const color of AVAILABLE_COLORS) {
+    const count = counts.get(color) || 0;
+    if (count < bestCount) {
+      best = color;
+      bestCount = count;
+    }
+  }
+  return best;
+}
 
-  usedColors.add(color);
-  return color;
+function capitalize(s: string): string {
+  if (!s) return s;
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 /**
- * Generates a cluster name from the keywords of tabs in the cluster
- * @param tabs Tabs in the cluster
- * @param tabMap Map of tab IDs to TabMetadata
- * @returns Generated cluster name
+ * Generates a cluster name from keywords that appear in at least half the tabs,
+ * preferring words that are rare outside the cluster. Falls back to the site name.
  */
 export function generateClusterName(
   tabIds: number[],
-  tabMap: Map<number, TabMetadata>
+  tabMap: Map<number, TabMetadata>,
+  allTabs?: TabMetadata[]
 ): string {
-  // Collect all keywords from tabs in the cluster
-  const allKeywords: string[] = [];
-  const keywordFrequency = new Map<string, number>();
+  const keywordTabCount = new Map<string, number>();
+  const globalTabCount = new Map<string, number>();
 
-  for (const tabId of tabIds) {
-    const tab = tabMap.get(tabId);
-    if (tab) {
-      for (const keyword of tab.keywords) {
-        allKeywords.push(keyword);
-        keywordFrequency.set(keyword, (keywordFrequency.get(keyword) || 0) + 1);
-      }
+  const corpus = allTabs ?? Array.from(tabMap.values());
+  for (const tab of corpus) {
+    const seen = new Set(tab.keywords);
+    for (const keyword of seen) {
+      globalTabCount.set(keyword, (globalTabCount.get(keyword) || 0) + 1);
     }
   }
 
-  if (allKeywords.length === 0) {
-    return 'Untitled Group';
+  for (const tabId of tabIds) {
+    const tab = tabMap.get(tabId);
+    if (!tab) continue;
+    const seen = new Set(tab.keywords);
+    for (const keyword of seen) {
+      keywordTabCount.set(keyword, (keywordTabCount.get(keyword) || 0) + 1);
+    }
   }
 
-  // Sort keywords by frequency, take top 2-3
-  const sortedKeywords = Array.from(keywordFrequency.entries())
-    .sort((a, b) => b[1] - a[1])
+  const minTabs = Math.max(1, Math.ceil(tabIds.length / 2));
+  const ranked = Array.from(keywordTabCount.entries())
+    .filter(([, count]) => count >= minTabs)
+    .sort((a, b) => {
+      if (b[1] !== a[1]) return b[1] - a[1];
+      const rarityA = 1 / (globalTabCount.get(a[0]) || 1);
+      const rarityB = 1 / (globalTabCount.get(b[0]) || 1);
+      if (rarityB !== rarityA) return rarityB - rarityA;
+      return a[0].localeCompare(b[0]);
+    })
     .map(([keyword]) => keyword);
 
-  // Capitalize first letter of each keyword
-  const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-  // Take top 2-3 keywords
-  const topKeywords = sortedKeywords.slice(0, 3);
-
-  if (topKeywords.length === 1) {
-    return capitalize(topKeywords[0]);
+  const topKeywords = ranked.slice(0, 3);
+  if (topKeywords.length > 0) {
+    return topKeywords.map(capitalize).join(' ');
   }
 
-  if (topKeywords.length === 2) {
-    return `${capitalize(topKeywords[0])} ${capitalize(topKeywords[1])}`;
+  const firstTab = tabIds.map((id) => tabMap.get(id)).find(Boolean);
+  if (firstTab) {
+    return siteNameFromUrl(firstTab.url);
   }
+  return 'Untitled Group';
+}
 
-  // For 3+ keywords, join with spaces
-  return topKeywords.map(capitalize).join(' ');
+function namesDiffer(a: string, b: string): boolean {
+  return a.trim().toLowerCase() !== b.trim().toLowerCase();
 }
 
 /**
  * Builds a weighted graph from tabs and their similarity scores
- * @param tabs Array of tabs
- * @param history Tab activation history
- * @param config Clustering configuration
- * @returns WeightedGraph instance
  */
 export function buildSimilarityGraph(
   tabs: TabMetadata[],
@@ -129,18 +149,15 @@ export function buildSimilarityGraph(
 ): WeightedGraph {
   const graph = new WeightedGraph();
 
-  // Add all tabs as nodes
   for (const tab of tabs) {
     graph.addNode(tab.id);
   }
 
-  // Reuse a precomputed matrix when the caller already scored every pair
   const similarityMatrix =
     config.similarityMatrix ??
     calculateSimilarityMatrix(tabs, history, config.similarityConfig);
 
-  for (const [pairKey, similarity] of similarityMatrix.entries()) {
-    // Only add edges above threshold
+  for (const [, similarity] of similarityMatrix.entries()) {
     if (similarity.score >= config.threshold) {
       graph.addEdge(similarity.tab1Id, similarity.tab2Id, similarity.score);
     }
@@ -149,12 +166,88 @@ export function buildSimilarityGraph(
   return graph;
 }
 
+function scoreLookup(
+  matrix: Map<string, SimilarityScore>
+): (a: number, b: number) => number {
+  return (a, b) => matrix.get(pairKey(a, b))?.score ?? 0;
+}
+
+function clusterWindow(
+  tabs: TabMetadata[],
+  matrix: Map<string, SimilarityScore>,
+  threshold: number,
+  cannotLink?: Set<string>
+): number[][] {
+  if (tabs.length === 0) {
+    return [];
+  }
+
+  const graph = new WeightedGraph();
+  for (const tab of tabs) {
+    graph.addNode(tab.id);
+  }
+
+  const getScore = scoreLookup(matrix);
+  const tabWindow = new Map(tabs.map((tab) => [tab.id, tab.windowId]));
+
+  return graph.findAverageLinkageClusters(threshold, getScore, (a, b) => {
+    const windowA = tabWindow.get(a[0]);
+    const windowB = tabWindow.get(b[0]);
+    if (windowA !== windowB) {
+      return false;
+    }
+    if (cannotLink) {
+      for (const idA of a) {
+        for (const idB of b) {
+          if (cannotLink.has(pairKey(idA, idB))) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  });
+}
+
+function componentsForTabs(
+  tabs: TabMetadata[],
+  history: TabActivationHistory,
+  cfg: ClusteringConfig
+): { components: number[][]; tabMap: Map<number, TabMetadata>; matrix: Map<string, SimilarityScore> } {
+  const tabMap = new Map<number, TabMetadata>();
+  for (const tab of tabs) {
+    tabMap.set(tab.id, tab);
+  }
+
+  const matrix =
+    cfg.similarityMatrix ??
+    calculateSimilarityMatrix(tabs, history, cfg.similarityConfig);
+
+  const byWindow = new Map<number, TabMetadata[]>();
+  for (const tab of tabs) {
+    const list = byWindow.get(tab.windowId) ?? [];
+    list.push(tab);
+    byWindow.set(tab.windowId, list);
+  }
+
+  const components: number[][] = [];
+  for (const windowTabs of byWindow.values()) {
+    components.push(
+      ...clusterWindow(windowTabs, matrix, cfg.threshold, cfg.cannotLink)
+    );
+  }
+
+  return { components, tabMap, matrix };
+}
+
+function visibleColors(clusters: Cluster[]): chrome.tabGroups.ColorEnum[] {
+  return clusters
+    .filter((cluster) => cluster.tabIds.length >= 2)
+    .map((cluster) => cluster.color);
+}
+
 /**
- * Clusters tabs based on similarity using graph-based approach
- * @param tabs Array of tabs to cluster
- * @param history Tab activation history
- * @param config Optional clustering configuration
- * @returns Array of clusters
+ * Clusters tabs based on similarity using average linkage, per window.
  */
 export function clusterTabs(
   tabs: TabMetadata[],
@@ -162,28 +255,20 @@ export function clusterTabs(
   config: Partial<ClusteringConfig> = {}
 ): Cluster[] {
   const cfg = { ...DEFAULT_CONFIG, ...config };
+  const { components, tabMap } = componentsForTabs(tabs, history, cfg);
 
-  // Build similarity graph
-  const graph = buildSimilarityGraph(tabs, history, cfg);
-
-  // Find connected components (clusters)
-  const components = graph.findConnectedComponents(cfg.threshold);
-
-  // Create tab ID to metadata map for efficient lookup
-  const tabMap = new Map<number, TabMetadata>();
-  for (const tab of tabs) {
-    tabMap.set(tab.id, tab);
-  }
-
-  // Convert components to Cluster objects
   const clusters: Cluster[] = [];
   const now = Date.now();
+  const used: chrome.tabGroups.ColorEnum[] = [];
 
   for (const component of components) {
-    // Skip single-tab clusters (unless we want to keep them)
-    // For now, keep all clusters including singletons
-    const clusterName = generateClusterName(component, tabMap);
-    const color = getRandomColor();
+    const clusterName = generateClusterName(component, tabMap, tabs);
+    const windowId = tabMap.get(component[0])?.windowId;
+    const color =
+      component.length >= 2 ? pickLeastUsedColor(used) : 'grey';
+    if (component.length >= 2) {
+      used.push(color);
+    }
 
     clusters.push({
       id: `cluster-${now}-${Math.random().toString(36).substring(7)}`,
@@ -192,6 +277,7 @@ export function clusterTabs(
       color,
       createdAt: now,
       updatedAt: now,
+      windowId,
     });
   }
 
@@ -199,13 +285,9 @@ export function clusterTabs(
 }
 
 /**
- * Updates existing clusters with new tabs
- * Attempts to match new tabs to existing clusters before creating new ones
- * @param existingClusters Current clusters
- * @param tabs All tabs (including new ones)
- * @param history Tab activation history
- * @param config Optional clustering configuration
- * @returns Updated clusters
+ * Updates existing clusters with new tabs.
+ * Matches by overlap from the largest pairs down, preferring clusters that
+ * already have a Chrome group.
  */
 export function updateClusters(
   existingClusters: Cluster[],
@@ -214,71 +296,96 @@ export function updateClusters(
   config: Partial<ClusteringConfig> = {}
 ): Cluster[] {
   const cfg = { ...DEFAULT_CONFIG, ...config };
+  const { components, tabMap } = componentsForTabs(tabs, history, cfg);
 
-  // Build similarity graph for all tabs
-  const graph = buildSimilarityGraph(tabs, history, cfg);
+  const pairs: Array<{
+    clusterIndex: number;
+    componentIndex: number;
+    overlap: number;
+    hasGroup: boolean;
+  }> = [];
 
-  // Find new components
-  const components = graph.findConnectedComponents(cfg.threshold);
-
-  // Create tab ID to metadata map
-  const tabMap = new Map<number, TabMetadata>();
-  for (const tab of tabs) {
-    tabMap.set(tab.id, tab);
-  }
-
-  // Try to match components to existing clusters
-  const updatedClusters: Cluster[] = [];
-  const matchedComponents = new Set<number>();
-
-  for (const cluster of existingClusters) {
-    // Find component that has most overlap with this cluster
-    let bestMatch = -1;
-    let bestOverlap = 0;
-
-    for (let i = 0; i < components.length; i++) {
-      if (matchedComponents.has(i)) continue;
-
-      const component = components[i];
-      const overlap = component.filter((tabId) =>
-        cluster.tabIds.includes(tabId)
+  for (let clusterIndex = 0; clusterIndex < existingClusters.length; clusterIndex++) {
+    const cluster = existingClusters[clusterIndex];
+    const clusterTabsSet = new Set(cluster.tabIds);
+    for (let componentIndex = 0; componentIndex < components.length; componentIndex++) {
+      const overlap = components[componentIndex].filter((tabId) =>
+        clusterTabsSet.has(tabId)
       ).length;
-
-      if (overlap > bestOverlap) {
-        bestOverlap = overlap;
-        bestMatch = i;
+      if (overlap > 0) {
+        pairs.push({
+          clusterIndex,
+          componentIndex,
+          overlap,
+          hasGroup: cfg.groupedClusterIds?.has(cluster.id) ?? false,
+        });
       }
     }
+  }
 
-    // If found a match, update the cluster
-    if (bestMatch !== -1 && bestOverlap > 0) {
-      matchedComponents.add(bestMatch);
-      const component = components[bestMatch];
+  pairs.sort((a, b) => {
+    if (b.overlap !== a.overlap) return b.overlap - a.overlap;
+    if (a.hasGroup !== b.hasGroup) return a.hasGroup ? -1 : 1;
+    return 0;
+  });
 
-      // Check if cluster composition changed significantly
-      const newTabIds = component.filter((id) => !cluster.tabIds.includes(id));
-      const shouldUpdateName =
-        newTabIds.length > 0 && newTabIds.length / component.length > 0.3;
+  const matchedClusters = new Set<number>();
+  const matchedComponents = new Set<number>();
+  const assignment = new Map<number, number>();
 
-      updatedClusters.push({
+  for (const pair of pairs) {
+    if (
+      matchedClusters.has(pair.clusterIndex) ||
+      matchedComponents.has(pair.componentIndex)
+    ) {
+      continue;
+    }
+    matchedClusters.add(pair.clusterIndex);
+    matchedComponents.add(pair.componentIndex);
+    assignment.set(pair.componentIndex, pair.clusterIndex);
+  }
+
+  const updatedClusters: Cluster[] = [];
+  const now = Date.now();
+  const kept: Cluster[] = [];
+
+  for (let i = 0; i < components.length; i++) {
+    const component = components[i];
+    const windowId = tabMap.get(component[0])?.windowId;
+    const clusterIndex = assignment.get(i);
+
+    if (clusterIndex !== undefined) {
+      const cluster = existingClusters[clusterIndex];
+      const generated = generateClusterName(component, tabMap, tabs);
+      const shouldRename =
+        !cluster.userNamed && namesDiffer(cluster.name, generated);
+
+      kept.push({
         ...cluster,
         tabIds: component,
-        name: shouldUpdateName
-          ? generateClusterName(component, tabMap)
-          : cluster.name,
-        updatedAt: Date.now(),
+        name: shouldRename ? generated : cluster.name,
+        updatedAt: now,
+        windowId,
       });
     }
   }
 
-  // Add unmatched components as new clusters
-  const now = Date.now();
+  const used = visibleColors(kept);
+
+  for (const cluster of kept) {
+    updatedClusters.push(cluster);
+  }
+
   for (let i = 0; i < components.length; i++) {
     if (matchedComponents.has(i)) continue;
 
     const component = components[i];
-    const clusterName = generateClusterName(component, tabMap);
-    const color = getRandomColor();
+    const clusterName = generateClusterName(component, tabMap, tabs);
+    const color =
+      component.length >= 2 ? pickLeastUsedColor(used) : 'grey';
+    if (component.length >= 2) {
+      used.push(color);
+    }
 
     updatedClusters.push({
       id: `cluster-${now}-${Math.random().toString(36).substring(7)}`,
@@ -287,6 +394,7 @@ export function updateClusters(
       color,
       createdAt: now,
       updatedAt: now,
+      windowId: tabMap.get(component[0])?.windowId,
     });
   }
 
@@ -294,13 +402,8 @@ export function updateClusters(
 }
 
 /**
- * Finds the best cluster for a new tab
- * @param tabId ID of the new tab
- * @param clusters Existing clusters
- * @param allTabs All tabs including the new one
- * @param history Tab activation history
- * @param config Optional clustering configuration
- * @returns Cluster ID if match found, undefined otherwise
+ * Finds the best cluster for a new tab by averaging similarity to every tab
+ * in the cluster, including pairs below the threshold.
  */
 export function findClusterForTab(
   tabId: number,
@@ -314,7 +417,6 @@ export function findClusterForTab(
   const newTab = allTabs.find((t) => t.id === tabId);
   if (!newTab) return undefined;
 
-  // Calculate similarity to all tabs in each cluster
   let bestClusterId: string | undefined;
   let bestScore = cfg.threshold;
 
@@ -325,10 +427,8 @@ export function findClusterForTab(
     for (const existingTabId of cluster.tabIds) {
       const existingTab = allTabs.find((t) => t.id === existingTabId);
       if (!existingTab) continue;
+      if (existingTab.windowId !== newTab.windowId) continue;
 
-      // Import calculateSimilarity from similarity module
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { calculateSimilarity } = require('./similarity');
       const similarity = calculateSimilarity(
         newTab,
         existingTab,
@@ -336,13 +436,10 @@ export function findClusterForTab(
         cfg.similarityConfig
       );
 
-      if (similarity.score >= cfg.threshold) {
-        totalScore += similarity.score;
-        count++;
-      }
+      totalScore += similarity.score;
+      count++;
     }
 
-    // Average similarity to cluster
     if (count > 0) {
       const avgScore = totalScore / count;
       if (avgScore > bestScore) {

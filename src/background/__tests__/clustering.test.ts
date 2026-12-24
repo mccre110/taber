@@ -177,7 +177,7 @@ describe('Clustering Engine', () => {
       const tabMap = new Map(tabs.map((t) => [t.id, t]));
       const name = generateClusterName([1, 2], tabMap);
 
-      expect(name).toBe('Untitled Group');
+      expect(name.toLowerCase()).toContain('example');
     });
 
     test('should prioritize most frequent keywords', () => {
