@@ -33,24 +33,23 @@ RUN mkdir -p /opt/noVNC/utils/websockify \
     && wget -qO- https://github.com/novnc/websockify/archive/refs/tags/v0.11.0.tar.gz | tar xz --strip 1 -C /opt/noVNC/utils/websockify \
     && ln -s /opt/noVNC/vnc.html /opt/noVNC/index.html
 
-# Set up VNC password for node user
-RUN mkdir -p /home/node/.vnc \
-    && echo "password" | vncpasswd -f > /home/node/.vnc/passwd \
-    && chmod 600 /home/node/.vnc/passwd \
-    && chown -R node:node /home/node/.vnc
-
-# Create VNC startup script (must not exit early - don't background startxfce4)
-RUN printf '%s\n' \
-    '#!/bin/bash' \
-    '[ -f $HOME/.Xresources ] && xrdb $HOME/.Xresources' \
-    'exec startxfce4' \
-    > /home/node/.vnc/xstartup \
-    && chmod +x /home/node/.vnc/xstartup \
-    && chown node:node /home/node/.vnc/xstartup
+# TigerVNC on Trixie uses ~/.config/tigervnc and cannot migrate a precreated ~/.vnc
+RUN mkdir -p /home/node/.config/tigervnc \
+    && echo "password" | vncpasswd -f > /home/node/.config/tigervnc/passwd \
+    && chmod 600 /home/node/.config/tigervnc/passwd \
+    && printf '%s\n' \
+        '#!/bin/bash' \
+        '[ -f $HOME/.Xresources ] && xrdb $HOME/.Xresources' \
+        'exec startxfce4' \
+        > /home/node/.config/tigervnc/xstartup \
+    && chmod +x /home/node/.config/tigervnc/xstartup \
+    && ln -sfn /home/node/.config/tigervnc /home/node/.vnc \
+    && chown -R node:node /home/node/.config /home/node/.vnc
 
 # Create startup script for VNC and noVNC
 RUN printf '%s\n' \
     '#!/bin/bash' \
+    'set -euo pipefail' \
     'export DISPLAY=:1' \
     'export USER="${USER:-node}"' \
     'export HOME="${HOME:-/home/node}"' \
@@ -60,6 +59,7 @@ RUN printf '%s\n' \
     '  vncserver :1 -geometry 1920x1080 -depth 24 -localhost no' \
     'fi' \
     'sleep 2' \
+    'xdpyinfo -display :1 >/dev/null' \
     'if ! pgrep -f "novnc_proxy" >/dev/null 2>&1; then' \
     '  nohup /opt/noVNC/utils/novnc_proxy --vnc localhost:5901 --listen 6080 > /tmp/novnc.log 2>&1 &' \
     'fi' \

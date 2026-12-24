@@ -41,4 +41,16 @@ temp/
 coverage/
 .nyc_output/
 
+# Test artifacts
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+
+# Extension CLI build output
+.extension/
+
+# Local Cursor plans
+.cursor/plans/
+
 

@@ -40,7 +40,8 @@ Once you're connected to the desktop:
 ### Desktop not showing?
 Check the VNC log:
 ```bash
-cat /tmp/vnc.log
+ls ~/.config/tigervnc/*.log
+cat ~/.config/tigervnc/*.log
 ```
 
 ### Restart VNC server:
