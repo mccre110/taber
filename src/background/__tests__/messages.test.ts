@@ -114,6 +114,20 @@ describe('Background Message Handlers', () => {
     expect(sendResponse).toHaveBeenCalledWith({ success: true });
   });
 
+  it('should turn a disabled auto-grouping setting back on when unpaused', async () => {
+    const sendResponse = jest.fn();
+
+    messageHandler({ action: 'unpause' }, {}, sendResponse);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      clusteringSettings: expect.objectContaining({
+        enabled: true,
+        autogroupingPaused: false,
+      }),
+    });
+  });
+
   it('should respond to getPauseState message', async () => {
     const sendResponse = jest.fn();
 

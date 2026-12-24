@@ -3,174 +3,134 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { ControlPanel } from '../ControlPanel';
+import { useGroupControl } from '../../hooks/useGroupControl';
 
-// Mock the useGroupControl hook
 jest.mock('../../hooks/useGroupControl', () => ({
   useGroupControl: jest.fn(),
 }));
 
-// Mock window.confirm
-global.confirm = jest.fn();
-
-import { useGroupControl } from '../../hooks/useGroupControl';
-
 describe('ControlPanel', () => {
-  const mockRegroup = jest.fn();
-  const mockPause = jest.fn();
-  const mockUnpause = jest.fn();
-  const mockUngroupAll = jest.fn();
+  const regroup = jest.fn();
+  const pause = jest.fn();
+  const unpause = jest.fn();
+  const ungroupAll = jest.fn();
+
+  const mockControl = (state = {}) =>
+    (useGroupControl as jest.Mock).mockReturnValue({
+      isReady: true,
+      isPaused: false,
+      isLoading: false,
+      regroup,
+      pause,
+      unpause,
+      ungroupAll,
+      ...state,
+    });
+
+  const autoGrouping = () =>
+    screen.getByRole('switch', { name: 'Auto-grouping' });
+  const groupButton = () =>
+    screen.getByRole('button', { name: 'Group tabs now' });
+  const ungroupButton = () =>
+    screen.getByRole('button', { name: 'Ungroup all' });
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (useGroupControl as jest.Mock).mockReturnValue({
-      isPaused: false,
-      isLoading: false,
-      regroup: mockRegroup,
-      pause: mockPause,
-      unpause: mockUnpause,
-      ungroupAll: mockUngroupAll,
-    });
-    (global.confirm as jest.Mock).mockReturnValue(true);
+    [regroup, pause, unpause, ungroupAll].forEach((mock) =>
+      mock.mockResolvedValue(undefined)
+    );
+    (chrome.tabGroups.query as jest.Mock).mockResolvedValue([{ id: 1 }]);
+    mockControl();
   });
 
-  it('should render all control buttons', () => {
+  it('should pause when the switch is turned off', async () => {
     render(<ControlPanel />);
+    expect(autoGrouping()).toBeChecked();
 
-    expect(screen.getByText(/Re-run Grouping Now/i)).toBeInTheDocument();
-    expect(screen.getByText(/Pause Auto-Grouping/i)).toBeInTheDocument();
-    expect(screen.getByText(/Ungroup All/i)).toBeInTheDocument();
+    fireEvent.click(autoGrouping());
+
+    await waitFor(() => expect(pause).toHaveBeenCalledTimes(1));
+    expect(unpause).not.toHaveBeenCalled();
   });
 
-  it('should call regroup when "Re-run Grouping Now" button is clicked', async () => {
-    mockRegroup.mockResolvedValue(undefined);
+  it('should resume when the switch is turned on', async () => {
+    mockControl({ isPaused: true });
     render(<ControlPanel />);
+    expect(autoGrouping()).not.toBeChecked();
+    expect(screen.getByText(/^Paused/)).toBeInTheDocument();
 
-    const regroupButton = screen.getByText(/Re-run Grouping Now/i);
-    fireEvent.click(regroupButton);
+    fireEvent.click(autoGrouping());
 
-    await waitFor(() => {
-      expect(mockRegroup).toHaveBeenCalledTimes(1);
-    });
+    await waitFor(() => expect(unpause).toHaveBeenCalledTimes(1));
   });
 
-  it('should call pause when "Pause Auto-Grouping" button is clicked', async () => {
-    mockPause.mockResolvedValue(undefined);
+  it('should regroup without a message when groups exist', async () => {
     render(<ControlPanel />);
 
-    const pauseButton = screen.getByText(/Pause Auto-Grouping/i);
-    fireEvent.click(pauseButton);
+    fireEvent.click(groupButton());
 
-    await waitFor(() => {
-      expect(mockPause).toHaveBeenCalledTimes(1);
-    });
+    await waitFor(() => expect(chrome.tabGroups.query).toHaveBeenCalled());
+    expect(regroup).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
-  it('should call unpause when "Resume Auto-Grouping" button is clicked and paused', async () => {
-    (useGroupControl as jest.Mock).mockReturnValue({
-      isPaused: true,
-      isLoading: false,
-      regroup: mockRegroup,
-      pause: mockPause,
-      unpause: mockUnpause,
-      ungroupAll: mockUngroupAll,
-    });
-    mockUnpause.mockResolvedValue(undefined);
+  it('should say so when regrouping finds no groups', async () => {
+    (chrome.tabGroups.query as jest.Mock).mockResolvedValue([]);
     render(<ControlPanel />);
 
-    const resumeButton = screen.getByText(/Resume Auto-Grouping/i);
-    fireEvent.click(resumeButton);
-
-    await waitFor(() => {
-      expect(mockUnpause).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  it('should show confirmation and call ungroupAll when "Ungroup All" is clicked', async () => {
-    mockUngroupAll.mockResolvedValue(undefined);
-    render(<ControlPanel />);
-
-    const ungroupButton = screen.getByText(/Ungroup All/i);
-    fireEvent.click(ungroupButton);
-
-    await waitFor(() => {
-      expect(global.confirm).toHaveBeenCalledWith(
-        expect.stringContaining('Are you sure')
-      );
-      expect(mockUngroupAll).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  it('should not call ungroupAll if confirmation is cancelled', async () => {
-    (global.confirm as jest.Mock).mockReturnValue(false);
-    render(<ControlPanel />);
-
-    const ungroupButton = screen.getByText(/Ungroup All/i);
-    fireEvent.click(ungroupButton);
-
-    await waitFor(() => {
-      expect(global.confirm).toHaveBeenCalled();
-    });
-
-    expect(mockUngroupAll).not.toHaveBeenCalled();
-  });
-
-  it('should disable buttons when loading', () => {
-    (useGroupControl as jest.Mock).mockReturnValue({
-      isPaused: false,
-      isLoading: true,
-      regroup: mockRegroup,
-      pause: mockPause,
-      unpause: mockUnpause,
-      ungroupAll: mockUngroupAll,
-    });
-    render(<ControlPanel />);
-
-    const allButtons = screen.getAllByRole('button');
-    // All buttons should be disabled when loading
-    allButtons.forEach((button) => {
-      expect(button).toBeDisabled();
-    });
-    // Check that "Processing..." text appears (for regroup button)
-    expect(screen.getAllByText(/Processing.../i).length).toBeGreaterThan(0);
-  });
-
-  it('should show pause warning when paused', () => {
-    (useGroupControl as jest.Mock).mockReturnValue({
-      isPaused: true,
-      isLoading: false,
-      regroup: mockRegroup,
-      pause: mockPause,
-      unpause: mockUnpause,
-      ungroupAll: mockUngroupAll,
-    });
-    render(<ControlPanel />);
-
-    expect(screen.getByText(/Auto-grouping is paused/i)).toBeInTheDocument();
-  });
-
-  it('should not show pause warning when not paused', () => {
-    render(<ControlPanel />);
+    fireEvent.click(groupButton());
 
     expect(
-      screen.queryByText(/Auto-grouping is paused/i)
-    ).not.toBeInTheDocument();
+      await screen.findByText('No tabs are similar enough to group.')
+    ).toBeInTheDocument();
   });
 
-  it('should handle regroup error gracefully', async () => {
+  it('should show a message when regrouping fails', async () => {
     const consoleError = jest.spyOn(console, 'error').mockImplementation();
-    mockRegroup.mockRejectedValue(new Error('Regroup failed'));
+    regroup.mockRejectedValue(new Error('Regroup failed'));
     render(<ControlPanel />);
 
-    const regroupButton = screen.getByText(/Re-run Grouping Now/i);
-    fireEvent.click(regroupButton);
+    fireEvent.click(groupButton());
 
-    await waitFor(() => {
-      expect(consoleError).toHaveBeenCalledWith(
-        'Failed to regroup tabs:',
-        expect.any(Error)
-      );
-    });
-
+    expect(
+      await screen.findByText("Couldn't group tabs. Try again.")
+    ).toBeInTheDocument();
     consoleError.mockRestore();
+  });
+
+  it('should ungroup all only after confirmation', async () => {
+    render(<ControlPanel />);
+
+    fireEvent.click(ungroupButton());
+    const dialog = await screen.findByRole('alertdialog');
+    expect(ungroupAll).not.toHaveBeenCalled();
+    expect(dialog).toHaveTextContent('will group them again');
+
+    fireEvent.click(ungroupButton());
+    await waitFor(() => expect(ungroupAll).toHaveBeenCalledTimes(1));
+  });
+
+  it('should not ungroup when the confirmation is cancelled', async () => {
+    mockControl({ isPaused: true });
+    render(<ControlPanel />);
+
+    fireEvent.click(ungroupButton());
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).not.toHaveTextContent('will group them again');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    );
+    expect(ungroupAll).not.toHaveBeenCalled();
+  });
+
+  it('should disable the controls while loading', () => {
+    mockControl({ isLoading: true });
+    render(<ControlPanel />);
+
+    expect(groupButton()).toBeDisabled();
+    expect(ungroupButton()).toBeDisabled();
+    expect(autoGrouping()).toHaveAttribute('aria-disabled', 'true');
   });
 });

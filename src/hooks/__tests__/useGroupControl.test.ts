@@ -146,6 +146,19 @@ describe('useGroupControl', () => {
     expect(result.current.isPaused).toBe(false);
   });
 
+  it('should show as paused when the older "enabled" setting is off', async () => {
+    mockStorageGet.mockResolvedValue({
+      clusteringSettings: { enabled: false, autogroupingPaused: false },
+    });
+
+    const { result } = renderHook(() => useGroupControl());
+
+    await waitFor(() => {
+      expect(result.current.isReady).toBe(true);
+    });
+    expect(result.current.isPaused).toBe(true);
+  });
+
   it('should send ungroupAll message when ungroupAll is called', async () => {
     mockSendMessage.mockResolvedValue({ success: true });
     mockStorageGet.mockResolvedValue({});
