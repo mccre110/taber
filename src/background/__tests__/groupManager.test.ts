@@ -1,0 +1,470 @@
+// Copyright 2024
+// Unit tests for Group Manager
+
+import {
+  applyGroups,
+  ungroupAll,
+  getGroupMapping,
+  clearGroupMapping,
+} from '../groupManager';
+import { Cluster } from '../types';
+
+// Mock Chrome APIs
+const mockTabs: Map<number, chrome.tabs.Tab> = new Map();
+const mockGroups: Map<number, chrome.tabGroups.TabGroup> = new Map();
+let nextGroupId = 1;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockTabs.clear();
+  mockGroups.clear();
+  nextGroupId = 1;
+  clearGroupMapping();
+
+  // Mock chrome.tabs.query
+  (chrome.tabs.query as jest.Mock).mockImplementation(
+    async (queryInfo?: chrome.tabs.QueryInfo) => {
+      const tabs = Array.from(mockTabs.values());
+      if (!queryInfo) return tabs;
+
+      return tabs.filter((tab) => {
+        if (queryInfo.groupId !== undefined) {
+          return tab.groupId === queryInfo.groupId;
+        }
+        return true;
+      });
+    }
+  );
+
+  // Mock chrome.tabs.get
+  (chrome.tabs.get as jest.Mock).mockImplementation(async (tabId: number) => {
+    const tab = mockTabs.get(tabId);
+    if (!tab) {
+      throw new Error(`Tab ${tabId} not found`);
+    }
+    return tab;
+  });
+
+  // Mock chrome.tabs.group
+  (chrome.tabs.group as jest.Mock).mockImplementation(
+    async (options: chrome.tabs.GroupOptions) => {
+      const groupId = options.groupId ?? nextGroupId++;
+
+      // Update tabs with new group ID
+      const tabIds = options.tabIds || [];
+      for (const tabId of tabIds) {
+        const tab = mockTabs.get(tabId);
+        if (tab) {
+          tab.groupId = groupId;
+        }
+      }
+
+      // Create group if it doesn't exist
+      if (!mockGroups.has(groupId)) {
+        mockGroups.set(groupId, {
+          id: groupId,
+          collapsed: false,
+          color: 'grey' as chrome.tabGroups.ColorEnum,
+          title: '',
+          windowId: 1,
+        });
+      }
+
+      return groupId;
+    }
+  );
+
+  // Mock chrome.tabs.ungroup
+  (chrome.tabs.ungroup as jest.Mock).mockImplementation(
+    async (tabIds: number | number[]) => {
+      const ids = Array.isArray(tabIds) ? tabIds : [tabIds];
+      for (const tabId of ids) {
+        const tab = mockTabs.get(tabId);
+        if (tab) {
+          tab.groupId = chrome.tabGroups.TAB_GROUP_ID_NONE;
+        }
+      }
+    }
+  );
+
+  // Mock chrome.tabGroups.update
+  (chrome.tabGroups.update as jest.Mock).mockImplementation(
+    async (
+      groupId: number,
+      updateProperties: chrome.tabGroups.UpdateProperties
+    ) => {
+      const group = mockGroups.get(groupId);
+      if (!group) {
+        throw new Error(`Group ${groupId} not found`);
+      }
+
+      if (updateProperties.title !== undefined) {
+        group.title = updateProperties.title;
+      }
+      if (updateProperties.color !== undefined) {
+        group.color = updateProperties.color;
+      }
+      if (updateProperties.collapsed !== undefined) {
+        group.collapsed = updateProperties.collapsed;
+      }
+
+      return group;
+    }
+  );
+
+  // Mock chrome.tabGroups.get
+  (chrome.tabGroups.get as jest.Mock).mockImplementation(
+    async (groupId: number) => {
+      const group = mockGroups.get(groupId);
+      if (!group) {
+        throw new Error(`Group ${groupId} not found`);
+      }
+      return group;
+    }
+  );
+});
+
+/**
+ * Helper to create a mock tab
+ */
+function createMockTab(
+  id: number,
+  url: string,
+  title: string,
+  groupId?: number
+): chrome.tabs.Tab {
+  const tab: chrome.tabs.Tab = {
+    id,
+    url,
+    title,
+    index: id - 1,
+    pinned: false,
+    highlighted: false,
+    windowId: 1,
+    active: false,
+    incognito: false,
+    selected: false,
+    discarded: false,
+    autoDiscardable: true,
+    groupId: groupId ?? chrome.tabGroups.TAB_GROUP_ID_NONE,
+  };
+  mockTabs.set(id, tab);
+  return tab;
+}
+
+/**
+ * Helper to create a test cluster
+ */
+function createCluster(
+  id: string,
+  tabIds: number[],
+  name: string,
+  color: chrome.tabGroups.ColorEnum
+): Cluster {
+  return {
+    id,
+    tabIds,
+    name,
+    color,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+}
+
+describe('Group Manager', () => {
+  describe('applyGroups', () => {
+    it('should create new groups for clusters with 2+ tabs', async () => {
+      // Create tabs
+      createMockTab(1, 'https://github.com/repo1', 'Repo 1');
+      createMockTab(2, 'https://github.com/repo2', 'Repo 2');
+      createMockTab(3, 'https://github.com/repo3', 'Repo 3');
+
+      // Create cluster
+      const clusters: Cluster[] = [
+        createCluster('cluster1', [1, 2, 3], 'GitHub', 'blue'),
+      ];
+
+      await applyGroups(clusters);
+
+      // Verify tabs were grouped
+      expect(chrome.tabs.group).toHaveBeenCalledWith({
+        tabIds: [1, 2, 3],
+      });
+
+      // Verify group properties were set
+      expect(chrome.tabGroups.update).toHaveBeenCalledWith(expect.any(Number), {
+        title: 'GitHub',
+        color: 'blue',
+      });
+    });
+
+    it('should not create groups for single-tab clusters', async () => {
+      // Create tabs
+      createMockTab(1, 'https://github.com/repo1', 'Repo 1');
+      createMockTab(2, 'https://aws.amazon.com', 'AWS');
+
+      // Create clusters (single tabs)
+      const clusters: Cluster[] = [
+        createCluster('cluster1', [1], 'GitHub', 'blue'),
+        createCluster('cluster2', [2], 'AWS', 'red'),
+      ];
+
+      await applyGroups(clusters);
+
+      // Verify no groups were created
+      expect(chrome.tabs.group).not.toHaveBeenCalled();
+    });
+
+    it('should update existing groups instead of creating new ones', async () => {
+      // Create tabs
+      createMockTab(1, 'https://github.com/repo1', 'Repo 1');
+      createMockTab(2, 'https://github.com/repo2', 'Repo 2');
+      createMockTab(3, 'https://github.com/repo3', 'Repo 3');
+
+      // Create initial cluster and apply
+      const cluster1 = createCluster('cluster1', [1, 2], 'GitHub', 'blue');
+      await applyGroups([cluster1]);
+
+      // Clear mocks
+      jest.clearAllMocks();
+
+      // Update cluster with new tab
+      const cluster2 = createCluster(
+        'cluster1',
+        [1, 2, 3],
+        'GitHub Projects',
+        'green'
+      );
+      await applyGroups([cluster2]);
+
+      // Verify existing group was updated (not created)
+      expect(chrome.tabs.group).toHaveBeenCalledWith({
+        groupId: 1,
+        tabIds: [3],
+      });
+
+      // Verify group properties were updated
+      expect(chrome.tabGroups.update).toHaveBeenCalledWith(1, {
+        title: 'GitHub Projects',
+        color: 'green',
+      });
+    });
+
+    it('should ungroup tabs removed from clusters', async () => {
+      // Create tabs - initially all ungrouped
+      createMockTab(1, 'https://github.com/repo1', 'Repo 1');
+      createMockTab(2, 'https://github.com/repo2', 'Repo 2');
+      createMockTab(3, 'https://github.com/repo3', 'Repo 3');
+
+      // First apply cluster with all 3 tabs
+      const cluster1 = createCluster('cluster1', [1, 2, 3], 'GitHub', 'blue');
+      await applyGroups([cluster1]);
+
+      // Clear mocks
+      jest.clearAllMocks();
+
+      // Now update cluster to only have 2 tabs (tab 3 should be ungrouped)
+      const cluster2 = createCluster('cluster1', [1, 2], 'GitHub', 'blue');
+      await applyGroups([cluster2]);
+
+      // Verify tab 3 was ungrouped
+      expect(chrome.tabs.ungroup).toHaveBeenCalledWith([3]);
+    });
+
+    it('should handle tabs that no longer exist', async () => {
+      // Create tabs
+      createMockTab(1, 'https://github.com/repo1', 'Repo 1');
+      createMockTab(2, 'https://github.com/repo2', 'Repo 2');
+
+      // Create cluster with a tab that doesn't exist
+      const cluster = createCluster('cluster1', [1, 2, 999], 'GitHub', 'blue');
+
+      // Should not throw error
+      await expect(applyGroups([cluster])).resolves.not.toThrow();
+
+      // Verify only existing tabs were grouped
+      expect(chrome.tabs.group).toHaveBeenCalledWith({
+        tabIds: [1, 2],
+      });
+    });
+
+    it('should skip clusters where tabs were closed', async () => {
+      // Create tabs
+      createMockTab(1, 'https://github.com/repo1', 'Repo 1');
+
+      // Create cluster with tabs that don't exist
+      const cluster = createCluster('cluster1', [998, 999], 'GitHub', 'blue');
+
+      await applyGroups([cluster]);
+
+      // Verify no groups were created (not enough valid tabs)
+      expect(chrome.tabs.group).not.toHaveBeenCalled();
+    });
+
+    it('should create multiple groups for multiple clusters', async () => {
+      // Create tabs
+      createMockTab(1, 'https://github.com/repo1', 'Repo 1');
+      createMockTab(2, 'https://github.com/repo2', 'Repo 2');
+      createMockTab(3, 'https://aws.amazon.com/s3', 'S3');
+      createMockTab(4, 'https://aws.amazon.com/ec2', 'EC2');
+
+      // Create clusters
+      const clusters: Cluster[] = [
+        createCluster('cluster1', [1, 2], 'GitHub', 'blue'),
+        createCluster('cluster2', [3, 4], 'AWS', 'red'),
+      ];
+
+      await applyGroups(clusters);
+
+      // Verify both groups were created
+      expect(chrome.tabs.group).toHaveBeenCalledTimes(2);
+      expect(chrome.tabGroups.update).toHaveBeenCalledTimes(2);
+    });
+
+    it('should ungroup orphaned tabs not in any cluster', async () => {
+      // Create tabs (some grouped, some not)
+      createMockTab(1, 'https://github.com/repo1', 'Repo 1', 1);
+      createMockTab(2, 'https://github.com/repo2', 'Repo 2', 1);
+      createMockTab(3, 'https://example.com', 'Example', 1);
+      createMockTab(4, 'https://test.com', 'Test');
+
+      // Create group
+      mockGroups.set(1, {
+        id: 1,
+        collapsed: false,
+        color: 'blue',
+        title: 'GitHub',
+        windowId: 1,
+      });
+
+      // Apply cluster with only tabs 1 and 2
+      const cluster = createCluster('cluster1', [1, 2], 'GitHub', 'blue');
+      await applyGroups([cluster]);
+
+      // Verify tab 3 was ungrouped (orphaned)
+      expect(chrome.tabs.ungroup).toHaveBeenCalledWith([3]);
+    });
+  });
+
+  describe('ungroupAll', () => {
+    it('should ungroup all grouped tabs', async () => {
+      // Create grouped tabs
+      createMockTab(1, 'https://github.com/repo1', 'Repo 1', 1);
+      createMockTab(2, 'https://github.com/repo2', 'Repo 2', 1);
+      createMockTab(3, 'https://aws.amazon.com', 'AWS', 2);
+      createMockTab(4, 'https://example.com', 'Example'); // Not grouped
+
+      await ungroupAll();
+
+      // Verify all grouped tabs were ungrouped
+      expect(chrome.tabs.ungroup).toHaveBeenCalledWith([1, 2, 3]);
+    });
+
+    it('should clear group mapping', async () => {
+      // Create tabs and apply groups
+      createMockTab(1, 'https://github.com/repo1', 'Repo 1');
+      createMockTab(2, 'https://github.com/repo2', 'Repo 2');
+
+      const cluster = createCluster('cluster1', [1, 2], 'GitHub', 'blue');
+      await applyGroups([cluster]);
+
+      // Verify mapping exists
+      expect(getGroupMapping().length).toBeGreaterThan(0);
+
+      // Ungroup all
+      await ungroupAll();
+
+      // Verify mapping is cleared
+      expect(getGroupMapping().length).toBe(0);
+    });
+
+    it('should handle case with no grouped tabs', async () => {
+      // Create ungrouped tabs
+      createMockTab(1, 'https://example.com', 'Example');
+      createMockTab(2, 'https://test.com', 'Test');
+
+      await expect(ungroupAll()).resolves.not.toThrow();
+
+      // Verify ungroup was not called
+      expect(chrome.tabs.ungroup).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getGroupMapping', () => {
+    it('should return empty array initially', () => {
+      const mapping = getGroupMapping();
+      expect(mapping).toEqual([]);
+    });
+
+    it('should return mappings after applying groups', async () => {
+      // Create tabs
+      createMockTab(1, 'https://github.com/repo1', 'Repo 1');
+      createMockTab(2, 'https://github.com/repo2', 'Repo 2');
+
+      // Apply groups
+      const cluster = createCluster('cluster1', [1, 2], 'GitHub', 'blue');
+      await applyGroups([cluster]);
+
+      // Get mapping
+      const mapping = getGroupMapping();
+      expect(mapping.length).toBe(1);
+      expect(mapping[0].clusterId).toBe('cluster1');
+      expect(mapping[0].groupId).toBe(1);
+    });
+  });
+
+  describe('clearGroupMapping', () => {
+    it('should clear all mappings', async () => {
+      // Create tabs and apply groups
+      createMockTab(1, 'https://github.com/repo1', 'Repo 1');
+      createMockTab(2, 'https://github.com/repo2', 'Repo 2');
+
+      const cluster = createCluster('cluster1', [1, 2], 'GitHub', 'blue');
+      await applyGroups([cluster]);
+
+      // Verify mapping exists
+      expect(getGroupMapping().length).toBeGreaterThan(0);
+
+      // Clear mapping
+      clearGroupMapping();
+
+      // Verify mapping is cleared
+      expect(getGroupMapping().length).toBe(0);
+    });
+  });
+
+  describe('Error Handling', () => {
+    it('should handle errors when creating groups', async () => {
+      // Create tabs
+      createMockTab(1, 'https://github.com/repo1', 'Repo 1');
+      createMockTab(2, 'https://github.com/repo2', 'Repo 2');
+
+      // Mock chrome.tabs.group to throw error
+      (chrome.tabs.group as jest.Mock).mockRejectedValueOnce(
+        new Error('Group creation failed')
+      );
+
+      const cluster = createCluster('cluster1', [1, 2], 'GitHub', 'blue');
+
+      // Should not throw
+      await expect(applyGroups([cluster])).resolves.not.toThrow();
+    });
+
+    it('should handle errors when updating groups', async () => {
+      // Create tabs
+      createMockTab(1, 'https://github.com/repo1', 'Repo 1');
+      createMockTab(2, 'https://github.com/repo2', 'Repo 2');
+
+      const cluster = createCluster('cluster1', [1, 2], 'GitHub', 'blue');
+      await applyGroups([cluster]);
+
+      // Mock chrome.tabGroups.update to throw error
+      (chrome.tabGroups.update as jest.Mock).mockRejectedValueOnce(
+        new Error('Update failed')
+      );
+
+      // Should not throw
+      await expect(applyGroups([cluster])).resolves.not.toThrow();
+    });
+  });
+});

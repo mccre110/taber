@@ -12,9 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useState, useEffect } from "react";
-import { ProcessedTab } from "../types";
-import { api, isTabGrouped } from "../utils/api";
+import { useState, useEffect } from 'react';
+import { ProcessedTab } from '../types';
+import { api, isTabGrouped } from '../utils/api';
 
 interface UseTabsReturn {
   tabs: ProcessedTab[];
@@ -34,20 +34,22 @@ export const useTabs = (): UseTabsReturn => {
       try {
         const queryResult = await api.tabs.query({
           url: [
-            "https://developer.chrome.com/docs/webstore/*",
-            "https://developer.chrome.com/docs/extensions/*",
+            'https://developer.chrome.com/docs/webstore/*',
+            'https://developer.chrome.com/docs/extensions/*',
           ],
         });
 
         // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Collator
         const collator = new Intl.Collator();
-        queryResult.sort((a, b) => collator.compare(a.title || "", b.title || ""));
+        queryResult.sort((a, b) =>
+          collator.compare(a.title || '', b.title || '')
+        );
 
         const processedTabs: ProcessedTab[] = queryResult.map((tab) => {
-          const title = (tab.title || "").split("|")[0].trim();
+          const title = (tab.title || '').split('|')[0].trim();
           const pathname = tab.url
-            ? new URL(tab.url).pathname.slice("/docs".length)
-            : "";
+            ? new URL(tab.url).pathname.slice('/docs'.length)
+            : '';
 
           return {
             id: tab.id!,
@@ -66,7 +68,7 @@ export const useTabs = (): UseTabsReturn => {
           setIsGrouped(isTabGrouped(firstTab.groupId));
         }
       } catch (error) {
-        console.error("Error loading tabs:", error);
+        console.error('Error loading tabs:', error);
       } finally {
         setIsLoading(false);
       }
@@ -81,10 +83,10 @@ export const useTabs = (): UseTabsReturn => {
 
     try {
       const group = await api.tabs.group({ tabIds });
-      await api.tabGroups.update(group, { title: "DOCS" });
+      await api.tabGroups.update(group, { title: 'DOCS' });
       setIsGrouped(true);
     } catch (error) {
-      console.error("Error grouping tabs:", error);
+      console.error('Error grouping tabs:', error);
     }
   };
 
@@ -96,7 +98,7 @@ export const useTabs = (): UseTabsReturn => {
       await api.tabs.ungroup(tabIds);
       setIsGrouped(false);
     } catch (error) {
-      console.error("Error ungrouping tabs:", error);
+      console.error('Error ungrouping tabs:', error);
     }
   };
 
@@ -108,4 +110,3 @@ export const useTabs = (): UseTabsReturn => {
     ungroupTabs,
   };
 };
-

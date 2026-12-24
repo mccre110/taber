@@ -1,0 +1,182 @@
+// Unit tests for background message handlers
+import { jest } from '@jest/globals';
+
+// Mock chrome API
+const mockTabsQuery = jest.fn();
+const mockTabsCreate = jest.fn();
+const mockTabsUpdate = jest.fn();
+const mockTabsGroup = jest.fn();
+const mockTabsUngroup = jest.fn();
+const mockTabGroupsUpdate = jest.fn();
+const mockTabGroupsQuery = jest.fn();
+const mockStorageGet = jest.fn();
+const mockStorageSet = jest.fn();
+
+(global as any).chrome = {
+  tabs: {
+    query: mockTabsQuery,
+    create: mockTabsCreate,
+    update: mockTabsUpdate,
+    group: mockTabsGroup,
+    ungroup: mockTabsUngroup,
+    onCreated: { addListener: jest.fn() },
+    onActivated: { addListener: jest.fn() },
+    onRemoved: { addListener: jest.fn() },
+    onUpdated: { addListener: jest.fn() },
+  },
+  tabGroups: {
+    update: mockTabGroupsUpdate,
+    query: mockTabGroupsQuery,
+  },
+  storage: {
+    local: {
+      get: mockStorageGet,
+      set: mockStorageSet,
+    },
+  },
+  runtime: {
+    onMessage: {
+      addListener: jest.fn(),
+    },
+    onInstalled: {
+      addListener: jest.fn(),
+    },
+  },
+  windows: {
+    getCurrent: jest.fn().mockResolvedValue({ id: 1 }),
+  },
+};
+
+describe('Background Message Handlers', () => {
+  let messageHandler: any;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    mockStorageGet.mockResolvedValue({ autogroupingPaused: false });
+    mockTabsQuery.mockResolvedValue([]);
+
+    // Clear the module cache and re-import to reset state
+    jest.resetModules();
+
+    // Re-import the background script to register the message handler
+    await import('../index');
+
+    // Get the registered message handler
+    const addListenerCalls = (chrome.runtime.onMessage.addListener as jest.Mock)
+      .mock.calls;
+    if (addListenerCalls.length > 0) {
+      messageHandler = addListenerCalls[addListenerCalls.length - 1][0];
+    }
+  });
+
+  it('should respond to regroup message', async () => {
+    const sendResponse = jest.fn();
+
+    const result = messageHandler({ action: 'regroup' }, {}, sendResponse);
+
+    expect(result).toBe(true); // Async response
+
+    // Wait for async operations
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(sendResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ success: true })
+    );
+  });
+
+  it('should respond to pause message', () => {
+    const sendResponse = jest.fn();
+
+    const result = messageHandler({ action: 'pause' }, {}, sendResponse);
+
+    expect(result).toBe(true);
+    expect(sendResponse).toHaveBeenCalledWith({ success: true });
+  });
+
+  it('should respond to unpause message', () => {
+    const sendResponse = jest.fn();
+
+    const result = messageHandler({ action: 'unpause' }, {}, sendResponse);
+
+    expect(result).toBe(true);
+    expect(sendResponse).toHaveBeenCalledWith({ success: true });
+  });
+
+  it('should respond to getPauseState message', () => {
+    const sendResponse = jest.fn();
+
+    const result = messageHandler(
+      { action: 'getPauseState' },
+      {},
+      sendResponse
+    );
+
+    expect(result).toBe(true);
+    expect(sendResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ isPaused: expect.any(Boolean) })
+    );
+  });
+
+  it('should respond to ungroupAll message', async () => {
+    mockTabsQuery.mockResolvedValue([
+      { id: 1, groupId: 1 },
+      { id: 2, groupId: 1 },
+    ]);
+    mockTabsUngroup.mockResolvedValue(undefined);
+
+    const sendResponse = jest.fn();
+
+    const result = messageHandler({ action: 'ungroupAll' }, {}, sendResponse);
+
+    expect(result).toBe(true);
+
+    // Wait for async operations
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(sendResponse).toHaveBeenCalledWith({ success: true });
+  });
+
+  it('should respond to getClusters message', () => {
+    const sendResponse = jest.fn();
+
+    const result = messageHandler({ action: 'getClusters' }, {}, sendResponse);
+
+    expect(result).toBe(true);
+    expect(sendResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ clusters: expect.any(Array) })
+    );
+  });
+
+  it('should respond to getEventLog message', () => {
+    const sendResponse = jest.fn();
+
+    const result = messageHandler({ action: 'getEventLog' }, {}, sendResponse);
+
+    expect(result).toBe(true);
+    expect(sendResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ events: expect.any(Array) })
+    );
+  });
+
+  it('should respond to clear message', () => {
+    const sendResponse = jest.fn();
+
+    const result = messageHandler({ action: 'clear' }, {}, sendResponse);
+
+    expect(result).toBe(true);
+    expect(sendResponse).toHaveBeenCalledWith({ success: true });
+  });
+
+  it('should return false for unknown messages', () => {
+    const sendResponse = jest.fn();
+
+    const result = messageHandler(
+      { action: 'unknownAction' },
+      {},
+      sendResponse
+    );
+
+    expect(result).toBe(false);
+    expect(sendResponse).not.toHaveBeenCalled();
+  });
+});

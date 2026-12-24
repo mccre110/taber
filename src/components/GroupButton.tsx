@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import React from "react";
+import React from 'react';
 
 interface GroupButtonProps {
   isGrouped: boolean;
@@ -28,9 +28,9 @@ export const GroupButton: React.FC<GroupButtonProps> = ({
   onToggleGroup,
 }) => {
   const getButtonText = () => {
-    if (isLoading) return "Loading...";
-    if (hasNoTabs) return "No Tabs";
-    return isGrouped ? "Ungroup Tabs" : "Group Tabs";
+    if (isLoading) return 'Loading...';
+    if (hasNoTabs) return 'No Tabs';
+    return isGrouped ? 'Ungroup Tabs' : 'Group Tabs';
   };
 
   return (
@@ -43,4 +43,3 @@ export const GroupButton: React.FC<GroupButtonProps> = ({
     </button>
   );
 };
-

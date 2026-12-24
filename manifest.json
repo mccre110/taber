@@ -11,8 +11,11 @@
   "action": {
     "default_popup": "popup.html"
   },
+  "background": {
+    "scripts": ["src/background/index.ts"]
+  },
   "host_permissions": ["https://developer.chrome.com/*"],
-  "permissions": ["tabGroups", "tabs"],
+  "permissions": ["tabGroups", "tabs", "storage"],
   "browser_specific_settings": {
     "gecko": {
       "id": "tab-manager@example.com"

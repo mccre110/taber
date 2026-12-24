@@ -1,0 +1,298 @@
+// Unit tests for storage module
+import {
+  loadSettings,
+  saveSettings,
+  updateSetting,
+  loadClusterState,
+  saveClusterState,
+  clearStorage,
+  DEFAULT_SETTINGS,
+  ClusteringSettings,
+} from '../storage';
+import { Cluster } from '../types';
+
+// Mock chrome.storage.local
+const mockStorage: { [key: string]: any } = {};
+
+global.chrome = {
+  storage: {
+    local: {
+      get: jest.fn((keys: string[] | string) => {
+        const result: { [key: string]: any } = {};
+        const keyArray = Array.isArray(keys) ? keys : [keys];
+        keyArray.forEach((key) => {
+          if (mockStorage[key] !== undefined) {
+            result[key] = mockStorage[key];
+          }
+        });
+        return Promise.resolve(result);
+      }),
+      set: jest.fn((items: { [key: string]: any }) => {
+        Object.assign(mockStorage, items);
+        return Promise.resolve();
+      }),
+      remove: jest.fn((keys: string | string[]) => {
+        const keyArray = Array.isArray(keys) ? keys : [keys];
+        keyArray.forEach((key) => {
+          delete mockStorage[key];
+        });
+        return Promise.resolve();
+      }),
+    },
+  },
+} as any;
+
+describe('storage module', () => {
+  beforeEach(() => {
+    // Clear mock storage before each test
+    Object.keys(mockStorage).forEach((key) => delete mockStorage[key]);
+    jest.clearAllMocks();
+  });
+
+  describe('loadSettings', () => {
+    it('should return default settings when none exist', async () => {
+      const settings = await loadSettings();
+      expect(settings).toEqual(DEFAULT_SETTINGS);
+    });
+
+    it('should load saved settings', async () => {
+      const savedSettings: ClusteringSettings = {
+        enabled: false,
+        threshold: 0.5,
+        intervalSeconds: 90,
+        autogroupingPaused: true,
+      };
+      mockStorage['clusteringSettings'] = savedSettings;
+
+      const settings = await loadSettings();
+      expect(settings).toEqual(savedSettings);
+    });
+
+    it('should merge with defaults for missing properties', async () => {
+      mockStorage['clusteringSettings'] = {
+        threshold: 0.5,
+      };
+
+      const settings = await loadSettings();
+      expect(settings.threshold).toBe(0.5);
+      expect(settings.enabled).toBe(DEFAULT_SETTINGS.enabled);
+      expect(settings.intervalSeconds).toBe(DEFAULT_SETTINGS.intervalSeconds);
+    });
+
+    it('should handle storage errors gracefully', async () => {
+      (chrome.storage.local.get as jest.Mock).mockRejectedValueOnce(
+        new Error('Storage error')
+      );
+
+      const settings = await loadSettings();
+      expect(settings).toEqual(DEFAULT_SETTINGS);
+    });
+  });
+
+  describe('saveSettings', () => {
+    it('should save settings to storage', async () => {
+      const settings: ClusteringSettings = {
+        enabled: true,
+        threshold: 0.45,
+        intervalSeconds: 75,
+        autogroupingPaused: false,
+      };
+
+      await saveSettings(settings);
+
+      expect(chrome.storage.local.set).toHaveBeenCalledWith({
+        clusteringSettings: settings,
+      });
+      expect(mockStorage['clusteringSettings']).toEqual(settings);
+    });
+
+    it('should validate threshold (clamp to 0.3-0.6)', async () => {
+      const settings: ClusteringSettings = {
+        enabled: true,
+        threshold: 0.8, // Too high
+        intervalSeconds: 60,
+        autogroupingPaused: false,
+      };
+
+      await saveSettings(settings);
+
+      expect(mockStorage['clusteringSettings'].threshold).toBe(0.6);
+    });
+
+    it('should validate threshold (clamp to 0.3-0.6) - lower bound', async () => {
+      const settings: ClusteringSettings = {
+        enabled: true,
+        threshold: 0.1, // Too low
+        intervalSeconds: 60,
+        autogroupingPaused: false,
+      };
+
+      await saveSettings(settings);
+
+      expect(mockStorage['clusteringSettings'].threshold).toBe(0.3);
+    });
+
+    it('should validate intervalSeconds (clamp to 30-300)', async () => {
+      const settings: ClusteringSettings = {
+        enabled: true,
+        threshold: 0.4,
+        intervalSeconds: 500, // Too high
+        autogroupingPaused: false,
+      };
+
+      await saveSettings(settings);
+
+      expect(mockStorage['clusteringSettings'].intervalSeconds).toBe(300);
+    });
+
+    it('should validate intervalSeconds (clamp to 30-300) - lower bound', async () => {
+      const settings: ClusteringSettings = {
+        enabled: true,
+        threshold: 0.4,
+        intervalSeconds: 10, // Too low
+        autogroupingPaused: false,
+      };
+
+      await saveSettings(settings);
+
+      expect(mockStorage['clusteringSettings'].intervalSeconds).toBe(30);
+    });
+
+    it('should throw error on storage failure', async () => {
+      (chrome.storage.local.set as jest.Mock).mockRejectedValueOnce(
+        new Error('Storage error')
+      );
+
+      const settings: ClusteringSettings = {
+        enabled: true,
+        threshold: 0.4,
+        intervalSeconds: 60,
+        autogroupingPaused: false,
+      };
+
+      await expect(saveSettings(settings)).rejects.toThrow('Storage error');
+    });
+  });
+
+  describe('updateSetting', () => {
+    it('should update a specific setting', async () => {
+      mockStorage['clusteringSettings'] = { ...DEFAULT_SETTINGS };
+
+      await updateSetting('threshold', 0.5);
+
+      expect(mockStorage['clusteringSettings'].threshold).toBe(0.5);
+      expect(mockStorage['clusteringSettings'].enabled).toBe(
+        DEFAULT_SETTINGS.enabled
+      );
+    });
+
+    it('should validate when updating threshold', async () => {
+      mockStorage['clusteringSettings'] = { ...DEFAULT_SETTINGS };
+
+      await updateSetting('threshold', 0.9);
+
+      expect(mockStorage['clusteringSettings'].threshold).toBe(0.6);
+    });
+  });
+
+  describe('loadClusterState', () => {
+    it('should return empty array when no clusters exist', async () => {
+      const clusters = await loadClusterState();
+      expect(clusters).toEqual([]);
+    });
+
+    it('should load saved cluster state', async () => {
+      const savedClusters: Cluster[] = [
+        {
+          id: 'cluster-1',
+          tabIds: [1, 2, 3],
+          name: 'GitHub Tasks',
+          color: 'blue',
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        },
+        {
+          id: 'cluster-2',
+          tabIds: [4, 5],
+          name: 'AWS Console',
+          color: 'red',
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        },
+      ];
+      mockStorage['clusterState'] = savedClusters;
+
+      const clusters = await loadClusterState();
+      expect(clusters).toEqual(savedClusters);
+    });
+
+    it('should handle storage errors gracefully', async () => {
+      (chrome.storage.local.get as jest.Mock).mockRejectedValueOnce(
+        new Error('Storage error')
+      );
+
+      const clusters = await loadClusterState();
+      expect(clusters).toEqual([]);
+    });
+  });
+
+  describe('saveClusterState', () => {
+    it('should save cluster state to storage', async () => {
+      const clusters: Cluster[] = [
+        {
+          id: 'cluster-1',
+          tabIds: [1, 2, 3],
+          name: 'GitHub Tasks',
+          color: 'blue',
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        },
+      ];
+
+      await saveClusterState(clusters);
+
+      expect(chrome.storage.local.set).toHaveBeenCalledWith({
+        clusterState: clusters,
+      });
+      expect(mockStorage['clusterState']).toEqual(clusters);
+    });
+
+    it('should save empty array', async () => {
+      await saveClusterState([]);
+
+      expect(mockStorage['clusterState']).toEqual([]);
+    });
+
+    it('should throw error on storage failure', async () => {
+      (chrome.storage.local.set as jest.Mock).mockRejectedValueOnce(
+        new Error('Storage error')
+      );
+
+      await expect(saveClusterState([])).rejects.toThrow('Storage error');
+    });
+  });
+
+  describe('clearStorage', () => {
+    it('should clear all stored data', async () => {
+      mockStorage['clusteringSettings'] = { ...DEFAULT_SETTINGS };
+      mockStorage['clusterState'] = [];
+
+      await clearStorage();
+
+      expect(chrome.storage.local.remove).toHaveBeenCalledWith([
+        'clusteringSettings',
+        'clusterState',
+      ]);
+      expect(mockStorage['clusteringSettings']).toBeUndefined();
+      expect(mockStorage['clusterState']).toBeUndefined();
+    });
+
+    it('should throw error on storage failure', async () => {
+      (chrome.storage.local.remove as jest.Mock).mockRejectedValueOnce(
+        new Error('Storage error')
+      );
+
+      await expect(clearStorage()).rejects.toThrow('Storage error');
+    });
+  });
+});

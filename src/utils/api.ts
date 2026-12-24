@@ -13,15 +13,12 @@
 // limitations under the License.
 
 // Use browser API if available (Firefox), otherwise use chrome API (Chrome)
-export const api = typeof browser !== "undefined" ? browser : chrome;
+export const api = typeof browser !== 'undefined' ? browser : chrome;
 
 export const TAB_GROUP_ID_NONE = api.tabGroups?.TAB_GROUP_ID_NONE ?? -1;
 
 export const isTabGrouped = (groupId: number | undefined): boolean => {
   return (
-    groupId !== undefined &&
-    groupId !== TAB_GROUP_ID_NONE &&
-    groupId !== -1
+    groupId !== undefined && groupId !== TAB_GROUP_ID_NONE && groupId !== -1
   );
 };
-

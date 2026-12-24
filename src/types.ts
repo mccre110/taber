@@ -26,4 +26,3 @@ export interface ProcessedTab {
   url: string;
   windowId: number;
 }
-

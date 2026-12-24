@@ -38,8 +38,9 @@
       "onAutoForward": "ignore"
     }
   },
-  "postCreateCommand": "npm install --include=dev || echo 'No package.json found, skipping npm install'",
-  "postStartCommand": "/home/node/start-vnc.sh",
+  "runArgs": ["--shm-size=2g"],
+  "postCreateCommand": "npm install --include=dev && sudo env \"PATH=$PATH\" npx playwright install-deps chromium firefox && npx playwright install chromium firefox",
+  "postStartCommand": "bash /home/node/start-vnc.sh",
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/taber,type=bind",
   "workspaceFolder": "/workspaces/taber",
   "remoteUser": "node"

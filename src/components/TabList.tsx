@@ -12,9 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import React from "react";
-import { ProcessedTab } from "../types";
-import { TabItem } from "./TabItem";
+import React from 'react';
+import { ProcessedTab } from '../types';
+import { TabItem } from './TabItem';
 
 interface TabListProps {
   tabs: ProcessedTab[];
@@ -33,4 +33,3 @@ export const TabList: React.FC<TabListProps> = ({ tabs }) => {
     </ul>
   );
 };
-

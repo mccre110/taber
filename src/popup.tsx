@@ -12,12 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import React from "react";
-import { createRoot } from "react-dom/client";
-import { App } from "./App";
-import "../globals.css";
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { App } from './App';
+import '../globals.css';
 
-const container = document.getElementById("root");
+const container = document.getElementById('root');
 if (container) {
   const root = createRoot(container);
   root.render(
@@ -26,4 +26,3 @@ if (container) {
     </React.StrictMode>
   );
 }
-
