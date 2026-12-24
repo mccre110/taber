@@ -46,9 +46,20 @@ Open the extension icon to:
 
 Defaults: auto-grouping on, threshold `0.4`, interval `60` seconds.
 
+### New tab page
+
+Taber replaces Chrome's new tab page with one that shows:
+
+- A search box for the web (using the browser's default search engine) and open tabs. Press `/` to focus it once the page has focus.
+- Your most visited sites
+- Tab groups and other open tabs from every window, most recently used first
+- Recently closed tabs and windows
+
+Choosing an open or recently closed tab closes the new tab page you came from.
+
 ### Permissions and data
 
-The extension requests `tabs`, `tabGroups`, and `storage`, plus host permission for `https://developer.chrome.com/*`. Grouping uses tab titles, URLs, and activation history. Settings and cluster state stay in `chrome.storage.local` on the local browser profile.
+The extension requests `tabs`, `tabGroups`, `storage`, and `alarms`. The new tab page adds `search`, `sessions` (recently closed tabs), `topSites` (most visited sites), and `favicon`. It also has host permission for `https://developer.chrome.com/*`. Grouping uses tab titles, URLs, and activation history. Settings and cluster state stay in `chrome.storage.local` on the local browser profile.
 
 ## Requirements
 
@@ -138,6 +149,9 @@ manifest.json              Extension manifest
 popup.html                 Popup document
 src/popup.tsx              React popup entry
 src/App.tsx                Popup UI
+newtab.html                New tab document
+src/newtab.tsx             New tab entry
+src/newtab/                New tab UI
 src/components/            Controls, settings, tab list
 src/background/index.ts    Background worker, timer, messages
 src/background/observer.ts Tab event log and switch history
