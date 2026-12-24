@@ -2,6 +2,8 @@
 import { useState, useEffect, useCallback } from 'react';
 
 interface GroupControlState {
+  /** False until the saved pause state has loaded. */
+  isReady: boolean;
   isPaused: boolean;
   isLoading: boolean;
 }
@@ -13,21 +15,30 @@ interface GroupControlActions {
   ungroupAll: () => Promise<void>;
 }
 
-async function readPaused(): Promise<boolean> {
-  const result = await chrome.storage.local.get(['clusteringSettings']);
-  return Boolean(result.clusteringSettings?.autogroupingPaused);
+interface SavedSettings {
+  autogroupingPaused?: boolean;
+  enabled?: boolean;
+}
+
+// Older versions had a separate "enabled" setting. Off there means paused here.
+function isPausedIn(settings: SavedSettings | undefined): boolean {
+  return Boolean(settings?.autogroupingPaused) || settings?.enabled === false;
 }
 
 export function useGroupControl(): GroupControlState & GroupControlActions {
+  const [isReady, setIsReady] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     const loadPauseState = async () => {
       try {
-        setIsPaused(await readPaused());
+        const result = await chrome.storage.local.get(['clusteringSettings']);
+        setIsPaused(isPausedIn(result.clusteringSettings));
       } catch (error) {
         console.error('Failed to load pause state:', error);
+      } finally {
+        setIsReady(true);
       }
     };
     loadPauseState();
@@ -39,9 +50,7 @@ export function useGroupControl(): GroupControlState & GroupControlActions {
       areaName: string
     ) => {
       if (areaName === 'local' && changes.clusteringSettings) {
-        setIsPaused(
-          Boolean(changes.clusteringSettings.newValue?.autogroupingPaused)
-        );
+        setIsPaused(isPausedIn(changes.clusteringSettings.newValue));
       }
     };
 
@@ -116,6 +125,7 @@ export function useGroupControl(): GroupControlState & GroupControlActions {
   }, []);
 
   return {
+    isReady,
     isPaused,
     isLoading,
     regroup,

@@ -2,9 +2,9 @@
 
 Taber is a Manifest V3 browser extension that groups open tabs into tasks. It watches tab titles, URLs, creation times, and switching patterns, then applies Chrome tab groups so related work stays together.
 
-The popup is titled **Taber - Task-Aware Tab Manager**. The packaged extension name in `manifest.json` is still **Tab Manager for Chrome Dev Docs**.
+The popup is titled **Taber**. The packaged extension name in `manifest.json` is still **Tab Manager for Chrome Dev Docs**.
 
-Grouping runs in the background. The popup shows current groups and tabs, and exposes regroup, pause, ungroup, and settings controls.
+Grouping runs in the background. The popup lists the window's tabs by group, with search, and has the regroup, pause, ungroup, and settings controls.
 
 ## What it does
 
@@ -37,12 +37,15 @@ Group names come from the most common title keywords in the cluster (up to three
 
 Open the extension icon to:
 
-- See active groups in the current window and the full tab list
-- Click a tab to focus it
-- **Re-run Grouping Now** — cluster immediately, even while paused
-- **Pause Auto-Grouping** / **Resume Auto-Grouping**
-- **Ungroup All** — remove tab groups after a confirmation prompt
-- **Settings** — enable or disable auto-grouping, set the threshold (0.3–0.6), and set the interval (30–300 seconds)
+- See the current window's tabs, listed under their tab groups
+- Search tabs by title or URL, and press Enter to go to the first match
+- Click a tab to focus it, or close it from the list
+- **Auto-grouping** — turn automatic grouping on or off
+- **Group tabs now** — cluster immediately, even while auto-grouping is off
+- **Ungroup all** — remove the tab groups in every window, after a confirmation prompt
+- **Settings** (gear icon) — set the match threshold (0.3–0.6) and how often Taber checks for new groups (30–300 seconds)
+
+The popup follows the system's light or dark theme.
 
 Defaults: auto-grouping on, threshold `0.4`, interval `60` seconds.
 
@@ -153,6 +156,8 @@ newtab.html                New tab document
 src/newtab.tsx             New tab entry
 src/newtab/                New tab UI
 src/components/            Controls, settings, tab list
+src/components/ui/         shadcn/ui components
+globals.css                shadcn/ui theme shared by extension pages
 src/background/index.ts    Background worker, timer, messages
 src/background/observer.ts Tab event log and switch history
 src/background/similarity.ts

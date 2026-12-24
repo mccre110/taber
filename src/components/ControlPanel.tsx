@@ -1,94 +1,86 @@
 // Control panel for managing automatic tab grouping
-import React from 'react';
-import { Pause, Play, RefreshCw, Ungroup } from 'lucide-react';
+import React, { useState } from 'react';
+import { Layers, Ungroup } from 'lucide-react';
+import { UngroupAllDialog } from './UngroupAllDialog';
 import { useGroupControl } from '../hooks/useGroupControl';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
 
 export const ControlPanel: React.FC = () => {
-  const { isPaused, isLoading, regroup, pause, unpause, ungroupAll } =
+  const { isReady, isPaused, isLoading, regroup, pause, unpause, ungroupAll } =
     useGroupControl();
+  const [message, setMessage] = useState('');
 
-  const handleRegroup = async () => {
+  const run = async (action: () => Promise<void>, failure: string) => {
+    setMessage('');
     try {
+      await action();
+    } catch (error) {
+      console.error(`${failure}:`, error);
+      setMessage(`${failure}. Try again.`);
+    }
+  };
+
+  const handleRegroup = () =>
+    run(async () => {
       await regroup();
-    } catch (error) {
-      console.error('Failed to regroup tabs:', error);
-    }
-  };
-
-  const handleTogglePause = async () => {
-    try {
-      if (isPaused) {
-        await unpause();
-      } else {
-        await pause();
+      const groups = await chrome.tabGroups.query({});
+      if (groups.length === 0) {
+        setMessage('No tabs are similar enough to group.');
       }
-    } catch (error) {
-      console.error('Failed to toggle pause:', error);
-    }
-  };
-
-  const handleUngroupAll = async () => {
-    const confirmed = window.confirm(
-      'Are you sure you want to ungroup all tabs? This will remove all tab groups in every window.'
-    );
-    if (!confirmed) return;
-
-    try {
-      await ungroupAll();
-    } catch (error) {
-      console.error('Failed to ungroup all tabs:', error);
-    }
-  };
+    }, "Couldn't group tabs");
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Controls</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        <Button
-          className="w-full"
-          onClick={handleRegroup}
+    <div className="grid gap-3 px-4 pb-3">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <Label htmlFor="auto-grouping">Auto-grouping</Label>
+          <p
+            className={cn(
+              'text-muted-foreground mt-1 text-xs',
+              !isReady && 'invisible'
+            )}
+          >
+            {isPaused
+              ? 'Paused. Your groups stay as they are.'
+              : 'Groups related tabs as you browse.'}
+          </p>
+        </div>
+        <Switch
+          id="auto-grouping"
+          className={cn(!isReady && 'invisible')}
+          checked={!isPaused}
           disabled={isLoading}
-          title="Re-run grouping algorithm immediately"
-        >
-          <RefreshCw />
-          {isLoading ? 'Processing...' : 'Re-run Grouping Now'}
-        </Button>
-
-        <Button
-          className="w-full"
-          variant={isPaused ? 'default' : 'secondary'}
-          onClick={handleTogglePause}
-          disabled={isLoading}
-          title={
-            isPaused ? 'Resume automatic grouping' : 'Pause automatic grouping'
+          onCheckedChange={(on) =>
+            on
+              ? run(unpause, "Couldn't resume auto-grouping")
+              : run(pause, "Couldn't pause auto-grouping")
           }
-        >
-          {isPaused ? <Play /> : <Pause />}
-          {isPaused ? 'Resume Auto-Grouping' : 'Pause Auto-Grouping'}
-        </Button>
+        />
+      </div>
 
-        <Button
-          className="w-full"
-          variant="destructive"
-          onClick={handleUngroupAll}
-          disabled={isLoading}
-          title="Remove all tab groups"
-        >
-          <Ungroup />
-          {isLoading ? 'Processing...' : 'Ungroup All'}
+      <div className="flex gap-2">
+        <Button className="flex-1" onClick={handleRegroup} disabled={isLoading}>
+          <Layers />
+          Group tabs now
         </Button>
+        <UngroupAllDialog
+          willRegroup={!isPaused}
+          onConfirm={() => run(ungroupAll, "Couldn't ungroup tabs")}
+          trigger={
+            <Button variant="outline" className="flex-1" disabled={isLoading}>
+              <Ungroup />
+              Ungroup all
+            </Button>
+          }
+        />
+      </div>
 
-        {isPaused && (
-          <Alert>
-            <AlertDescription>Auto-grouping is paused</AlertDescription>
-          </Alert>
-        )}
-      </CardContent>
-    </Card>
+      <p role="status" className="text-muted-foreground text-xs empty:hidden">
+        {message}
+      </p>
+    </div>
   );
 };

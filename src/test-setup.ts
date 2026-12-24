@@ -60,8 +60,33 @@ global.chrome = {
       addListener: jest.fn(),
       removeListener: jest.fn(),
     },
+    onMoved: {
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+    },
+    onAttached: {
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+    },
+    onDetached: {
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+    },
+    remove: jest.fn().mockResolvedValue(undefined),
   },
   tabGroups: {
+    onCreated: {
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+    },
+    onRemoved: {
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+    },
+    onUpdated: {
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+    },
     update: jest.fn(),
     query: jest.fn().mockResolvedValue([]),
     get: jest.fn(),

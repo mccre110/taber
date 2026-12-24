@@ -10,10 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
-import { Switch } from '@/components/ui/switch';
 
 interface SettingsProps {
   onClose: () => void;
@@ -27,177 +24,187 @@ export interface ClusteringSettings {
   autogroupingPaused: boolean;
 }
 
-export const Settings: React.FC<SettingsProps> = ({ onClose, open = true }) => {
-  const [threshold, setThreshold] = useState<number>(0.4);
-  const [intervalSeconds, setIntervalSeconds] = useState<number>(60);
-  const [enabled, setEnabled] = useState<boolean>(true);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [saveMessage, setSaveMessage] = useState<string>('');
+const DEFAULT_THRESHOLD = 0.4;
+const DEFAULT_INTERVAL = 60;
 
-  // Load settings on mount
+function formatInterval(seconds: number): string {
+  if (seconds < 60) return `${seconds} seconds`;
+  const minutes = Number((seconds / 60).toFixed(1));
+  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+}
+
+const clamp = (value: number, min: number, max: number) =>
+  Math.max(min, Math.min(max, value));
+
+interface SettingSliderProps {
+  id: string;
+  label: string;
+  hint: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  format: (value: number) => string;
+  onChange: (value: number) => void;
+}
+
+const SettingSlider: React.FC<SettingSliderProps> = ({
+  id,
+  label,
+  hint,
+  value,
+  min,
+  max,
+  step,
+  format,
+  onChange,
+}) => (
+  <div className="space-y-2.5">
+    <div className="flex items-baseline justify-between gap-3">
+      <span id={id} className="font-medium">
+        {label}
+      </span>
+      <span className="text-muted-foreground tabular-nums">
+        {format(value)}
+      </span>
+    </div>
+    <Slider
+      aria-labelledby={id}
+      getAriaValueText={(_, current) => format(current)}
+      min={min}
+      max={max}
+      step={step}
+      value={[value]}
+      onValueChange={(next) => onChange(Array.isArray(next) ? next[0] : next)}
+    />
+    <p className="text-muted-foreground text-xs">{hint}</p>
+  </div>
+);
+
+export const Settings: React.FC<SettingsProps> = ({ onClose, open = true }) => {
+  const [threshold, setThreshold] = useState(DEFAULT_THRESHOLD);
+  const [intervalSeconds, setIntervalSeconds] = useState(DEFAULT_INTERVAL);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+
+  // Load on every open, so edits that were not saved do not come back
   useEffect(() => {
+    if (!open) return;
+    let stale = false;
+
     const loadSettings = async () => {
       try {
-        const result = await chrome.storage.local.get(['clusteringSettings']);
-        if (result.clusteringSettings) {
-          const settings = result.clusteringSettings;
-          setThreshold(settings.threshold ?? 0.4);
-          setIntervalSeconds(settings.intervalSeconds ?? 60);
-          setEnabled(settings.enabled ?? true);
-        }
+        const { clusteringSettings } = await chrome.storage.local.get([
+          'clusteringSettings',
+        ]);
+        if (stale) return;
+        setThreshold(clusteringSettings?.threshold ?? DEFAULT_THRESHOLD);
+        setIntervalSeconds(
+          clusteringSettings?.intervalSeconds ?? DEFAULT_INTERVAL
+        );
+        setSaveFailed(false);
       } catch (error) {
         console.error('Failed to load settings:', error);
-      } finally {
-        setIsLoading(false);
       }
     };
 
     loadSettings();
-  }, []);
+    return () => {
+      stale = true;
+    };
+  }, [open]);
 
   const handleSave = async () => {
     setIsSaving(true);
-    setSaveMessage('');
+    setSaveFailed(false);
 
     try {
-      // Validate settings
-      const validThreshold = Math.max(0.3, Math.min(0.6, threshold));
-      const validInterval = Math.max(30, Math.min(300, intervalSeconds));
-
-      const existing = await chrome.storage.local.get(['clusteringSettings']);
+      const { clusteringSettings: existing } = await chrome.storage.local.get([
+        'clusteringSettings',
+      ]);
       const settings: ClusteringSettings = {
-        enabled,
-        threshold: validThreshold,
-        intervalSeconds: validInterval,
-        autogroupingPaused:
-          existing.clusteringSettings?.autogroupingPaused ?? false,
+        enabled: existing?.enabled ?? true,
+        threshold: clamp(threshold, 0.3, 0.6),
+        intervalSeconds: clamp(intervalSeconds, 30, 300),
+        autogroupingPaused: existing?.autogroupingPaused ?? false,
       };
 
       await chrome.storage.local.set({ clusteringSettings: settings });
 
       // Notify background script to reload settings
-      await chrome.runtime.sendMessage({ action: 'reloadSettings' });
-
-      setSaveMessage('Settings saved successfully!');
-      setTimeout(() => {
-        setSaveMessage('');
-      }, 3000);
+      const response = await chrome.runtime.sendMessage({
+        action: 'reloadSettings',
+      });
+      if (!response?.success) {
+        throw new Error(response?.error || 'Reload failed');
+      }
+      onClose();
     } catch (error) {
       console.error('Failed to save settings:', error);
-      setSaveMessage('Failed to save settings');
+      setSaveFailed(true);
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleReset = () => {
-    setThreshold(0.4);
-    setIntervalSeconds(60);
-    setEnabled(true);
-  };
-
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) {
-      onClose();
-    }
+    setThreshold(DEFAULT_THRESHOLD);
+    setIntervalSeconds(DEFAULT_INTERVAL);
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-sm">
-        {isLoading ? (
-          <>
-            <DialogHeader>
-              <DialogTitle>Loading settings...</DialogTitle>
-              <DialogDescription>
-                Fetching clustering preferences.
-              </DialogDescription>
-            </DialogHeader>
-          </>
-        ) : (
-          <>
-            <DialogHeader>
-              <DialogTitle>Settings</DialogTitle>
-              <DialogDescription>
-                Configure automatic tab grouping for this browser.
-              </DialogDescription>
-            </DialogHeader>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Settings</DialogTitle>
+          <DialogDescription>How Taber groups your tabs.</DialogDescription>
+        </DialogHeader>
 
-            <div className="space-y-5">
-              <div className="flex items-center justify-between gap-3">
-                <Label htmlFor="enabled">Auto-grouping Enabled</Label>
-                <Switch
-                  id="enabled"
-                  checked={enabled}
-                  onCheckedChange={setEnabled}
-                />
-              </div>
+        <div className="space-y-6 py-1">
+          <SettingSlider
+            id="threshold"
+            label="Match threshold"
+            hint="Higher values make smaller groups of closer matches."
+            min={0.3}
+            max={0.6}
+            step={0.05}
+            value={threshold}
+            format={(value) => value.toFixed(2)}
+            onChange={setThreshold}
+          />
+          <SettingSlider
+            id="interval"
+            label="Check for new groups every"
+            hint="Taber also checks shortly after tabs change."
+            min={30}
+            max={300}
+            step={30}
+            value={intervalSeconds}
+            format={formatInterval}
+            onChange={setIntervalSeconds}
+          />
+          {saveFailed && (
+            <Alert variant="destructive">
+              <AlertDescription>
+                Couldn&apos;t save settings. Try again.
+              </AlertDescription>
+            </Alert>
+          )}
+        </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="threshold">
-                  Clustering Threshold: {threshold.toFixed(2)}
-                </Label>
-                <Slider
-                  id="threshold"
-                  aria-label={`Clustering Threshold: ${threshold.toFixed(2)}`}
-                  min={0.3}
-                  max={0.6}
-                  step={0.05}
-                  value={threshold}
-                  onValueChange={(value) => {
-                    const next = Array.isArray(value) ? value[0] : value;
-                    setThreshold(next);
-                  }}
-                />
-                <p className="text-muted-foreground text-xs">
-                  Higher values keep groups smaller and stricter (0.3 - 0.6)
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="interval">Clustering Interval (seconds)</Label>
-                <Input
-                  type="number"
-                  id="interval"
-                  min="30"
-                  max="300"
-                  step="5"
-                  value={intervalSeconds}
-                  onChange={(e) =>
-                    setIntervalSeconds(parseInt(e.target.value, 10))
-                  }
-                />
-                <p className="text-muted-foreground text-xs">
-                  How often to check for new groups (30 - 300 seconds)
-                </p>
-              </div>
-
-              {saveMessage && (
-                <Alert
-                  variant={
-                    saveMessage.includes('success') ? 'default' : 'destructive'
-                  }
-                >
-                  <AlertDescription>{saveMessage}</AlertDescription>
-                </Alert>
-              )}
-            </div>
-
-            <DialogFooter>
-              <Button
-                variant="outline"
-                onClick={handleReset}
-                disabled={isSaving}
-              >
-                Reset
-              </Button>
-              <Button onClick={handleSave} disabled={isSaving}>
-                {isSaving ? 'Saving...' : 'Save Settings'}
-              </Button>
-            </DialogFooter>
-          </>
-        )}
+        <DialogFooter className="flex-row justify-between sm:justify-between">
+          <Button variant="ghost" onClick={handleReset} disabled={isSaving}>
+            Reset to defaults
+          </Button>
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving ? 'Saving...' : 'Save'}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
