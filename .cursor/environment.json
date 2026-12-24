@@ -1,0 +1,8 @@
+{
+  "name": "Taber",
+  "install": "sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb && sudo rm -rf /var/lib/apt/lists/* && npm ci && npx playwright install --with-deps chromium firefox",
+  "ports": [
+    { "name": "extension dev", "port": 3000 },
+    { "name": "Vite", "port": 5173 }
+  ]
+}
