@@ -443,4 +443,67 @@ describe('calculateSimilarityMatrix', () => {
     // Only temporal score should matter (1.0 * 1.0 = 1.0)
     expect(similarity!.score).toBeCloseTo(1.0, 2);
   });
+
+  it('should match pairwise calculateSimilarity scores', () => {
+    const tabs = [
+      createTab(1, 'https://github.com/user/repo', 'GitHub Actions', 1000, [
+        'github',
+        'actions',
+      ]),
+      createTab(
+        2,
+        'https://github.com/user/repo/issues',
+        'GitHub Issues',
+        2000,
+        ['github', 'issues']
+      ),
+      createTab(3, 'https://aws.amazon.com/lambda', 'AWS Lambda', 3000, [
+        'aws',
+        'lambda',
+      ]),
+    ];
+    const history = createHistory();
+    history.switchCounts.set('1-2', 2);
+
+    const matrix = calculateSimilarityMatrix(tabs, history);
+
+    expect(matrix.get('1-2')).toEqual(
+      calculateSimilarity(tabs[0], tabs[1], history)
+    );
+    expect(matrix.get('1-3')).toEqual(
+      calculateSimilarity(tabs[0], tabs[2], history)
+    );
+    expect(matrix.get('2-3')).toEqual(
+      calculateSimilarity(tabs[1], tabs[2], history)
+    );
+  });
+
+  it('should parse each tab URL once while building the matrix', () => {
+    const tabs = [
+      createTab(1, 'https://github.com/user/repo', 'GitHub 1', 1000, [
+        'github',
+      ]),
+      createTab(2, 'https://github.com/user/repo/issues', 'GitHub 2', 1000, [
+        'github',
+      ]),
+      createTab(3, 'https://aws.amazon.com/lambda', 'AWS', 1000, ['aws']),
+    ];
+    const history = createHistory();
+    const OriginalURL = globalThis.URL;
+    let parseCount = 0;
+
+    globalThis.URL = class extends OriginalURL {
+      constructor(url: string | URL, base?: string | URL) {
+        parseCount++;
+        super(url, base);
+      }
+    } as typeof URL;
+
+    try {
+      calculateSimilarityMatrix(tabs, history);
+      expect(parseCount).toBe(tabs.length);
+    } finally {
+      globalThis.URL = OriginalURL;
+    }
+  });
 });

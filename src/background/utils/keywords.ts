@@ -197,17 +197,40 @@ export function calculateKeywordSimilarity(
 }
 
 /**
+ * Parsed URL fields used by similarity scoring.
+ * Invalid URLs produce empty strings, matching extractDomain/extractBasePath.
+ */
+export interface ParsedUrl {
+  domain: string;
+  basePath: string;
+}
+
+/**
+ * Parses a URL once and returns the domain and base path used for scoring.
+ * @param url The URL to parse
+ * @param depth Maximum path depth to extract (default: 2)
+ * @returns Parsed domain and base path
+ */
+export function parseUrl(url: string, depth: number = 2): ParsedUrl {
+  try {
+    const urlObj = new URL(url);
+    const pathParts = urlObj.pathname.split('/').filter((p) => p.length > 0);
+    return {
+      domain: urlObj.hostname,
+      basePath: '/' + pathParts.slice(0, depth).join('/'),
+    };
+  } catch {
+    return { domain: '', basePath: '' };
+  }
+}
+
+/**
  * Extracts domain from a URL
  * @param url The URL to extract domain from
  * @returns Domain string (e.g., "github.com")
  */
 export function extractDomain(url: string): string {
-  try {
-    const urlObj = new URL(url);
-    return urlObj.hostname;
-  } catch {
-    return '';
-  }
+  return parseUrl(url).domain;
 }
 
 /**
@@ -217,11 +240,5 @@ export function extractDomain(url: string): string {
  * @returns Base path string
  */
 export function extractBasePath(url: string, depth: number = 2): string {
-  try {
-    const urlObj = new URL(url);
-    const pathParts = urlObj.pathname.split('/').filter((p) => p.length > 0);
-    return '/' + pathParts.slice(0, depth).join('/');
-  } catch {
-    return '';
-  }
+  return parseUrl(url, depth).basePath;
 }

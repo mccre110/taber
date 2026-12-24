@@ -19,6 +19,8 @@ export interface ClusteringConfig {
   threshold: number;
   /** Similarity calculation config */
   similarityConfig?: Partial<SimilarityConfig>;
+  /** Precomputed pair scores; when set, the graph reuses this matrix */
+  similarityMatrix?: Map<string, SimilarityScore>;
 }
 
 const DEFAULT_CONFIG: ClusteringConfig = {
@@ -132,12 +134,10 @@ export function buildSimilarityGraph(
     graph.addNode(tab.id);
   }
 
-  // Calculate similarity matrix and add edges
-  const similarityMatrix = calculateSimilarityMatrix(
-    tabs,
-    history,
-    config.similarityConfig
-  );
+  // Reuse a precomputed matrix when the caller already scored every pair
+  const similarityMatrix =
+    config.similarityMatrix ??
+    calculateSimilarityMatrix(tabs, history, config.similarityConfig);
 
   for (const [pairKey, similarity] of similarityMatrix.entries()) {
     // Only add edges above threshold

@@ -103,6 +103,45 @@ describe('Clustering Engine', () => {
       expect(graph.nodeCount).toBe(0);
       expect(graph.edgeCount).toBe(0);
     });
+
+    test('should reuse a provided similarity matrix instead of recomputing', () => {
+      const now = Date.now();
+      const tabs: TabMetadata[] = [
+        {
+          ...createTab(1, 'Unrelated A', 'https://alpha.example/a', now),
+          keywords: ['alpha'],
+        },
+        {
+          ...createTab(2, 'Unrelated B', 'https://beta.example/b', now),
+          keywords: ['beta'],
+        },
+      ];
+      const history = createHistory();
+      const similarityMatrix = new Map([
+        [
+          '1-2',
+          {
+            tab1Id: 1,
+            tab2Id: 2,
+            score: 0.91,
+            breakdown: {
+              temporal: 1,
+              domain: 1,
+              title: 1,
+              switch: 1,
+            },
+          },
+        ],
+      ]);
+
+      const graph = buildSimilarityGraph(tabs, history, {
+        threshold: 0.4,
+        similarityMatrix,
+      });
+
+      // Recomputed scores for these tabs would be below threshold
+      expect(graph.getEdgeWeight(1, 2)).toBe(0.91);
+    });
   });
 
   describe('generateClusterName', () => {
