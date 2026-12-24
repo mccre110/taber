@@ -81,19 +81,23 @@ observer.addEventListener((event: TabEvent) => {
 
 // Listen for tab group changes to detect manual additions and removals
 chrome.tabs.onUpdated.addListener(
-  (tabId: number, changeInfo: chrome.tabs.TabChangeInfo, tab: chrome.tabs.Tab) => {
+  (
+    tabId: number,
+    changeInfo: chrome.tabs.TabChangeInfo,
+    tab: chrome.tabs.Tab
+  ) => {
     // Only track group changes when we're not programmatically applying groups
     if (changeInfo.groupId !== undefined && !isApplyingGroups) {
       const groupId = changeInfo.groupId;
-      
+
       // If tab was added to a group (not ungrouped)
       if (groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE) {
         // Check if this tab is supposed to be in this group based on current clusters
         const expectedCluster = clusters.find((c) => c.tabIds.includes(tabId));
-        
+
         // Get the group mapping directly
         const mappings = getGroupMapping();
-        
+
         let isExpectedGroup = false;
         if (expectedCluster && mappings) {
           const mapping = mappings.find(
@@ -103,10 +107,12 @@ chrome.tabs.onUpdated.addListener(
             isExpectedGroup = true;
           }
         }
-        
+
         // If this is not the expected group, it's a manual addition
         if (!isExpectedGroup) {
-          console.log(`Manual addition detected: tab ${tabId} added to group ${groupId}`);
+          console.log(
+            `Manual addition detected: tab ${tabId} added to group ${groupId}`
+          );
           manualGroupAdditions.set(tabId, groupId);
           // Clear any removal tracking for this tab
           manualGroupRemovals.delete(tabId);
@@ -115,19 +121,21 @@ chrome.tabs.onUpdated.addListener(
         // Tab was ungrouped - check if it was manually removed from a cluster
         // Find which cluster this tab belongs to
         const cluster = clusters.find((c) => c.tabIds.includes(tabId));
-        
+
         if (cluster) {
           // Get the group mapping
           const mappings = getGroupMapping();
           const mapping = mappings.find((m) => m.clusterId === cluster.id);
-          
+
           // If this cluster has a group, this is a manual removal
           if (mapping) {
-            console.log(`Manual removal detected: tab ${tabId} removed from cluster ${cluster.id}`);
+            console.log(
+              `Manual removal detected: tab ${tabId} removed from cluster ${cluster.id}`
+            );
             manualGroupRemovals.set(tabId, cluster.id);
           }
         }
-        
+
         // Clear any addition tracking for this tab
         manualGroupAdditions.delete(tabId);
       }
@@ -153,25 +161,33 @@ async function getTabMetadata(): Promise<TabMetadata[]> {
     }));
 }
 
+interface SimilaritySnapshot {
+  tabMetadata: TabMetadata[];
+  history: ReturnType<typeof observer.getActivationHistory>;
+  matrix: Map<string, SimilarityScore>;
+}
+
+/**
+ * Query tabs, score every pair once, and store the scores for the popup/E2E.
+ */
+async function computeSimilaritySnapshot(): Promise<SimilaritySnapshot> {
+  const tabMetadata = await getTabMetadata();
+  const history = observer.getActivationHistory();
+  const matrix = calculateSimilarityMatrix(tabMetadata, history);
+
+  similarityScores = Array.from(matrix.values());
+  (globalThis as any).similarityScores = similarityScores;
+
+  console.log(`Calculated ${similarityScores.length} similarity scores`);
+  return { tabMetadata, history, matrix };
+}
+
 /**
  * Calculate similarity scores for all current tabs
  */
 async function calculateSimilarities(): Promise<void> {
   try {
-    // Get tab metadata
-    const tabMetadata = await getTabMetadata();
-
-    // Get activation history
-    const history = observer.getActivationHistory();
-
-    // Calculate similarity matrix
-    const matrix = calculateSimilarityMatrix(tabMetadata, history);
-
-    // Convert to array and store
-    similarityScores = Array.from(matrix.values());
-    (globalThis as any).similarityScores = similarityScores;
-
-    console.log(`Calculated ${similarityScores.length} similarity scores`);
+    await computeSimilaritySnapshot();
   } catch (error) {
     console.error('Error calculating similarities:', error);
   }
@@ -180,7 +196,10 @@ async function calculateSimilarities(): Promise<void> {
 /**
  * Run clustering on current tabs and apply groups
  */
-async function runClustering(force: boolean = false): Promise<void> {
+async function runClustering(
+  force: boolean = false,
+  snapshot?: SimilaritySnapshot
+): Promise<void> {
   try {
     // Check if paused (unless forced)
     if (isPaused && !force) {
@@ -194,27 +213,34 @@ async function runClustering(force: boolean = false): Promise<void> {
       return;
     }
 
-    // Get tab metadata
-    const tabMetadata = await getTabMetadata();
+    // Reuse the cycle snapshot when the caller already scored the tabs
+    const tabMetadata = snapshot?.tabMetadata ?? (await getTabMetadata());
 
     if (tabMetadata.length === 0) {
       console.log('No tabs to cluster');
       return;
     }
 
-    // Get activation history
-    const history = observer.getActivationHistory();
+    const history = snapshot?.history ?? observer.getActivationHistory();
 
     // Use threshold from settings
     const threshold = currentSettings.threshold;
+    const clusteringConfig = snapshot
+      ? { threshold, similarityMatrix: snapshot.matrix }
+      : { threshold };
 
     // Run clustering
     if (clusters.length === 0) {
       // Initial clustering
-      clusters = clusterTabs(tabMetadata, history, { threshold });
+      clusters = clusterTabs(tabMetadata, history, clusteringConfig);
     } else {
       // Update existing clusters
-      clusters = updateClusters(clusters, tabMetadata, history, { threshold });
+      clusters = updateClusters(
+        clusters,
+        tabMetadata,
+        history,
+        clusteringConfig
+      );
     }
 
     (globalThis as any).clusters = clusters;
@@ -255,9 +281,22 @@ function startClusteringTimer(): void {
     `Starting clustering timer (${currentSettings.intervalSeconds}s interval)`
   );
   clusteringIntervalId = setInterval(() => {
-    calculateSimilarities();
-    runClustering();
+    runBackgroundCycle();
   }, intervalMs);
+}
+
+/**
+ * Score tabs once, then cluster from that same matrix.
+ * Used by the timer, startup, settings reload, and regroup.
+ */
+async function runBackgroundCycle(force: boolean = false): Promise<void> {
+  let snapshot: SimilaritySnapshot | undefined;
+  try {
+    snapshot = await computeSimilaritySnapshot();
+  } catch (error) {
+    console.error('Error calculating similarities:', error);
+  }
+  await runClustering(force, snapshot);
 }
 
 /**
@@ -293,9 +332,8 @@ async function initializeAutoGrouping(): Promise<void> {
     console.log('Auto-grouping paused:', isPaused);
 
     if (!isPaused && currentSettings.enabled) {
-      // Calculate on startup
-      await calculateSimilarities();
-      await runClustering();
+      // Score and cluster once on startup
+      await runBackgroundCycle();
 
       // Start periodic clustering
       startClusteringTimer();
@@ -323,8 +361,7 @@ async function reloadSettings(): Promise<void> {
     if (!isPaused && currentSettings.enabled) {
       startClusteringTimer();
       // Optionally run clustering immediately with new settings
-      await calculateSimilarities();
-      await runClustering();
+      await runBackgroundCycle();
     }
   } catch (error) {
     console.error('Failed to reload settings:', error);
@@ -405,8 +442,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.action === 'regroup') {
     // Force clustering regardless of pause state
-    calculateSimilarities()
-      .then(() => runClustering(true))
+    runBackgroundCycle(true)
       .then(() => {
         sendResponse({ success: true, clusters });
       })

@@ -4,8 +4,8 @@
 import { TabMetadata, TabActivationHistory, SimilarityScore } from './types';
 import {
   calculateKeywordSimilarity,
-  extractDomain,
-  extractBasePath,
+  parseUrl,
+  ParsedUrl,
 } from './utils/keywords';
 
 /**
@@ -57,17 +57,14 @@ export function calculateTemporalScore(
 }
 
 /**
- * Calculates domain affinity score based on URLs
- * @param tab1 First tab
- * @param tab2 Second tab
- * @returns Score between 0 and 1
+ * Calculates domain affinity from already-parsed URL fields.
  */
-export function calculateDomainScore(
-  tab1: TabMetadata,
-  tab2: TabMetadata
+function calculateDomainScoreFromParsed(
+  parsed1: ParsedUrl,
+  parsed2: ParsedUrl
 ): number {
-  const domain1 = extractDomain(tab1.url);
-  const domain2 = extractDomain(tab2.url);
+  const domain1 = parsed1.domain;
+  const domain2 = parsed2.domain;
 
   if (!domain1 || !domain2) {
     return 0;
@@ -76,8 +73,8 @@ export function calculateDomainScore(
   // Exact domain match
   if (domain1 === domain2) {
     // Check if same base path for extra affinity
-    const path1 = extractBasePath(tab1.url, 2);
-    const path2 = extractBasePath(tab2.url, 2);
+    const path1 = parsed1.basePath;
+    const path2 = parsed2.basePath;
 
     if (path1 === path2 && path1 !== '/') {
       return 1.0; // Same domain and base path
@@ -120,6 +117,19 @@ export function calculateDomainScore(
   }
 
   return 0;
+}
+
+/**
+ * Calculates domain affinity score based on URLs
+ * @param tab1 First tab
+ * @param tab2 Second tab
+ * @returns Score between 0 and 1
+ */
+export function calculateDomainScore(
+  tab1: TabMetadata,
+  tab2: TabMetadata
+): number {
+  return calculateDomainScoreFromParsed(parseUrl(tab1.url), parseUrl(tab2.url));
 }
 
 /**
@@ -175,7 +185,8 @@ export function calculateSimilarity(
   tab1: TabMetadata,
   tab2: TabMetadata,
   history: TabActivationHistory,
-  config: Partial<SimilarityConfig> = {}
+  config: Partial<SimilarityConfig> = {},
+  parsedUrls?: { tab1: ParsedUrl; tab2: ParsedUrl }
 ): SimilarityScore {
   const cfg = { ...DEFAULT_CONFIG, ...config };
 
@@ -196,7 +207,9 @@ export function calculateSimilarity(
 
   // Calculate individual scores
   const temporal = calculateTemporalScore(tab1, tab2, cfg.temporalWindow);
-  const domain = calculateDomainScore(tab1, tab2);
+  const domain = parsedUrls
+    ? calculateDomainScoreFromParsed(parsedUrls.tab1, parsedUrls.tab2)
+    : calculateDomainScore(tab1, tab2);
   const title = calculateTitleScore(tab1, tab2);
   const switchScore = calculateSwitchScore(tab1, tab2, history);
 
@@ -233,10 +246,18 @@ export function calculateSimilarityMatrix(
   config: Partial<SimilarityConfig> = {}
 ): Map<string, SimilarityScore> {
   const matrix = new Map<string, SimilarityScore>();
+  // Parse each tab URL once, then reuse hostname/path for every pair.
+  const parsedUrls = tabs.map((tab) => parseUrl(tab.url));
 
   for (let i = 0; i < tabs.length; i++) {
     for (let j = i + 1; j < tabs.length; j++) {
-      const similarity = calculateSimilarity(tabs[i], tabs[j], history, config);
+      const similarity = calculateSimilarity(
+        tabs[i],
+        tabs[j],
+        history,
+        config,
+        { tab1: parsedUrls[i], tab2: parsedUrls[j] }
+      );
       const [id1, id2] = [tabs[i].id, tabs[j].id].sort((a, b) => a - b);
       matrix.set(`${id1}-${id2}`, similarity);
     }

@@ -6,6 +6,7 @@ import {
   calculateKeywordSimilarity,
   extractDomain,
   extractBasePath,
+  parseUrl,
 } from '../utils/keywords';
 
 describe('extractKeywords', () => {
@@ -126,6 +127,27 @@ describe('calculateKeywordSimilarity', () => {
     const keywords2 = ['github', 'actions', 'actions'];
     // Should treat as sets, so duplicates ignored
     expect(calculateKeywordSimilarity(keywords1, keywords2)).toBe(1.0);
+  });
+});
+
+describe('parseUrl', () => {
+  it('should return the same domain and base path as the separate helpers', () => {
+    expect(parseUrl('https://github.com/user/repo/issues/123')).toEqual({
+      domain: 'github.com',
+      basePath: '/user/repo',
+    });
+  });
+
+  it('should honor a custom path depth', () => {
+    expect(parseUrl('https://github.com/user/repo/issues/123', 3)).toEqual({
+      domain: 'github.com',
+      basePath: '/user/repo/issues',
+    });
+  });
+
+  it('should return empty fields for invalid URLs', () => {
+    expect(parseUrl('not a url')).toEqual({ domain: '', basePath: '' });
+    expect(parseUrl('')).toEqual({ domain: '', basePath: '' });
   });
 });
 
