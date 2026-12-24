@@ -13,10 +13,10 @@
   },
   "background": {
     "service_worker": "src/background/index.ts",
-    "scripts": ["src/background/index.ts"]
+    "type": "module"
   },
   "host_permissions": ["https://developer.chrome.com/*"],
-  "permissions": ["tabGroups", "tabs", "storage"],
+  "permissions": ["tabGroups", "tabs", "storage", "alarms"],
   "browser_specific_settings": {
     "gecko": {
       "id": "tab-manager@example.com"

@@ -12,7 +12,7 @@ export interface ExtensionTestContext {
  * Setup Chromium browser with extension loaded
  */
 export async function setupChromium(): Promise<ExtensionTestContext> {
-  const pathToExtension = path.join(process.cwd(), '.extension/chrome-mv3');
+  const pathToExtension = path.join(process.cwd(), 'dist/chrome');
 
   const context = await chromium.launchPersistentContext('', {
     headless: false,

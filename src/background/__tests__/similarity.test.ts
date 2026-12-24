@@ -54,7 +54,7 @@ describe('calculateTemporalScore', () => {
     expect(score).toBeLessThan(1.0);
   });
 
-  it('should decrease linearly within temporal window', () => {
+  it('should decay continuously as the gap grows', () => {
     const tab1 = createTab(1, 'https://example.com', 'Tab 1', 0, []);
     const tab2 = createTab(2, 'https://example.com', 'Tab 2', 90000, []); // 1.5 minutes
     const tab3 = createTab(3, 'https://example.com', 'Tab 3', 180000, []); // 3 minutes
@@ -62,9 +62,21 @@ describe('calculateTemporalScore', () => {
     const score1 = calculateTemporalScore(tab1, tab2, TEMPORAL_WINDOW);
     const score2 = calculateTemporalScore(tab1, tab3, TEMPORAL_WINDOW);
 
-    expect(score1).toBeGreaterThan(score2);
-    expect(score1).toBeCloseTo(0.5, 1);
-    expect(score2).toBeCloseTo(0, 1);
+    expect(score1).toBeGreaterThan(score2!);
+    expect(score1).toBeCloseTo(Math.exp(-0.5), 5);
+    expect(score2).toBeCloseTo(Math.exp(-1), 5);
+  });
+
+  it('should never rise as the gap grows', () => {
+    const tab1 = createTab(1, 'https://example.com', 'Tab 1', 0, []);
+    const gaps = [0, 60_000, 150_000, 179_000, 180_000, 181_000, 240_000, 360_000];
+    let previous = Number.POSITIVE_INFINITY;
+    for (const gap of gaps) {
+      const tab2 = createTab(2, 'https://example.com', 'Tab 2', gap, []);
+      const score = calculateTemporalScore(tab1, tab2, TEMPORAL_WINDOW)!;
+      expect(score).toBeLessThanOrEqual(previous);
+      previous = score;
+    }
   });
 
   it('should decay exponentially beyond temporal window', () => {
@@ -75,12 +87,22 @@ describe('calculateTemporalScore', () => {
     expect(score).toBeLessThan(0.4);
   });
 
+  it('should return null when a creation time is unknown', () => {
+    const tab1 = createTab(1, 'https://example.com', 'Tab 1', 0, []);
+    const tab2 = {
+      ...createTab(2, 'https://example.com', 'Tab 2', 0, []),
+      createdAtKnown: false,
+    };
+    expect(calculateTemporalScore(tab1, tab2, TEMPORAL_WINDOW)).toBeNull();
+  });
+
   it('should handle time difference in any order', () => {
     const tab1 = createTab(1, 'https://example.com', 'Tab 1', 1000, []);
     const tab2 = createTab(2, 'https://example.com', 'Tab 2', 60000, []);
     expect(calculateTemporalScore(tab1, tab2, TEMPORAL_WINDOW)).toBe(
       calculateTemporalScore(tab2, tab1, TEMPORAL_WINDOW)
     );
+    expect(calculateTemporalScore(tab1, tab2, TEMPORAL_WINDOW)).not.toBeNull();
   });
 });
 
@@ -191,7 +213,7 @@ describe('calculateTitleScore', () => {
   it('should handle empty keywords', () => {
     const tab1 = createTab(1, 'https://example.com', 'Tab 1', 0, []);
     const tab2 = createTab(2, 'https://example.com', 'Tab 2', 0, []);
-    expect(calculateTitleScore(tab1, tab2)).toBe(1.0);
+    expect(calculateTitleScore(tab1, tab2)).toBe(0);
   });
 });
 

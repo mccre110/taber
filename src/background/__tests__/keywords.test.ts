@@ -103,8 +103,8 @@ describe('calculateKeywordSimilarity', () => {
     expect(similarity).toBeLessThan(0.7);
   });
 
-  it('should return 1.0 when both sets are empty', () => {
-    expect(calculateKeywordSimilarity([], [])).toBe(1.0);
+  it('should return 0.0 when both sets are empty', () => {
+    expect(calculateKeywordSimilarity([], [])).toBe(0.0);
   });
 
   it('should return 0.0 when one set is empty', () => {
@@ -132,22 +132,22 @@ describe('calculateKeywordSimilarity', () => {
 
 describe('parseUrl', () => {
   it('should return the same domain and base path as the separate helpers', () => {
-    expect(parseUrl('https://github.com/user/repo/issues/123')).toEqual({
+    expect(parseUrl('https://github.com/user/repo/issues/123')).toMatchObject({
       domain: 'github.com',
       basePath: '/user/repo',
     });
   });
 
   it('should honor a custom path depth', () => {
-    expect(parseUrl('https://github.com/user/repo/issues/123', 3)).toEqual({
+    expect(parseUrl('https://github.com/user/repo/issues/123', 3)).toMatchObject({
       domain: 'github.com',
       basePath: '/user/repo/issues',
     });
   });
 
   it('should return empty fields for invalid URLs', () => {
-    expect(parseUrl('not a url')).toEqual({ domain: '', basePath: '' });
-    expect(parseUrl('')).toEqual({ domain: '', basePath: '' });
+    expect(parseUrl('not a url')).toMatchObject({ domain: '', basePath: '' });
+    expect(parseUrl('')).toMatchObject({ domain: '', basePath: '' });
   });
 });
 

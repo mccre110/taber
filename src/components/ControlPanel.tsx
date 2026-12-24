@@ -32,7 +32,7 @@ export const ControlPanel: React.FC = () => {
 
   const handleUngroupAll = async () => {
     const confirmed = window.confirm(
-      'Are you sure you want to ungroup all tabs? This will remove all tab groups in the current window.'
+      'Are you sure you want to ungroup all tabs? This will remove all tab groups in every window.'
     );
     if (!confirmed) return;
 

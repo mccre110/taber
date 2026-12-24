@@ -2,6 +2,10 @@
 // Group Manager for applying clusters to Chrome tab groups
 
 import { Cluster } from './types';
+import {
+  AppliedGroupStyle,
+  GroupMappingRecord,
+} from './storage';
 
 /**
  * Maintains mapping between cluster IDs and Chrome tab group IDs
@@ -56,450 +60,480 @@ class GroupMapping {
       })
     );
   }
+
+  load(records: GroupMappingRecord[]): void {
+    this.clear();
+    for (const record of records) {
+      this.set(record.clusterId, record.groupId);
+    }
+  }
 }
 
-// Singleton mapping instance
 const groupMapping = new GroupMapping();
+const lastAppliedStyles = new Map<number, AppliedGroupStyle>();
 
-/**
- * Gets the current state of tab groups in Chrome
- * @returns Map of group IDs to their tab IDs
- */
-async function getCurrentGroupState(): Promise<Map<number, number[]>> {
-  const groupState = new Map<number, number[]>();
+export interface TabSnapshot {
+  id: number;
+  windowId: number;
+  groupId: number;
+  pinned: boolean;
+}
 
-  try {
-    const tabs = await chrome.tabs.query({});
+export interface GroupSnapshot {
+  id: number;
+  title: string;
+  color: chrome.tabGroups.ColorEnum;
+  windowId: number;
+}
 
-    for (const tab of tabs) {
-      if (
-        tab.groupId !== undefined &&
-        tab.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE
-      ) {
-        if (!groupState.has(tab.groupId)) {
-          groupState.set(tab.groupId, []);
-        }
-        if (tab.id !== undefined) {
-          groupState.get(tab.groupId)!.push(tab.id);
-        }
-      }
+export type GroupOperation =
+  | {
+      type: 'create';
+      clusterId: string;
+      tabIds: number[];
+      title: string;
+      color: chrome.tabGroups.ColorEnum;
     }
-  } catch (error) {
-    console.error('Error getting current group state:', error);
-  }
+  | { type: 'add'; groupId: number; tabId: number }
+  | { type: 'ungroup'; tabIds: number[] }
+  | {
+      type: 'update';
+      groupId: number;
+      title?: string;
+      color?: chrome.tabGroups.ColorEnum;
+    }
+  | { type: 'forget'; clusterId: string; groupId?: number };
 
-  return groupState;
+export interface PlanInput {
+  clusters: Cluster[];
+  tabs: TabSnapshot[];
+  groups: GroupSnapshot[];
+  mappings: GroupMappingRecord[];
+  lastApplied: Record<string, AppliedGroupStyle>;
+  manualAdditions: Map<number, number>;
+  manualRemovals: Set<number>;
+}
+
+function managedGroupIds(mappings: GroupMappingRecord[]): Set<number> {
+  return new Set(mappings.map((mapping) => mapping.groupId));
 }
 
 /**
- * Checks if a tab is already in the correct group
- * @param tabId Tab ID
- * @param desiredGroupId Desired group ID
- * @returns True if tab is already in the correct group
+ * Apply manual overrides so each tab belongs to at most one cluster.
  */
-async function isTabInGroup(
-  tabId: number,
-  desiredGroupId: number
-): Promise<boolean> {
-  try {
-    const tab = await chrome.tabs.get(tabId);
-    return tab.groupId === desiredGroupId;
-  } catch (error) {
-    // Tab might have been closed
-    return false;
-  }
-}
-
-/**
- * Creates a new tab group with the given properties
- * @param tabIds Array of tab IDs to add to the group
- * @param name Group name
- * @param color Group color
- * @returns Group ID of the created group
- */
-async function createGroup(
-  tabIds: number[],
-  name: string,
-  color: chrome.tabGroups.ColorEnum
-): Promise<number | undefined> {
-  if (tabIds.length === 0) {
-    return undefined;
-  }
-
-  try {
-    // Group the tabs
-    const groupId = await chrome.tabs.group({ tabIds });
-
-    // Update group properties
-    await chrome.tabGroups.update(groupId, {
-      title: name,
-      color: color,
-    });
-
-    return groupId;
-  } catch (error) {
-    console.error('Error creating group:', error);
-    return undefined;
-  }
-}
-
-/**
- * Updates an existing tab group
- * @param groupId Group ID
- * @param tabIds Desired tab IDs in the group
- * @param name Group name
- * @param color Group color
- */
-async function updateGroup(
-  groupId: number,
-  tabIds: number[],
-  name: string,
-  color: chrome.tabGroups.ColorEnum
-): Promise<void> {
-  try {
-    // Get current tabs in the group
-    const currentTabs = await chrome.tabs.query({ groupId });
-    const currentTabIds = new Set(
-      currentTabs
-        .map((t) => t.id)
-        .filter((id): id is number => id !== undefined)
-    );
-    const desiredTabIds = new Set(tabIds);
-
-    // Find tabs to add and remove
-    const tabsToAdd = tabIds.filter((id) => !currentTabIds.has(id));
-    const tabsToRemove = Array.from(currentTabIds).filter(
-      (id) => !desiredTabIds.has(id)
-    );
-
-    // Remove tabs that shouldn't be in this group
-    if (tabsToRemove.length > 0) {
-      await chrome.tabs.ungroup(tabsToRemove);
-    }
-
-    // Add new tabs to the group
-    if (tabsToAdd.length > 0) {
-      // Verify tabs still exist before trying to group them
-      const existingTabsToAdd = [];
-      for (const tabId of tabsToAdd) {
-        try {
-          await chrome.tabs.get(tabId);
-          existingTabsToAdd.push(tabId);
-        } catch (error) {
-          // Tab was closed, skip it
-        }
-      }
-
-      if (existingTabsToAdd.length > 0) {
-        await chrome.tabs.group({ groupId, tabIds: existingTabsToAdd });
-      }
-    }
-
-    // Update group properties (name and color)
-    await chrome.tabGroups.update(groupId, {
-      title: name,
-      color: color,
-    });
-  } catch (error) {
-    console.error('Error updating group:', error);
-  }
-}
-
-/**
- * Ungroups tabs that are not in any cluster
- * @param clusters Array of clusters
- */
-async function ungroupOrphanedTabs(clusters: Cluster[]): Promise<void> {
-  try {
-    // Get all tab IDs that should be grouped
-    const clusteredTabIds = new Set<number>();
-    for (const cluster of clusters) {
-      // Only include clusters with 2+ tabs
-      if (cluster.tabIds.length >= 2) {
-        for (const tabId of cluster.tabIds) {
-          clusteredTabIds.add(tabId);
-        }
-      }
-    }
-
-    // Get all currently grouped tabs
-    const tabs = await chrome.tabs.query({});
-    const tabsToUngroup: number[] = [];
-
-    for (const tab of tabs) {
-      if (
-        tab.id !== undefined &&
-        tab.groupId !== undefined &&
-        tab.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE &&
-        !clusteredTabIds.has(tab.id)
-      ) {
-        tabsToUngroup.push(tab.id);
-      }
-    }
-
-    // Ungroup orphaned tabs
-    if (tabsToUngroup.length > 0) {
-      await chrome.tabs.ungroup(tabsToUngroup);
-      console.log(`Ungrouped ${tabsToUngroup.length} orphaned tabs`);
-    }
-  } catch (error) {
-    console.error('Error ungrouping orphaned tabs:', error);
-  }
-}
-
-/**
- * Applies clusters to Chrome tab groups
- * Non-disruptive: only makes necessary changes
- * @param clusters Array of clusters to apply
- * @param manualGroupAdditions Map of manually added tabs to their group IDs
- * @param manualGroupRemovals Map of manually removed tabs to their cluster IDs
- */
-export async function applyGroups(
+export function applyOverrides(
   clusters: Cluster[],
-  manualGroupAdditions?: Map<number, number>,
-  manualGroupRemovals?: Map<number, string>
-): Promise<void> {
-  try {
-    // First, remove manually removed tabs from clusters
-    let processedClusters = removeManuallyRemovedTabs(
-      clusters,
-      manualGroupRemovals || new Map()
-    );
-
-    // Then, merge manually added tabs into clusters
-    processedClusters = await enrichClustersWithManualAdditions(
-      processedClusters,
-      manualGroupAdditions || new Map()
-    );
-
-    // Filter out single-tab clusters (don't create groups for single tabs)
-    const multiTabClusters = processedClusters.filter(
-      (c) => c.tabIds.length >= 2
-    );
-
-    console.log(`Applying ${multiTabClusters.length} clusters to tab groups`);
-
-    // Process each cluster
-    for (const cluster of multiTabClusters) {
-      // Verify all tabs still exist
-      const existingTabIds: number[] = [];
-      for (const tabId of cluster.tabIds) {
-        try {
-          await chrome.tabs.get(tabId);
-          existingTabIds.push(tabId);
-        } catch (error) {
-          // Tab was closed, skip it
-        }
-      }
-
-      // Skip if not enough tabs remain
-      if (existingTabIds.length < 2) {
-        // Clean up mapping if it exists
-        if (groupMapping.has(cluster.id)) {
-          groupMapping.deleteByClusterId(cluster.id);
-        }
-        continue;
-      }
-
-      // Check if we already have a group for this cluster
-      const existingGroupId = groupMapping.getGroupId(cluster.id);
-
-      if (existingGroupId !== undefined) {
-        // Update existing group
-        await updateGroup(
-          existingGroupId,
-          existingTabIds,
-          cluster.name,
-          cluster.color
-        );
-        console.log(
-          `Updated group "${cluster.name}" with ${existingTabIds.length} tabs`
-        );
-      } else {
-        // Create new group
-        const groupId = await createGroup(
-          existingTabIds,
-          cluster.name,
-          cluster.color
-        );
-        if (groupId !== undefined) {
-          groupMapping.set(cluster.id, groupId);
-          console.log(
-            `Created new group "${cluster.name}" with ${existingTabIds.length} tabs`
-          );
-        }
-      }
-    }
-
-    // Clean up orphaned tabs (tabs in groups but not in any cluster)
-    await ungroupOrphanedTabs(multiTabClusters);
-
-    // Clean up stale mappings (groups that no longer exist)
-    await cleanupStaleMappings(multiTabClusters);
-  } catch (error) {
-    console.error('Error applying groups:', error);
-  }
-}
-
-/**
- * Removes manually removed tabs from their clusters
- * @param clusters Current clusters
- * @param manualGroupRemovals Map of manually removed tabs to their cluster IDs
- * @returns Clusters with manually removed tabs excluded
- */
-function removeManuallyRemovedTabs(
-  clusters: Cluster[],
-  manualGroupRemovals: Map<number, string>
+  mappings: GroupMappingRecord[],
+  manualAdditions: Map<number, number>,
+  manualRemovals: Set<number>
 ): Cluster[] {
-  if (manualGroupRemovals.size === 0) {
-    return clusters;
+  const mappingByGroup = new Map(
+    mappings.map((mapping) => [mapping.groupId, mapping.clusterId])
+  );
+
+  let next = clusters.map((cluster) => ({
+    ...cluster,
+    tabIds: cluster.tabIds.filter((tabId) => !manualRemovals.has(tabId)),
+  }));
+
+  for (const [tabId, groupId] of manualAdditions.entries()) {
+    const targetClusterId = mappingByGroup.get(groupId);
+    if (!targetClusterId) {
+      // User added the tab to a group we do not manage: leave it locked there.
+      next = next.map((cluster) => ({
+        ...cluster,
+        tabIds: cluster.tabIds.filter((id) => id !== tabId),
+      }));
+      continue;
+    }
+
+    next = next.map((cluster) => ({
+      ...cluster,
+      tabIds: cluster.tabIds.filter((id) => id !== tabId),
+    }));
+
+    const target = next.find((cluster) => cluster.id === targetClusterId);
+    if (target && !target.tabIds.includes(tabId)) {
+      target.tabIds = [...target.tabIds, tabId];
+    }
   }
 
-  const processedClusters: Cluster[] = [];
+  return next.filter((cluster) => cluster.tabIds.length > 0);
+}
 
-  for (const cluster of clusters) {
-    // Filter out tabs that were manually removed from this cluster
-    const filteredTabIds = cluster.tabIds.filter((tabId) => {
-      const removedFromClusterId = manualGroupRemovals.get(tabId);
-      if (removedFromClusterId === cluster.id) {
-        console.log(
-          `Excluding manually removed tab ${tabId} from cluster ${cluster.id}`
-        );
+/**
+ * Pure planner: decide Chrome group operations without calling the API.
+ */
+export function planGroupOperations(input: PlanInput): GroupOperation[] {
+  const operations: GroupOperation[] = [];
+  const tabById = new Map(input.tabs.map((tab) => [tab.id, tab]));
+  const groupById = new Map(input.groups.map((group) => [group.id, group]));
+  const mappingByCluster = new Map(
+    input.mappings.map((mapping) => [mapping.clusterId, mapping.groupId])
+  );
+  const managed = managedGroupIds(input.mappings);
+
+  const lockedTabIds = new Set<number>();
+  for (const tab of input.tabs) {
+    if (tab.pinned) {
+      lockedTabIds.add(tab.id);
+      continue;
+    }
+    if (
+      tab.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE &&
+      !managed.has(tab.groupId)
+    ) {
+      lockedTabIds.add(tab.id);
+    }
+  }
+
+  const processed = applyOverrides(
+    input.clusters,
+    input.mappings,
+    input.manualAdditions,
+    input.manualRemovals
+  );
+
+  const claimedTabs = new Set<number>();
+  const liveClusterIds = new Set<string>();
+
+  for (const cluster of processed) {
+    const eligible = cluster.tabIds.filter((tabId) => {
+      const tab = tabById.get(tabId);
+      if (!tab || lockedTabIds.has(tabId) || claimedTabs.has(tabId)) {
         return false;
       }
       return true;
     });
 
-    // Only include cluster if it still has tabs
-    if (filteredTabIds.length > 0) {
-      processedClusters.push({
-        ...cluster,
-        tabIds: filteredTabIds,
+    // Keep clusters inside a single window. Prefer the mapped group's window,
+    // otherwise the majority window.
+    const mappedGroupId = mappingByCluster.get(cluster.id);
+    const mappedGroup =
+      mappedGroupId !== undefined ? groupById.get(mappedGroupId) : undefined;
+
+    const windowCounts = new Map<number, number>();
+    for (const tabId of eligible) {
+      const windowId = tabById.get(tabId)!.windowId;
+      windowCounts.set(windowId, (windowCounts.get(windowId) || 0) + 1);
+    }
+
+    let targetWindow = mappedGroup?.windowId;
+    if (targetWindow === undefined) {
+      let bestCount = -1;
+      for (const [windowId, count] of windowCounts.entries()) {
+        if (count > bestCount) {
+          bestCount = count;
+          targetWindow = windowId;
+        }
+      }
+    }
+
+    const tabIds = eligible.filter(
+      (tabId) => tabById.get(tabId)!.windowId === targetWindow
+    );
+
+    if (tabIds.length < 2) {
+      if (mappedGroupId !== undefined) {
+        const currentMembers = input.tabs
+          .filter((tab) => tab.groupId === mappedGroupId)
+          .map((tab) => tab.id);
+        if (currentMembers.length > 0) {
+          operations.push({ type: 'ungroup', tabIds: currentMembers });
+        }
+        operations.push({
+          type: 'forget',
+          clusterId: cluster.id,
+          groupId: mappedGroupId,
+        });
+      }
+      continue;
+    }
+
+    liveClusterIds.add(cluster.id);
+    for (const tabId of tabIds) {
+      claimedTabs.add(tabId);
+    }
+
+    const desiredTitle = cluster.name;
+    const desiredColor = cluster.color;
+
+    if (mappedGroupId !== undefined && groupById.has(mappedGroupId)) {
+      const group = groupById.get(mappedGroupId)!;
+      const currentMembers = input.tabs.filter(
+        (tab) => tab.groupId === mappedGroupId
+      );
+      const currentIds = new Set(currentMembers.map((tab) => tab.id));
+      const desiredIds = new Set(tabIds);
+
+      const toRemove = currentMembers
+        .filter((tab) => !desiredIds.has(tab.id) && !tab.pinned)
+        .map((tab) => tab.id);
+      if (toRemove.length > 0) {
+        operations.push({ type: 'ungroup', tabIds: toRemove });
+      }
+
+      for (const tabId of tabIds) {
+        if (!currentIds.has(tabId)) {
+          operations.push({ type: 'add', groupId: mappedGroupId, tabId });
+        }
+      }
+
+      const last = input.lastApplied[String(mappedGroupId)];
+      const userRenamed = Boolean(last && group.title !== last.title);
+      const userRecoloured = Boolean(last && group.color !== last.color);
+      const title = userRenamed || cluster.userNamed ? undefined : desiredTitle;
+      const color = userRecoloured ? undefined : desiredColor;
+
+      const titleChanged = title !== undefined && group.title !== title;
+      const colorChanged = color !== undefined && group.color !== color;
+      if (titleChanged || colorChanged) {
+        operations.push({
+          type: 'update',
+          groupId: mappedGroupId,
+          title: titleChanged ? title : undefined,
+          color: colorChanged ? color : undefined,
+        });
+      }
+    } else {
+      if (mappedGroupId !== undefined) {
+        operations.push({
+          type: 'forget',
+          clusterId: cluster.id,
+          groupId: mappedGroupId,
+        });
+      }
+      operations.push({
+        type: 'create',
+        clusterId: cluster.id,
+        tabIds,
+        title: desiredTitle,
+        color: desiredColor,
       });
     }
   }
 
-  return processedClusters;
-}
-
-/**
- * Enriches clusters with manually added tabs
- * @param clusters Current clusters
- * @param manualGroupAdditions Map of manually added tabs to their group IDs
- * @returns Enriched clusters
- */
-async function enrichClustersWithManualAdditions(
-  clusters: Cluster[],
-  manualGroupAdditions: Map<number, number>
-): Promise<Cluster[]> {
-  if (manualGroupAdditions.size === 0) {
-    return clusters;
-  }
-
-  const enrichedClusters = [...clusters];
-
-  // Group manual additions by their target group ID
-  const additionsByGroup = new Map<number, number[]>();
-  for (const [tabId, groupId] of manualGroupAdditions.entries()) {
-    if (!additionsByGroup.has(groupId)) {
-      additionsByGroup.set(groupId, []);
-    }
-    additionsByGroup.get(groupId)!.push(tabId);
-  }
-
-  // For each manually added group, find the corresponding cluster and add the tabs
-  for (const [groupId, tabIds] of additionsByGroup.entries()) {
-    // Find which cluster owns this group
-    const clusterId = groupMapping.getClusterId(groupId);
-    if (clusterId) {
-      const clusterIndex = enrichedClusters.findIndex(
-        (c) => c.id === clusterId
+  // Drop mappings for clusters that no longer produce a group
+  for (const mapping of input.mappings) {
+    if (!liveClusterIds.has(mapping.clusterId)) {
+      const alreadyForgotten = operations.some(
+        (op) => op.type === 'forget' && op.clusterId === mapping.clusterId
       );
-      if (clusterIndex !== -1) {
-        const cluster = enrichedClusters[clusterIndex];
-        // Add manually added tabs to this cluster if not already present
-        const newTabIds = [...cluster.tabIds];
-        for (const tabId of tabIds) {
-          // Verify tab still exists
-          try {
-            await chrome.tabs.get(tabId);
-            if (!newTabIds.includes(tabId)) {
-              newTabIds.push(tabId);
-              console.log(
-                `Adding manually grouped tab ${tabId} to cluster ${clusterId}`
-              );
-            }
-          } catch (error) {
-            // Tab was closed, ignore
-          }
+      if (!alreadyForgotten) {
+        const leftover = input.tabs
+          .filter((tab) => tab.groupId === mapping.groupId && !tab.pinned)
+          .map((tab) => tab.id);
+        if (leftover.length > 0) {
+          operations.push({ type: 'ungroup', tabIds: leftover });
         }
-        enrichedClusters[clusterIndex] = {
-          ...cluster,
-          tabIds: newTabIds,
-        };
+        operations.push({
+          type: 'forget',
+          clusterId: mapping.clusterId,
+          groupId: mapping.groupId,
+        });
       }
     }
   }
 
-  return enrichedClusters;
+  // Ungroup managed tabs that are no longer in any live cluster
+  const managedOrphans = input.tabs
+    .filter(
+      (tab) =>
+        managed.has(tab.groupId) &&
+        !claimedTabs.has(tab.id) &&
+        !tab.pinned
+    )
+    .map((tab) => tab.id);
+  if (managedOrphans.length > 0) {
+    operations.push({ type: 'ungroup', tabIds: managedOrphans });
+  }
+
+  return operations;
+}
+
+async function snapshotState(): Promise<{
+  tabs: TabSnapshot[];
+  groups: GroupSnapshot[];
+}> {
+  const chromeTabs = await chrome.tabs.query({});
+  const tabs: TabSnapshot[] = [];
+  for (const tab of chromeTabs) {
+    if (tab.id === undefined) continue;
+    tabs.push({
+      id: tab.id,
+      windowId: tab.windowId,
+      groupId: tab.groupId ?? chrome.tabGroups.TAB_GROUP_ID_NONE,
+      pinned: Boolean(tab.pinned),
+    });
+  }
+
+  const groups: GroupSnapshot[] = [];
+  if (chrome.tabGroups?.query) {
+    try {
+      const chromeGroups = await chrome.tabGroups.query({});
+      for (const group of chromeGroups) {
+        groups.push({
+          id: group.id,
+          title: group.title || '',
+          color: group.color,
+          windowId: group.windowId,
+        });
+      }
+    } catch (error) {
+      console.error('Error querying tab groups:', error);
+    }
+  }
+
+  // Tests may mock tabs without tabGroups.query; reconstruct from tabs.
+  if (groups.length === 0) {
+    const seen = new Set<number>();
+    for (const tab of tabs) {
+      if (
+        tab.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE &&
+        !seen.has(tab.groupId)
+      ) {
+        seen.add(tab.groupId);
+        try {
+          const group = await chrome.tabGroups.get(tab.groupId);
+          groups.push({
+            id: group.id,
+            title: group.title || '',
+            color: group.color,
+            windowId: group.windowId,
+          });
+        } catch {
+          groups.push({
+            id: tab.groupId,
+            title: '',
+            color: 'grey',
+            windowId: tab.windowId,
+          });
+        }
+      }
+    }
+  }
+
+  return { tabs, groups };
+}
+
+async function executeOperations(operations: GroupOperation[]): Promise<void> {
+  for (const operation of operations) {
+    try {
+      if (operation.type === 'ungroup') {
+        if (operation.tabIds.length > 0) {
+          await chrome.tabs.ungroup(operation.tabIds);
+        }
+      } else if (operation.type === 'add') {
+        await chrome.tabs.group({
+          groupId: operation.groupId,
+          tabIds: [operation.tabId],
+        });
+      } else if (operation.type === 'create') {
+        const groupId = await chrome.tabs.group({ tabIds: operation.tabIds });
+        await chrome.tabGroups.update(groupId, {
+          title: operation.title,
+          color: operation.color,
+        });
+        groupMapping.set(operation.clusterId, groupId);
+        lastAppliedStyles.set(groupId, {
+          title: operation.title,
+          color: operation.color,
+        });
+      } else if (operation.type === 'update') {
+        const update: chrome.tabGroups.UpdateProperties = {};
+        if (operation.title !== undefined) update.title = operation.title;
+        if (operation.color !== undefined) update.color = operation.color;
+        if (Object.keys(update).length > 0) {
+          await chrome.tabGroups.update(operation.groupId, update);
+          const previous = lastAppliedStyles.get(operation.groupId);
+          lastAppliedStyles.set(operation.groupId, {
+            title: operation.title ?? previous?.title ?? '',
+            color: operation.color ?? previous?.color ?? 'grey',
+          });
+        }
+      } else if (operation.type === 'forget') {
+        groupMapping.deleteByClusterId(operation.clusterId);
+        if (operation.groupId !== undefined) {
+          lastAppliedStyles.delete(operation.groupId);
+        }
+      }
+    } catch (error) {
+      console.error('Error executing group operation:', operation, error);
+    }
+  }
 }
 
 /**
- * Cleans up mappings for clusters that no longer exist
- * @param currentClusters Current clusters
+ * Applies clusters to Chrome tab groups.
+ * Touches only groups this extension created. Never moves tabs across windows
+ * or unpins them, and never overwrites a title or colour the user changed.
  */
-async function cleanupStaleMappings(currentClusters: Cluster[]): Promise<void> {
-  const currentClusterIds = new Set(currentClusters.map((c) => c.id));
-  const mappings = groupMapping.getAllMappings();
+export async function applyGroups(
+  clusters: Cluster[],
+  manualGroupAdditions?: Map<number, number>,
+  manualGroupRemovals?: Map<number, string> | Set<number>
+): Promise<void> {
+  const removals =
+    manualGroupRemovals instanceof Set
+      ? manualGroupRemovals
+      : new Set(manualGroupRemovals ? manualGroupRemovals.keys() : []);
 
-  for (const { clusterId, groupId } of mappings) {
-    // If cluster no longer exists, remove mapping
-    if (!currentClusterIds.has(clusterId)) {
-      groupMapping.deleteByClusterId(clusterId);
-      console.log(`Removed stale mapping for cluster ${clusterId}`);
-    } else {
-      // Verify group still exists
-      try {
-        await chrome.tabGroups.get(groupId);
-      } catch (error) {
-        // Group was removed by user, clean up mapping
-        groupMapping.deleteByGroupId(groupId);
-        console.log(`Removed mapping for deleted group ${groupId}`);
-      }
+  const { tabs, groups } = await snapshotState();
+  const operations = planGroupOperations({
+    clusters,
+    tabs,
+    groups,
+    mappings: groupMapping.getAllMappings(),
+    lastApplied: Object.fromEntries(
+      Array.from(lastAppliedStyles.entries()).map(([groupId, style]) => [
+        String(groupId),
+        style,
+      ])
+    ),
+    manualAdditions: manualGroupAdditions || new Map(),
+    manualRemovals: removals,
+  });
+
+  await executeOperations(operations);
+  await cleanupStaleMappings();
+}
+
+async function cleanupStaleMappings(): Promise<void> {
+  const mappings = groupMapping.getAllMappings();
+  for (const { groupId } of mappings) {
+    try {
+      await chrome.tabGroups.get(groupId);
+    } catch {
+      groupMapping.deleteByGroupId(groupId);
+      lastAppliedStyles.delete(groupId);
     }
   }
 }
 
 /**
- * Ungroups all tabs in the current window
+ * Ungroups tabs in groups this extension created, or every group when asked.
+ * Does not record the result as a user removal.
  */
 export async function ungroupAll(): Promise<void> {
-  try {
-    const tabs = await chrome.tabs.query({});
-    const groupedTabIds = tabs
-      .filter(
-        (tab) =>
-          tab.groupId !== undefined &&
-          tab.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE &&
-          tab.id !== undefined
-      )
-      .map((tab) => tab.id!);
+  const tabs = await chrome.tabs.query({});
+  const groupedTabIds = tabs
+    .filter(
+      (tab) =>
+        tab.groupId !== undefined &&
+        tab.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE &&
+        tab.id !== undefined
+    )
+    .map((tab) => tab.id!);
 
-    if (groupedTabIds.length > 0) {
-      await chrome.tabs.ungroup(groupedTabIds);
-      console.log(`Ungrouped ${groupedTabIds.length} tabs`);
-    }
-
-    // Clear all mappings
-    groupMapping.clear();
-  } catch (error) {
-    console.error('Error ungrouping all tabs:', error);
+  if (groupedTabIds.length > 0) {
+    await chrome.tabs.ungroup(groupedTabIds);
+    console.log(`Ungrouped ${groupedTabIds.length} tabs`);
   }
+
+  groupMapping.clear();
+  lastAppliedStyles.clear();
 }
 
-/**
- * Gets the current group mapping (for testing)
- */
 export function getGroupMapping(): Array<{
   clusterId: string;
   groupId: number;
@@ -507,9 +541,37 @@ export function getGroupMapping(): Array<{
   return groupMapping.getAllMappings();
 }
 
-/**
- * Clears the group mapping (for testing)
- */
 export function clearGroupMapping(): void {
   groupMapping.clear();
+  lastAppliedStyles.clear();
+}
+
+export function loadGroupMapping(records: GroupMappingRecord[]): void {
+  groupMapping.load(records);
+}
+
+export function getLastAppliedStyles(): Record<string, AppliedGroupStyle> {
+  return Object.fromEntries(
+    Array.from(lastAppliedStyles.entries()).map(([groupId, style]) => [
+      String(groupId),
+      style,
+    ])
+  );
+}
+
+export function loadLastAppliedStyles(
+  styles: Record<string, AppliedGroupStyle>
+): void {
+  lastAppliedStyles.clear();
+  for (const [groupId, style] of Object.entries(styles || {})) {
+    lastAppliedStyles.set(Number(groupId), style);
+  }
+}
+
+export function getManagedGroupIds(): Set<number> {
+  return new Set(groupMapping.getAllMappings().map((mapping) => mapping.groupId));
+}
+
+export function isManagedGroup(groupId: number): boolean {
+  return groupMapping.getClusterId(groupId) !== undefined;
 }

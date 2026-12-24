@@ -13,16 +13,19 @@ interface GroupControlActions {
   ungroupAll: () => Promise<void>;
 }
 
+async function readPaused(): Promise<boolean> {
+  const result = await chrome.storage.local.get(['clusteringSettings']);
+  return Boolean(result.clusteringSettings?.autogroupingPaused);
+}
+
 export function useGroupControl(): GroupControlState & GroupControlActions {
   const [isPaused, setIsPaused] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Load pause state from storage on mount
   useEffect(() => {
     const loadPauseState = async () => {
       try {
-        const result = await chrome.storage.local.get(['autogroupingPaused']);
-        setIsPaused(result.autogroupingPaused ?? false);
+        setIsPaused(await readPaused());
       } catch (error) {
         console.error('Failed to load pause state:', error);
       }
@@ -30,14 +33,15 @@ export function useGroupControl(): GroupControlState & GroupControlActions {
     loadPauseState();
   }, []);
 
-  // Listen for storage changes
   useEffect(() => {
     const handleStorageChange = (
       changes: { [key: string]: chrome.storage.StorageChange },
       areaName: string
     ) => {
-      if (areaName === 'local' && changes.autogroupingPaused) {
-        setIsPaused(changes.autogroupingPaused.newValue ?? false);
+      if (areaName === 'local' && changes.clusteringSettings) {
+        setIsPaused(
+          Boolean(changes.clusteringSettings.newValue?.autogroupingPaused)
+        );
       }
     };
 
@@ -52,7 +56,7 @@ export function useGroupControl(): GroupControlState & GroupControlActions {
     try {
       const response = await chrome.runtime.sendMessage({ action: 'regroup' });
       if (!response?.success) {
-        throw new Error('Regroup failed');
+        throw new Error(response?.error || 'Regroup failed');
       }
     } catch (error) {
       console.error('Failed to regroup tabs:', error);
@@ -67,9 +71,8 @@ export function useGroupControl(): GroupControlState & GroupControlActions {
     try {
       const response = await chrome.runtime.sendMessage({ action: 'pause' });
       if (!response?.success) {
-        throw new Error('Pause failed');
+        throw new Error(response?.error || 'Pause failed');
       }
-      await chrome.storage.local.set({ autogroupingPaused: true });
       setIsPaused(true);
     } catch (error) {
       console.error('Failed to pause auto-grouping:', error);
@@ -84,9 +87,8 @@ export function useGroupControl(): GroupControlState & GroupControlActions {
     try {
       const response = await chrome.runtime.sendMessage({ action: 'unpause' });
       if (!response?.success) {
-        throw new Error('Unpause failed');
+        throw new Error(response?.error || 'Unpause failed');
       }
-      await chrome.storage.local.set({ autogroupingPaused: false });
       setIsPaused(false);
     } catch (error) {
       console.error('Failed to unpause auto-grouping:', error);
@@ -103,7 +105,7 @@ export function useGroupControl(): GroupControlState & GroupControlActions {
         action: 'ungroupAll',
       });
       if (!response?.success) {
-        throw new Error('Ungroup all failed');
+        throw new Error(response?.error || 'Ungroup all failed');
       }
     } catch (error) {
       console.error('Failed to ungroup all tabs:', error);

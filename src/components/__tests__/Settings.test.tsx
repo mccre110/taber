@@ -158,6 +158,13 @@ describe('Settings component', () => {
   });
 
   it('should save settings when Save button is clicked', async () => {
+    mockStorage['clusteringSettings'] = {
+      enabled: true,
+      threshold: 0.4,
+      intervalSeconds: 60,
+      autogroupingPaused: true,
+    };
+
     render(<Settings onClose={mockOnClose} />);
 
     await waitFor(() => {
@@ -180,7 +187,7 @@ describe('Settings component', () => {
           enabled: true,
           threshold: 0.5,
           intervalSeconds: 90,
-          autogroupingPaused: false,
+          autogroupingPaused: true,
         },
       });
     });

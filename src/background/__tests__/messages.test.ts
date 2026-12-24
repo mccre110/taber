@@ -33,6 +33,16 @@ const mockStorageSet = jest.fn();
       get: mockStorageGet,
       set: mockStorageSet,
     },
+    session: {
+      get: jest.fn().mockResolvedValue({}),
+      set: jest.fn().mockResolvedValue(undefined),
+      remove: jest.fn().mockResolvedValue(undefined),
+    },
+  },
+  alarms: {
+    create: jest.fn().mockResolvedValue(undefined),
+    clear: jest.fn().mockResolvedValue(true),
+    onAlarm: { addListener: jest.fn() },
   },
   runtime: {
     onMessage: {
@@ -84,25 +94,27 @@ describe('Background Message Handlers', () => {
     );
   });
 
-  it('should respond to pause message', () => {
+  it('should respond to pause message', async () => {
     const sendResponse = jest.fn();
 
     const result = messageHandler({ action: 'pause' }, {}, sendResponse);
 
     expect(result).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(sendResponse).toHaveBeenCalledWith({ success: true });
   });
 
-  it('should respond to unpause message', () => {
+  it('should respond to unpause message', async () => {
     const sendResponse = jest.fn();
 
     const result = messageHandler({ action: 'unpause' }, {}, sendResponse);
 
     expect(result).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(sendResponse).toHaveBeenCalledWith({ success: true });
   });
 
-  it('should respond to getPauseState message', () => {
+  it('should respond to getPauseState message', async () => {
     const sendResponse = jest.fn();
 
     const result = messageHandler(
@@ -112,6 +124,7 @@ describe('Background Message Handlers', () => {
     );
 
     expect(result).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(sendResponse).toHaveBeenCalledWith(
       expect.objectContaining({ isPaused: expect.any(Boolean) })
     );
@@ -136,34 +149,37 @@ describe('Background Message Handlers', () => {
     expect(sendResponse).toHaveBeenCalledWith({ success: true });
   });
 
-  it('should respond to getClusters message', () => {
+  it('should respond to getClusters message', async () => {
     const sendResponse = jest.fn();
 
     const result = messageHandler({ action: 'getClusters' }, {}, sendResponse);
 
     expect(result).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(sendResponse).toHaveBeenCalledWith(
       expect.objectContaining({ clusters: expect.any(Array) })
     );
   });
 
-  it('should respond to getEventLog message', () => {
+  it('should respond to getEventLog message', async () => {
     const sendResponse = jest.fn();
 
     const result = messageHandler({ action: 'getEventLog' }, {}, sendResponse);
 
     expect(result).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(sendResponse).toHaveBeenCalledWith(
       expect.objectContaining({ events: expect.any(Array) })
     );
   });
 
-  it('should respond to clear message', () => {
+  it('should respond to clear message', async () => {
     const sendResponse = jest.fn();
 
     const result = messageHandler({ action: 'clear' }, {}, sendResponse);
 
     expect(result).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(sendResponse).toHaveBeenCalledWith({ success: true });
   });
 

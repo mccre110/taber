@@ -15,6 +15,11 @@ jest.mock('../observer', () => {
       switchCounts: new Map(),
     })),
     clear: jest.fn(),
+    exportPersistState: jest.fn(() => ({
+      switchCounts: {},
+      lastActivatedByWindow: {},
+    })),
+    importPersistState: jest.fn(),
   };
 
   return {
@@ -29,6 +34,9 @@ jest.mock('../groupManager', () => ({
   ungroupAll: jest.fn().mockResolvedValue(undefined),
   getGroupMapping: jest.fn(() => []),
   clearGroupMapping: jest.fn(),
+  loadGroupMapping: jest.fn(),
+  getLastAppliedStyles: jest.fn(() => ({})),
+  loadLastAppliedStyles: jest.fn(),
 }));
 
 describe('Background Service Worker', () => {
@@ -65,8 +73,9 @@ describe('Background Service Worker', () => {
   });
 
   describe('Initialization', () => {
-    it('should start the observer on initialization', () => {
+    it('should start the observer on initialization', async () => {
       expect(getObserver).toHaveBeenCalled();
+      await new Promise((resolve) => setTimeout(resolve, 20));
       expect(mockObserver.start).toHaveBeenCalled();
     });
 
@@ -80,7 +89,7 @@ describe('Background Service Worker', () => {
   });
 
   describe('Message Handling', () => {
-    it('should handle getEventLog message', () => {
+    it('should handle getEventLog message', async () => {
       const mockEvents = [{ type: 'created', tabId: 1, timestamp: Date.now() }];
       mockObserver.getEventLog.mockReturnValue(mockEvents);
 
@@ -91,12 +100,13 @@ describe('Background Service Worker', () => {
         sendResponse
       );
 
+      expect(result).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 20));
       expect(mockObserver.getEventLog).toHaveBeenCalled();
       expect(sendResponse).toHaveBeenCalledWith({ events: mockEvents });
-      expect(result).toBe(true);
     });
 
-    it('should handle getActivationHistory message', () => {
+    it('should handle getActivationHistory message', async () => {
       const mockHistory = {
         activations: new Map([[1, [123, 456]]]),
         switchCounts: new Map([['1-2', 5]]),
@@ -110,6 +120,8 @@ describe('Background Service Worker', () => {
         sendResponse
       );
 
+      expect(result).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 20));
       expect(mockObserver.getActivationHistory).toHaveBeenCalled();
       expect(sendResponse).toHaveBeenCalledWith({
         history: {
@@ -117,10 +129,9 @@ describe('Background Service Worker', () => {
           switchCounts: { '1-2': 5 },
         },
       });
-      expect(result).toBe(true);
     });
 
-    it('should handle clear message', () => {
+    it('should handle clear message', async () => {
       const sendResponse = jest.fn();
       const result = messageListener(
         { action: 'clear' },
@@ -128,9 +139,10 @@ describe('Background Service Worker', () => {
         sendResponse
       );
 
+      expect(result).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 20));
       expect(mockObserver.clear).toHaveBeenCalled();
       expect(sendResponse).toHaveBeenCalledWith({ success: true });
-      expect(result).toBe(true);
     });
 
     it('should handle ungroupAll message', async () => {
@@ -149,7 +161,7 @@ describe('Background Service Worker', () => {
       expect(sendResponse).toHaveBeenCalledWith({ success: true });
     });
 
-    it('should handle getGroupMapping message', () => {
+    it('should handle getGroupMapping message', async () => {
       const sendResponse = jest.fn();
       const result = messageListener(
         { action: 'getGroupMapping' },
@@ -157,8 +169,9 @@ describe('Background Service Worker', () => {
         sendResponse
       );
 
-      expect(sendResponse).toHaveBeenCalledWith({ mapping: [] });
       expect(result).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(sendResponse).toHaveBeenCalledWith({ mapping: [] });
     });
 
     it('should return false for unknown messages', () => {

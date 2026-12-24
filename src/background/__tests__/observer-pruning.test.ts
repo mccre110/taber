@@ -29,7 +29,7 @@ describe('TabObserver - Pruning and Cleanup', () => {
       () => {}
     );
 
-    observer = new TabObserver({ eventLogMaxAge: 1000 }); // 1 second for testing
+    observer = new TabObserver({ eventLogMaxAge: 1000, switchDwellMs: 0 }); // 1 second for testing
     observer.start();
   });
 
