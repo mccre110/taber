@@ -1,6 +1,10 @@
 // Control panel for managing automatic tab grouping
 import React from 'react';
+import { Pause, Play, RefreshCw, Ungroup } from 'lucide-react';
 import { useGroupControl } from '../hooks/useGroupControl';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export const ControlPanel: React.FC = () => {
   const { isPaused, isLoading, regroup, pause, unpause, ungroupAll } =
@@ -40,47 +44,51 @@ export const ControlPanel: React.FC = () => {
   };
 
   return (
-    <div className="space-y-3 p-4 bg-white rounded-lg shadow-sm border border-gray-200">
-      <h2 className="text-lg font-semibold text-gray-900 mb-3">Controls</h2>
+    <Card>
+      <CardHeader>
+        <CardTitle>Controls</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        <Button
+          className="w-full"
+          onClick={handleRegroup}
+          disabled={isLoading}
+          title="Re-run grouping algorithm immediately"
+        >
+          <RefreshCw />
+          {isLoading ? 'Processing...' : 'Re-run Grouping Now'}
+        </Button>
 
-      <button
-        onClick={handleRegroup}
-        disabled={isLoading}
-        className="w-full px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
-        title="Re-run grouping algorithm immediately"
-      >
-        {isLoading ? 'Processing...' : '🔄 Re-run Grouping Now'}
-      </button>
+        <Button
+          className="w-full"
+          variant={isPaused ? 'default' : 'secondary'}
+          onClick={handleTogglePause}
+          disabled={isLoading}
+          title={
+            isPaused ? 'Resume automatic grouping' : 'Pause automatic grouping'
+          }
+        >
+          {isPaused ? <Play /> : <Pause />}
+          {isPaused ? 'Resume Auto-Grouping' : 'Pause Auto-Grouping'}
+        </Button>
 
-      <button
-        onClick={handleTogglePause}
-        disabled={isLoading}
-        className={`w-full px-4 py-2 rounded-md transition-colors ${
-          isPaused
-            ? 'bg-green-600 text-white hover:bg-green-700'
-            : 'bg-yellow-600 text-white hover:bg-yellow-700'
-        } disabled:bg-gray-400 disabled:cursor-not-allowed`}
-        title={
-          isPaused ? 'Resume automatic grouping' : 'Pause automatic grouping'
-        }
-      >
-        {isPaused ? '▶️ Resume Auto-Grouping' : '⏸️ Pause Auto-Grouping'}
-      </button>
+        <Button
+          className="w-full"
+          variant="destructive"
+          onClick={handleUngroupAll}
+          disabled={isLoading}
+          title="Remove all tab groups"
+        >
+          <Ungroup />
+          {isLoading ? 'Processing...' : 'Ungroup All'}
+        </Button>
 
-      <button
-        onClick={handleUngroupAll}
-        disabled={isLoading}
-        className="w-full px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
-        title="Remove all tab groups"
-      >
-        {isLoading ? 'Processing...' : '✖️ Ungroup All'}
-      </button>
-
-      {isPaused && (
-        <div className="mt-3 p-2 bg-yellow-50 border border-yellow-200 rounded-md">
-          <p className="text-sm text-yellow-800">⚠️ Auto-grouping is paused</p>
-        </div>
-      )}
-    </div>
+        {isPaused && (
+          <Alert>
+            <AlertDescription>Auto-grouping is paused</AlertDescription>
+          </Alert>
+        )}
+      </CardContent>
+    </Card>
   );
 };

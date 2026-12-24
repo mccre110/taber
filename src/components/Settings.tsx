@@ -1,8 +1,23 @@
 // Settings component for configuring clustering behavior
 import React, { useState, useEffect } from 'react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
+import { Switch } from '@/components/ui/switch';
 
 interface SettingsProps {
   onClose: () => void;
+  open?: boolean;
 }
 
 export interface ClusteringSettings {
@@ -12,7 +27,7 @@ export interface ClusteringSettings {
   autogroupingPaused: boolean;
 }
 
-export const Settings: React.FC<SettingsProps> = ({ onClose }) => {
+export const Settings: React.FC<SettingsProps> = ({ onClose, open = true }) => {
   const [threshold, setThreshold] = useState<number>(0.4);
   const [intervalSeconds, setIntervalSeconds] = useState<number>(60);
   const [enabled, setEnabled] = useState<boolean>(true);
@@ -80,126 +95,108 @@ export const Settings: React.FC<SettingsProps> = ({ onClose }) => {
     setEnabled(true);
   };
 
-  if (isLoading) {
-    return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div className="bg-white rounded-lg p-6 w-96">
-          <p className="text-center text-gray-600">Loading settings...</p>
-        </div>
-      </div>
-    );
-  }
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      onClose();
+    }
+  };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-6 w-96 max-h-[80vh] overflow-y-auto">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-bold text-gray-900">Settings</h2>
-          <button
-            onClick={onClose}
-            className="text-gray-500 hover:text-gray-700 text-2xl leading-none"
-            aria-label="Close"
-          >
-            ×
-          </button>
-        </div>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-sm">
+        {isLoading ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>Loading settings...</DialogTitle>
+              <DialogDescription>
+                Fetching clustering preferences.
+              </DialogDescription>
+            </DialogHeader>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>Settings</DialogTitle>
+              <DialogDescription>
+                Configure automatic tab grouping for this browser.
+              </DialogDescription>
+            </DialogHeader>
 
-        <div className="space-y-6">
-          {/* Auto-grouping enabled toggle */}
-          <div className="flex items-center justify-between">
-            <label
-              htmlFor="enabled"
-              className="text-sm font-medium text-gray-700"
-            >
-              Auto-grouping Enabled
-            </label>
-            <input
-              type="checkbox"
-              id="enabled"
-              checked={enabled}
-              onChange={(e) => setEnabled(e.target.checked)}
-              className="h-5 w-5 text-blue-600 rounded focus:ring-blue-500"
-            />
-          </div>
+            <div className="space-y-5">
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="enabled">Auto-grouping Enabled</Label>
+                <Switch
+                  id="enabled"
+                  checked={enabled}
+                  onCheckedChange={setEnabled}
+                />
+              </div>
 
-          {/* Clustering threshold slider */}
-          <div>
-            <label
-              htmlFor="threshold"
-              className="block text-sm font-medium text-gray-700 mb-2"
-            >
-              Clustering Threshold: {threshold.toFixed(2)}
-            </label>
-            <input
-              type="range"
-              id="threshold"
-              min="0.3"
-              max="0.6"
-              step="0.05"
-              value={threshold}
-              onChange={(e) => setThreshold(parseFloat(e.target.value))}
-              className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
-            />
-            <p className="text-xs text-gray-500 mt-1">
-              Lower values create more groups (0.3 - 0.6)
-            </p>
-          </div>
+              <div className="space-y-2">
+                <Label htmlFor="threshold">
+                  Clustering Threshold: {threshold.toFixed(2)}
+                </Label>
+                <Slider
+                  id="threshold"
+                  aria-label={`Clustering Threshold: ${threshold.toFixed(2)}`}
+                  min={0.3}
+                  max={0.6}
+                  step={0.05}
+                  value={threshold}
+                  onValueChange={(value) => {
+                    const next = Array.isArray(value) ? value[0] : value;
+                    setThreshold(next);
+                  }}
+                />
+                <p className="text-muted-foreground text-xs">
+                  Lower values create more groups (0.3 - 0.6)
+                </p>
+              </div>
 
-          {/* Clustering interval input */}
-          <div>
-            <label
-              htmlFor="interval"
-              className="block text-sm font-medium text-gray-700 mb-2"
-            >
-              Clustering Interval (seconds)
-            </label>
-            <input
-              type="number"
-              id="interval"
-              min="30"
-              max="300"
-              step="5"
-              value={intervalSeconds}
-              onChange={(e) => setIntervalSeconds(parseInt(e.target.value, 10))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
-            />
-            <p className="text-xs text-gray-500 mt-1">
-              How often to check for new groups (30 - 300 seconds)
-            </p>
-          </div>
+              <div className="space-y-2">
+                <Label htmlFor="interval">Clustering Interval (seconds)</Label>
+                <Input
+                  type="number"
+                  id="interval"
+                  min="30"
+                  max="300"
+                  step="5"
+                  value={intervalSeconds}
+                  onChange={(e) =>
+                    setIntervalSeconds(parseInt(e.target.value, 10))
+                  }
+                />
+                <p className="text-muted-foreground text-xs">
+                  How often to check for new groups (30 - 300 seconds)
+                </p>
+              </div>
 
-          {/* Save message */}
-          {saveMessage && (
-            <div
-              className={`p-3 rounded-md ${
-                saveMessage.includes('success')
-                  ? 'bg-green-50 text-green-800 border border-green-200'
-                  : 'bg-red-50 text-red-800 border border-red-200'
-              }`}
-            >
-              <p className="text-sm">{saveMessage}</p>
+              {saveMessage && (
+                <Alert
+                  variant={
+                    saveMessage.includes('success') ? 'default' : 'destructive'
+                  }
+                >
+                  <AlertDescription>{saveMessage}</AlertDescription>
+                </Alert>
+              )}
             </div>
-          )}
 
-          {/* Action buttons */}
-          <div className="flex gap-3">
-            <button
-              onClick={handleSave}
-              disabled={isSaving}
-              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
-            >
-              {isSaving ? 'Saving...' : 'Save Settings'}
-            </button>
-            <button
-              onClick={handleReset}
-              disabled={isSaving}
-              className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 disabled:bg-gray-100 disabled:cursor-not-allowed transition-colors"
-            >
-              Reset
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={handleReset}
+                disabled={isSaving}
+              >
+                Reset
+              </Button>
+              <Button onClick={handleSave} disabled={isSaving}>
+                {isSaving ? 'Saving...' : 'Save Settings'}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 };

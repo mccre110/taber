@@ -12,6 +12,7 @@
     "default_popup": "popup.html"
   },
   "background": {
+    "service_worker": "src/background/index.ts",
     "scripts": ["src/background/index.ts"]
   },
   "host_permissions": ["https://developer.chrome.com/*"],

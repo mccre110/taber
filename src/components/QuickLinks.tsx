@@ -13,28 +13,34 @@
 // limitations under the License.
 
 import React from 'react';
+import { buttonVariants } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { cn } from '@/lib/utils';
 
 export const QuickLinks: React.FC = () => {
   return (
-    <footer className="mt-6 pt-4 border-t-2 border-gray-200">
-      <h3 className="text-sm font-semibold text-gray-600 mb-2">Quick Links</h3>
-      <ul className="quick-links list-none p-0 m-0">
-        <li className="py-1.5">
+    <footer className="mt-6">
+      <Separator className="mb-4" />
+      <h3 className="text-muted-foreground mb-2 text-sm font-semibold">
+        Quick Links
+      </h3>
+      <ul className="quick-links m-0 list-none p-0">
+        <li className="py-1">
           <a
             href="https://developer.chrome.com/docs/extensions/"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-blue-600 hover:text-blue-800 hover:underline text-sm transition-colors"
+            className={cn(buttonVariants({ variant: 'link' }), 'h-auto px-0')}
           >
             Extensions Documentation
           </a>
         </li>
-        <li className="py-1.5">
+        <li className="py-1">
           <a
             href="https://developer.chrome.com/docs/webstore/"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-blue-600 hover:text-blue-800 hover:underline text-sm transition-colors"
+            className={cn(buttonVariants({ variant: 'link' }), 'h-auto px-0')}
           >
             Chrome Web Store
           </a>
