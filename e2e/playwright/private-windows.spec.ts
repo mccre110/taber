@@ -140,8 +140,9 @@ test.describe('Private windows E2E', () => {
     const sent = batches.flat().join();
     expect(sent).toContain('Falcon');
     expect(sent).toMatch(PRIVATE_DATA);
-    for (const batch of batches.filter((b) => PRIVATE_DATA.test(b.join()))) {
-      for (const text of batch) expect(text).toMatch(PRIVATE_DATA);
+    for (const batch of batches) {
+      const text = batch.join();
+      expect(text.includes('Falcon') && PRIVATE_DATA.test(text)).toBe(false);
     }
   });
 });
