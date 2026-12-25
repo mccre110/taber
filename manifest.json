@@ -31,7 +31,8 @@
     "search",
     "sessions",
     "topSites",
-    "favicon"
+    "favicon",
+    "offscreen"
   ],
   "browser_specific_settings": {
     "gecko": {

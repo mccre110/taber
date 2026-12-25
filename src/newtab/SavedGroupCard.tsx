@@ -1,20 +1,16 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { Maximize2, Trash2 } from 'lucide-react';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { groupColor } from '@/lib/group-colors';
 import type { SavedGroup } from '@/lib/saved-groups';
 import { Favicon } from './Favicon';
+
+const DeleteSavedGroupDialog = React.lazy(() =>
+  import('./DeleteSavedGroupDialog').then((module) => ({
+    default: module.DeleteSavedGroupDialog,
+  }))
+);
 
 interface SavedGroupCardProps {
   group: SavedGroup;
@@ -30,7 +26,8 @@ export const SavedGroupCard: React.FC<SavedGroupCardProps> = ({
   onDelete,
 }) => {
   const [isBusy, setIsBusy] = useState(false);
-  const [isConfirming, setIsConfirming] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteDialogMounted, setDeleteDialogMounted] = useState(false);
   const title = group.title || 'Unnamed group';
   const count = `${group.tabs.length} ${group.tabs.length === 1 ? 'tab' : 'tabs'}`;
 
@@ -52,7 +49,10 @@ export const SavedGroupCard: React.FC<SavedGroupCardProps> = ({
           aria-label={`Delete ${title}`}
           title="Delete saved group"
           disabled={isBusy}
-          onClick={() => setIsConfirming(true)}
+          onClick={() => {
+            setDeleteDialogMounted(true);
+            setDeleteOpen(true);
+          }}
         >
           <Trash2 />
         </Button>
@@ -85,28 +85,17 @@ export const SavedGroupCard: React.FC<SavedGroupCardProps> = ({
         )}
       </ul>
 
-      <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {title}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Taber will forget this group and its {count}.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                setIsConfirming(false);
-                onDelete();
-              }}
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {deleteDialogMounted ? (
+        <Suspense fallback={null}>
+          <DeleteSavedGroupDialog
+            open={deleteOpen}
+            onOpenChange={setDeleteOpen}
+            title={title}
+            count={count}
+            onConfirm={onDelete}
+          />
+        </Suspense>
+      ) : null}
     </Card>
   );
 };

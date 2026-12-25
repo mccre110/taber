@@ -1,16 +1,13 @@
 // Copyright 2024
 // Clustering engine for grouping tabs based on similarity
 
-import {
-  TabMetadata,
-  TabActivationHistory,
-  Cluster,
-  SimilarityScore,
-} from './types';
+import { TabMetadata, TabActivationHistory, Cluster } from './types';
 import {
   calculateSimilarityMatrix,
   SimilarityConfig,
   pairKey,
+  scoreForTabPair,
+  TabSimilarityStore,
 } from './similarity';
 import { WeightedGraph } from './utils/graph';
 import { siteNameFromUrl } from './utils/keywords';
@@ -24,7 +21,7 @@ export interface ClusteringConfig {
   /** Similarity calculation config */
   similarityConfig?: Partial<SimilarityConfig>;
   /** Precomputed pair scores; when set, the graph reuses this matrix */
-  similarityMatrix?: Map<string, SimilarityScore>;
+  similarityMatrix?: TabSimilarityStore;
   /** Cluster IDs that already have a Chrome group; used as a matching tie-break */
   groupedClusterIds?: Set<string>;
   /** Manual cannot-link pairs, keyed as "id1-id2" with id1 < id2 */
@@ -100,6 +97,19 @@ const SITE_NAME_KEYWORDS = new Set([
   'slack',
 ]);
 
+export function buildGlobalKeywordCount(
+  allTabs: TabMetadata[]
+): Map<string, number> {
+  const globalTabCount = new Map<string, number>();
+  for (const tab of allTabs) {
+    const seen = new Set(tab.keywords);
+    for (const keyword of seen) {
+      globalTabCount.set(keyword, (globalTabCount.get(keyword) || 0) + 1);
+    }
+  }
+  return globalTabCount;
+}
+
 /**
  * Generates a cluster name from keywords shared by every tab in the cluster,
  * preferring words that are rare outside the cluster. Mixed same-host tabs
@@ -108,18 +118,13 @@ const SITE_NAME_KEYWORDS = new Set([
 export function generateClusterName(
   tabIds: number[],
   tabMap: Map<number, TabMetadata>,
-  allTabs?: TabMetadata[]
+  allTabs?: TabMetadata[],
+  globalKeywordCount?: Map<string, number>
 ): string {
   const keywordTabCount = new Map<string, number>();
-  const globalTabCount = new Map<string, number>();
-
-  const corpus = allTabs ?? Array.from(tabMap.values());
-  for (const tab of corpus) {
-    const seen = new Set(tab.keywords);
-    for (const keyword of seen) {
-      globalTabCount.set(keyword, (globalTabCount.get(keyword) || 0) + 1);
-    }
-  }
+  const globalTabCount =
+    globalKeywordCount ??
+    buildGlobalKeywordCount(allTabs ?? Array.from(tabMap.values()));
 
   let namedTabs = 0;
   for (const tabId of tabIds) {
@@ -183,24 +188,25 @@ export function buildSimilarityGraph(
     config.similarityMatrix ??
     calculateSimilarityMatrix(tabs, history, config.similarityConfig);
 
-  for (const [, similarity] of similarityMatrix.entries()) {
-    if (similarity.score >= config.threshold) {
-      graph.addEdge(similarity.tab1Id, similarity.tab2Id, similarity.score);
+  similarityMatrix.forEachScoreAboveThreshold(
+    config.threshold,
+    (id1, id2, score) => {
+      graph.addEdge(id1, id2, score);
     }
-  }
+  );
 
   return graph;
 }
 
 function scoreLookup(
-  matrix: Map<string, SimilarityScore>
+  matrix: TabSimilarityStore
 ): (a: number, b: number) => number {
-  return (a, b) => matrix.get(pairKey(a, b))?.score ?? 0;
+  return (a, b) => scoreForTabPair(matrix, a, b);
 }
 
 function clusterWindow(
   tabs: TabMetadata[],
-  matrix: Map<string, SimilarityScore>,
+  matrix: TabSimilarityStore,
   threshold: number,
   cannotLink?: Set<string>
 ): number[][] {
@@ -242,7 +248,7 @@ function componentsForTabs(
 ): {
   components: number[][];
   tabMap: Map<number, TabMetadata>;
-  matrix: Map<string, SimilarityScore>;
+  matrix: TabSimilarityStore;
 } {
   const tabMap = new Map<number, TabMetadata>();
   for (const tab of tabs) {
@@ -286,13 +292,19 @@ export function clusterTabs(
 ): Cluster[] {
   const cfg = { ...DEFAULT_CONFIG, ...config };
   const { components, tabMap } = componentsForTabs(tabs, history, cfg);
+  const globalKeywordCount = buildGlobalKeywordCount(tabs);
 
   const clusters: Cluster[] = [];
   const now = Date.now();
   const used: chrome.tabGroups.ColorEnum[] = [];
 
   for (const component of components) {
-    const clusterName = generateClusterName(component, tabMap, tabs);
+    const clusterName = generateClusterName(
+      component,
+      tabMap,
+      tabs,
+      globalKeywordCount
+    );
     const windowId = tabMap.get(component[0])?.windowId;
     const color = component.length >= 2 ? pickLeastUsedColor(used) : 'grey';
     if (component.length >= 2) {
@@ -326,6 +338,7 @@ export function updateClusters(
 ): Cluster[] {
   const cfg = { ...DEFAULT_CONFIG, ...config };
   const { components, tabMap } = componentsForTabs(tabs, history, cfg);
+  const globalKeywordCount = buildGlobalKeywordCount(tabs);
 
   const pairs: Array<{
     clusterIndex: number;
@@ -393,7 +406,12 @@ export function updateClusters(
 
     if (clusterIndex !== undefined) {
       const cluster = existingClusters[clusterIndex];
-      const generated = generateClusterName(component, tabMap, tabs);
+      const generated = generateClusterName(
+        component,
+        tabMap,
+        tabs,
+        globalKeywordCount
+      );
       const shouldRename =
         !cluster.userNamed && namesDiffer(cluster.name, generated);
 
@@ -417,7 +435,12 @@ export function updateClusters(
     if (matchedComponents.has(i)) continue;
 
     const component = components[i];
-    const clusterName = generateClusterName(component, tabMap, tabs);
+    const clusterName = generateClusterName(
+      component,
+      tabMap,
+      tabs,
+      globalKeywordCount
+    );
     const color = component.length >= 2 ? pickLeastUsedColor(used) : 'grey';
     if (component.length >= 2) {
       used.push(color);

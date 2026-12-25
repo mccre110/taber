@@ -12,6 +12,7 @@ fi
 
 node -e '
 const fs = require("fs");
+const path = require("path");
 const manifestPath = process.argv[1];
 const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 const permissions =
@@ -39,4 +40,29 @@ console.log(
     ": " +
     JSON.stringify(permissions)
 );
+
+// Firefox has no offscreen API and warns about the unknown permission.
+manifest.permissions = manifest.permissions.filter(
+  (permission) => permission !== "offscreen"
+);
+fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+
+const distDir = path.dirname(manifestPath);
+for (const file of fs.readdirSync(distDir)) {
+  if (file.endsWith(".wasm") || file.endsWith(".mjs")) {
+    fs.unlinkSync(path.join(distDir, file));
+  }
+}
+const assets = path.join(distDir, "assets");
+if (fs.existsSync(assets)) {
+  for (const file of fs.readdirSync(assets)) {
+    if (
+      file.startsWith("ort-wasm-") ||
+      (file.startsWith("ort") && file.endsWith(".mjs"))
+    ) {
+      fs.unlinkSync(path.join(assets, file));
+    }
+  }
+}
+console.log("Removed unused hashed ONNX assets from " + distDir);
 ' "$MANIFEST"

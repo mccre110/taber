@@ -9,6 +9,8 @@ import {
 } from '../clustering';
 import { TabMetadata, TabActivationHistory, Cluster } from '../types';
 import { extractKeywords } from '../utils/keywords';
+import * as similarityModule from '../similarity';
+import { TabSimilarityStore } from '../similarity';
 
 describe('Clustering Engine', () => {
   // Helper to create test tab data
@@ -108,39 +110,38 @@ describe('Clustering Engine', () => {
       const now = Date.now();
       const tabs: TabMetadata[] = [
         {
-          ...createTab(1, 'Unrelated A', 'https://alpha.example/a', now),
-          keywords: ['alpha'],
+          ...createTab(
+            1,
+            'GitHub Actions',
+            'https://github.com/user/repo',
+            now
+          ),
+          keywords: ['github', 'actions'],
         },
         {
-          ...createTab(2, 'Unrelated B', 'https://beta.example/b', now),
-          keywords: ['beta'],
+          ...createTab(
+            2,
+            'GitHub CI',
+            'https://github.com/user/repo/actions',
+            now
+          ),
+          keywords: ['github', 'ci'],
         },
       ];
       const history = createHistory();
-      const similarityMatrix = new Map([
-        [
-          '1-2',
-          {
-            tab1Id: 1,
-            tab2Id: 2,
-            score: 0.91,
-            breakdown: {
-              temporal: 1,
-              domain: 1,
-              title: 1,
-              switch: 1,
-            },
-          },
-        ],
-      ]);
+      const similarityMatrix = TabSimilarityStore.fromTabs(tabs, history);
+      const score = similarityMatrix.getScore(1, 2);
+      expect(score).toBeGreaterThan(0.4);
 
+      const spy = jest.spyOn(similarityModule, 'calculateSimilarityMatrix');
       const graph = buildSimilarityGraph(tabs, history, {
         threshold: 0.4,
         similarityMatrix,
       });
+      spy.mockRestore();
 
-      // Recomputed scores for these tabs would be below threshold
-      expect(graph.getEdgeWeight(1, 2)).toBe(0.91);
+      expect(spy).not.toHaveBeenCalled();
+      expect(graph.getEdgeWeight(1, 2)).toBe(score);
     });
   });
 

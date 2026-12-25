@@ -125,12 +125,19 @@ global.chrome = {
     },
   },
   alarms: {
+    get: jest.fn().mockResolvedValue(undefined),
     create: jest.fn().mockResolvedValue(undefined),
     clear: jest.fn().mockResolvedValue(true),
     onAlarm: {
       addListener: jest.fn(),
       removeListener: jest.fn(),
     },
+  },
+  offscreen: {
+    Reason: { WORKERS: 'WORKERS' },
+    hasDocument: jest.fn().mockResolvedValue(false),
+    createDocument: jest.fn().mockResolvedValue(undefined),
+    closeDocument: jest.fn().mockResolvedValue(undefined),
   },
   runtime: {
     getURL: jest.fn((path: string) => `chrome-extension://taber/${path}`),

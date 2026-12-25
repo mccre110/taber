@@ -1,4 +1,5 @@
 // Runs the real worker against a fake browser with a private window open.
+import { float32ArrayToBase64 } from '../../shared/vectorBase64';
 import type { Cluster } from '../types';
 
 const NONE = -1;
@@ -36,13 +37,15 @@ const makeTab = (id: number, title: string, incognito = false): Tab => ({
 });
 
 /** Starts the worker as the browser does, keeping both storage areas. */
-async function startWorker(): Promise<void> {
+async function startWorker({ offscreen = false } = {}): Promise<void> {
   jest.isolateModules(() => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { setEmbedderForTests } = require('../embeddings');
-    setEmbedderForTests(async (texts: string[]) =>
-      texts.map(() => Float32Array.from([1, 0]))
-    );
+    if (!offscreen) {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { setEmbedderForTests } = require('../embeddings');
+      setEmbedderForTests(async (texts: string[]) =>
+        texts.map(() => Float32Array.from([1, 0]))
+      );
+    }
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require('../index');
   });
@@ -187,4 +190,46 @@ it('deletes groups an earlier version saved, even while paused', async () => {
   };
   await startWorker();
   expect(saved()).toEqual([]);
+});
+
+it('never sends private and normal titles to the title model page together', async () => {
+  const batches: string[][] = [];
+  chrome.offscreen = {
+    Reason: { WORKERS: 'WORKERS' },
+    hasDocument: async () => true,
+    createDocument: async () => {},
+  } as unknown as typeof chrome.offscreen;
+  chrome.runtime.sendMessage = jest.fn(
+    (
+      message: { type: string; texts: string[] },
+      respond: (r: object) => void
+    ) => {
+      batches.push(message.texts);
+      const vector = float32ArrayToBase64(Float32Array.from([1, 0]));
+      respond({ vectors: message.texts.map(() => vector) });
+    }
+  ) as unknown as typeof chrome.runtime.sendMessage;
+  const manyTabs = (word: string, firstId: number, incognito: boolean) =>
+    Array.from({ length: 20 }, (_, index) =>
+      makeTab(firstId + index, `${word} ${'x'.repeat(index)}`, incognito)
+    );
+
+  tabs = manyTabs('Falcon', 100, false);
+  await startWorker({ offscreen: true });
+  await send({ action: 'regroup' });
+  const alone = batches.splice(0);
+  expect(alone.map((batch) => batch.length)).toEqual([16, 4]);
+
+  tabs = [...manyTabs('Quokka', 200, true), ...manyTabs('Falcon', 100, false)];
+  groups.clear();
+  local = {};
+  session = {};
+  await startWorker({ offscreen: true });
+  await send({ action: 'regroup' });
+  const isPrivate = (batch: string[]) => batch.join().includes('Quokka');
+  expect(batches.filter((batch) => !isPrivate(batch))).toEqual(alone);
+  expect(batches.filter(isPrivate).map((batch) => batch.length)).toEqual([
+    16, 4,
+  ]);
+  expect(batches.filter(isPrivate).flat().join()).not.toContain('Falcon');
 });

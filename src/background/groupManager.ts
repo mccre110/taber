@@ -437,17 +437,60 @@ export async function groupInWindow(
   });
 }
 
+/**
+ * Adds tabs to a group in one call. If that fails, for example because one tab
+ * has moved to another window, adds the tabs that still can be added.
+ */
+async function groupTabsIntoExisting(
+  groupId: number,
+  tabIds: number[]
+): Promise<void> {
+  const add = async (ids: number[]) => {
+    const { windowId } = await chrome.tabGroups.get(groupId);
+    await groupInWindow(ids, windowId, groupId);
+  };
+  try {
+    await add(tabIds);
+  } catch (error) {
+    console.warn('Could not add all tabs at once, adding one by one:', error);
+    for (const tabId of tabIds) {
+      try {
+        await add([tabId]);
+      } catch (singleError) {
+        console.error(
+          'Failed to add tab to group:',
+          tabId,
+          groupId,
+          singleError
+        );
+      }
+    }
+  }
+}
+
 async function executeOperations(operations: GroupOperation[]): Promise<void> {
+  const pendingAdds = new Map<number, number[]>();
+
+  const flushAdds = async () => {
+    for (const [groupId, tabIds] of pendingAdds.entries()) {
+      await groupTabsIntoExisting(groupId, tabIds);
+    }
+    pendingAdds.clear();
+  };
+
   for (const operation of operations) {
     try {
       if (operation.type === 'ungroup') {
+        await flushAdds();
         if (operation.tabIds.length > 0) {
           await chrome.tabs.ungroup(operation.tabIds);
         }
       } else if (operation.type === 'add') {
-        const { windowId } = await chrome.tabGroups.get(operation.groupId);
-        await groupInWindow([operation.tabId], windowId, operation.groupId);
+        const list = pendingAdds.get(operation.groupId) ?? [];
+        list.push(operation.tabId);
+        pendingAdds.set(operation.groupId, list);
       } else if (operation.type === 'create') {
+        await flushAdds();
         const groupId = await groupInWindow(
           operation.tabIds,
           operation.windowId
@@ -462,6 +505,7 @@ async function executeOperations(operations: GroupOperation[]): Promise<void> {
           color: operation.color,
         });
       } else if (operation.type === 'update') {
+        await flushAdds();
         const update: chrome.tabGroups.UpdateProperties = {};
         if (operation.title !== undefined) update.title = operation.title;
         if (operation.color !== undefined) update.color = operation.color;
@@ -474,6 +518,7 @@ async function executeOperations(operations: GroupOperation[]): Promise<void> {
           });
         }
       } else if (operation.type === 'forget') {
+        await flushAdds();
         groupMapping.deleteByClusterId(operation.clusterId);
         if (operation.groupId !== undefined) {
           lastAppliedStyles.delete(operation.groupId);
@@ -483,6 +528,7 @@ async function executeOperations(operations: GroupOperation[]): Promise<void> {
       console.error('Error executing group operation:', operation, error);
     }
   }
+  await flushAdds();
 }
 
 /**
@@ -522,10 +568,22 @@ export async function applyGroups(
 
 async function cleanupStaleMappings(): Promise<void> {
   const mappings = groupMapping.getAllMappings();
+  if (mappings.length === 0) {
+    return;
+  }
+  let liveGroupIds: Set<number>;
+  try {
+    const groups = await chrome.tabGroups.query({});
+    liveGroupIds = new Set(groups.map((group) => group.id));
+  } catch (error) {
+    console.warn(
+      'Skipping stale mapping cleanup; tabGroups.query failed:',
+      error
+    );
+    return;
+  }
   for (const { groupId } of mappings) {
-    try {
-      await chrome.tabGroups.get(groupId);
-    } catch {
+    if (!liveGroupIds.has(groupId)) {
       groupMapping.deleteByGroupId(groupId);
       lastAppliedStyles.delete(groupId);
     }

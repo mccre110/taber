@@ -48,13 +48,13 @@ Taber also replaces the new tab page with search, most visited sites, open group
 
 Each pair of tabs gets a weighted score:
 
-| Signal | Weight | What it measures |
-| --- | --- | --- |
-| Title | 0.70 | MiniLM cosine similarity of the English title plus hostname |
-| Site | 0.20 | Same host, shared URL path, or related subdomains |
-| Switching | 0.10 | How often you flip between the two tabs |
+| Signal    | Weight | What it measures                                            |
+| --------- | ------ | ----------------------------------------------------------- |
+| Title     | 0.70   | MiniLM cosine similarity of the English title plus hostname |
+| Site      | 0.20   | Same host, shared URL path, or related subdomains           |
+| Switching | 0.10   | How often you flip between the two tabs                     |
 
-Title vectors come from MiniLM L6 (`Xenova/all-MiniLM-L6-v2`), which runs inside the extension. The model reads **English titles**. Taber keeps one vector per title and hostname for the browser session, and drops a vector when no open tab still uses it. If the model cannot load, grouping falls back to keyword overlap.
+Title vectors come from MiniLM L6 (`Xenova/all-MiniLM-L6-v2`), which runs in a hidden extension page on your device (Chrome `offscreen`, Firefox background iframe). The model reads **English titles**. Taber keeps one vector per title and hostname for the browser session, and drops a vector when no open tab still uses it. If the model cannot load, grouping falls back to keyword overlap.
 
 Default match threshold is **0.325**. Higher values keep groups smaller and stricter. Settings let you pick a threshold from 0.3 to 0.6, and a check interval from 30 to 300 seconds. Defaults: auto-grouping on, interval 60 seconds.
 
@@ -142,7 +142,7 @@ End-to-end tests need a display and Playwright's Chromium and Firefox builds. Se
 
 Taber runs in your browser. It reads tab titles, URLs, and activation history so it can group tabs. Settings, cluster state, and minimized groups stay in `chrome.storage.local` on this browser profile. Session maps, switch counts, and title vectors stay in `chrome.storage.session`. An optional setting, off by default, counts how often you correct Taber's groups. Those totals stay on this browser profile too.
 
-The extension requests `tabs`, `tabGroups`, `storage`, and `alarms`. The new tab page also uses `search`, `sessions`, `topSites`, and `favicon`. Taber does not request host permissions.
+The extension requests `tabs`, `tabGroups`, `storage`, `alarms`, and `offscreen` (Chrome only: a hidden page that runs the local title model so the service worker stays responsive). The new tab page also uses `search`, `sessions`, `topSites`, and `favicon`. Taber does not request host permissions.
 
 Full policy: [PRIVACY.md](PRIVACY.md), and [privacy.html](https://mccre110.github.io/taber/privacy.html) on the landing site.
 

@@ -14,6 +14,7 @@ const originalChrome = globalThis.chrome;
 let tabs: Partial<chrome.tabs.Tab>[];
 let groups: Partial<chrome.tabGroups.TabGroup>[];
 let local: { savedGroups?: SavedGroup[] };
+let session: Record<string, unknown>;
 let listeners: Record<string, Listener>;
 let calls: string[];
 let focusedWindow: number;
@@ -43,7 +44,7 @@ beforeEach(() => {
   }));
   groups = [{ id: 10, title: 'Trip', color: 'red', windowId: 1 }];
   local = {};
-  const session = {};
+  session = {};
   listeners = {};
   calls = [];
   focusedWindow = 1;
@@ -179,6 +180,24 @@ describe('minimizing and reopening', () => {
     await minimizeGroup(10);
     await forgetSavedGroup(saved()[0].id);
     expect(saved()).toEqual([]);
+  });
+});
+
+describe('watchOpenGroups', () => {
+  it('rewrites open group state when a tab title changes', async () => {
+    const { watchOpenGroups } = await import('../savedGroups');
+    watchOpenGroups();
+    await jest.advanceTimersByTimeAsync(600);
+    const before = JSON.stringify(session.openGroups);
+    tabs[0].title = 'Renamed tab';
+    listeners.tabUpdated(1, { title: 'Renamed tab' });
+    await jest.advanceTimersByTimeAsync(600);
+    expect(JSON.stringify(session.openGroups)).not.toBe(before);
+    expect(
+      (session.openGroups as Record<string, { tabs: { title?: string }[] }>)[
+        '10'
+      ].tabs[0].title
+    ).toBe('Renamed tab');
   });
 });
 

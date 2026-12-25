@@ -39,6 +39,8 @@ export interface SessionState {
   manualGroupAdditions: Record<string, number>;
   manualGroupRemovals: number[];
   observer: ObserverPersistState;
+  lastCycleFingerprint?: string;
+  lastCycleCompletedAt?: number;
 }
 
 export const EMPTY_SESSION_STATE: SessionState = {
@@ -143,12 +145,39 @@ export async function loadClusterState(): Promise<Cluster[]> {
   }
 }
 
+function clusterPersistenceSignature(clusters: Cluster[]): string {
+  return JSON.stringify(
+    clusters
+      .map(({ id, name, tabIds, color, windowId, userNamed, incognito }) => ({
+        id,
+        name,
+        tabIds: [...tabIds].sort((a, b) => a - b),
+        color,
+        windowId,
+        userNamed,
+        incognito,
+      }))
+      .sort((a, b) => a.id.localeCompare(b.id))
+  );
+}
+
 /**
  * Save cluster state to storage, leaving out clusters from private windows
  */
 export async function saveClusterState(clusters: Cluster[]): Promise<void> {
   try {
     const normal = clusters.filter(isNormalCluster);
+    // Reads the raw records: loadClusterState saves when it drops old ones.
+    const { [CLUSTER_STATE_KEY]: stored } = await chrome.storage.local.get([
+      CLUSTER_STATE_KEY,
+    ]);
+    if (
+      Array.isArray(stored) &&
+      clusterPersistenceSignature(stored) ===
+        clusterPersistenceSignature(normal)
+    ) {
+      return;
+    }
     await chrome.storage.local.set({ [CLUSTER_STATE_KEY]: normal });
     console.log(`Saved ${normal.length} clusters to storage`);
   } catch (error) {

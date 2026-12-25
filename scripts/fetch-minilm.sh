@@ -26,9 +26,9 @@ download "$BASE/special_tokens_map.json" "$MODEL_DIR/special_tokens_map.json"
 download "$BASE/onnx/model_quantized.onnx" "$MODEL_DIR/onnx/model_quantized.onnx"
 
 ORT_SRC="$ROOT/node_modules/onnxruntime-web/dist"
-cp "$ORT_SRC/ort-wasm-simd-threaded.asyncify.wasm" "$ORT_DIR/"
-# The .mjs factory is bundled into the service worker. Shipping it separately
-# would invite a dynamic import(), which Chrome blocks in service workers.
-rm -f "$ORT_DIR/ort-wasm-simd-threaded.asyncify.mjs"
+cp "$ORT_SRC/ort-wasm-simd-threaded.wasm" "$ORT_DIR/"
+rm -f "$ORT_DIR/ort-wasm-simd-threaded.asyncify.wasm" \
+  "$ORT_DIR/ort-wasm-simd-threaded.asyncify.mjs" \
+  "$ORT_DIR/ort-wasm-simd-threaded.mjs"
 
 echo "MiniLM model and ONNX WASM runtime are in public/"

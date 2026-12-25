@@ -8,15 +8,10 @@ export default defineConfig({
   base: "./",
   plugins: [react(), tailwindcss()],
   // The landing page imports the extension's grouping code from ../src. That
-  // code needs tldts, which resolves from the workspace install, and
-  // transformers.js, which is replaced because the page never runs the model.
+  // code needs tldts, which resolves from the workspace install.
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),
-      "@huggingface/transformers": path.resolve(
-        import.meta.dirname,
-        "src/lib/transformers-stub.ts"
-      ),
     },
   },
   server: { fs: { allow: [".."] } },
