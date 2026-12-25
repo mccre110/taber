@@ -42,6 +42,9 @@ temp/
 coverage/
 .nyc_output/
 
+# Benchmark output
+bench/results/
+
 # Test artifacts
 playwright-report/
 test-results/

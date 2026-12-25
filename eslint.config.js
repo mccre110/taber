@@ -80,7 +80,7 @@ export default [
     },
   },
   {
-    files: ['demo/capture/*.mjs'],
+    files: ['demo/capture/*.mjs', 'bench/*.mjs'],
     languageOptions: { globals: { ...globals.node, chrome: 'readonly' } },
   },
   {

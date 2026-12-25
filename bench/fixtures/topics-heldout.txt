@@ -1,0 +1,24 @@
+code | Redis | memory fragmentation ratio high; eviction policy for cache; keys expire too late; cluster slot migration; Lua script timeout; stream consumer group lag
+code | GitLab runner | docker in docker not working; cache not restored between jobs; runner stuck pending; artifacts too large; parallel matrix jobs; self hosted runner autoscaling
+code | Tailwind | dark mode class strategy; arbitrary values not applied; purge removes dynamic classes; container queries plugin; custom spacing scale; dir rtl variants
+code | Kafka | consumer rebalance storm; exactly once semantics; partition count sizing; schema registry compatibility; offset reset to earliest; dead letter topic pattern
+code | OpenTelemetry | traces missing parent span; collector tail sampling; context propagation in async code; exporter batch size; semantic conventions for http; metrics cardinality explosion
+code | Unity | rigidbody jitter when moving; object pooling example; coroutine never stops; addressables loading slow; shader graph dissolve effect; navmesh agent stuck
+code | Ansible | become password prompt; handlers not triggered; vault encrypt string; loop over dictionary; dynamic inventory for EC2; idempotent shell task
+work | Annual budget | department spend forecast; travel policy change; software renewals list; board slides draft; variance against last year; capital requests
+work | Mobile app launch | app store screenshots; beta tester feedback; press release draft; release notes 2.0; crash rate dashboard; pricing page copy
+work | Office lease renewal | landlord proposal; square metre comparison; break clause wording; fit out quotes; commute survey; meeting room usage
+work | Sales kickoff | keynote outline; breakout session list; hotel room block; awards nominations; territory maps; demo environment script
+work | Data warehouse | table naming conventions; dbt model ownership; late arriving events; finance metrics definitions; dashboard deprecation list; ingestion cost review
+life | Norway road trip | Lofoten ferry timetable; campervan hire Bergen; Trolltunga hike difficulty; toll roads explained; midnight sun dates; fjord viewpoints map
+life | Beekeeping | first hive equipment; varroa treatment timing; swarm prevention in spring; honey extractor sizes; queen marking colours; winter feeding fondant
+life | Sleep apnea | home sleep test accuracy; CPAP mask types; side sleeping pillow; oxygen desaturation index; dental device alternative; travel with a machine
+life | Loft conversion | dormer planning permission; head height rules; staircase position ideas; insulation between rafters; structural engineer fees; velux window sizes
+life | Aquarium | cycle a new tank; plants for low light; algae on glass; neon tetra tank mates; canister filter noise; water change schedule
+life | Watercolour | wet on wet technique; paper weight comparison; beginner palette colours; painting loose flowers; masking fluid tips; fix muddy colours
+life | Student loan | repayment plan comparison; interest rate changes; overpay or invest; consolidation pros and cons; salary threshold table; write off after 30 years
+life | Baby sleep | four month regression; wake windows by age; swaddle transition; nap schedule for twins; white noise volume; room temperature guide
+life | Film photography | develop black and white at home; light meter app; expired film settings; scan negatives with a camera; medium format starter kit; push processing
+life | Heat pump | noise limits outside; radiator size calculator; grant eligibility; running cost against gas; hot water cylinder location; cold climate performance
+single | Aurora borealis; Battle of Lepanto; Marie Curie; Lake Baikal; Axolotl; Art Deco; Rosetta Stone; Cretaceous; Alhambra; Theremin; Halley's Comet; Ottoman cuisine
+single | Ferry service resumes; Chess prodigy wins title; Rare orchid blooms; Council approves tram; Museum heist suspect held; Storm knocks out power; Tech firm cuts jobs; Lighthouse for sale; Marathon route announced; Drought warning lifted

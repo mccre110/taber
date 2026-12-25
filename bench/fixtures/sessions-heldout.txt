@@ -1,0 +1,255 @@
+# T01 | one-domain | GitHub: a release, a flaky test and a dotfiles tidy-up in different repos
+rel | 0 | t | https://github.com/northwind/web/releases | Releases · northwind/web
+rel | 1 | <1 | https://github.com/northwind/web/compare/v4.1.0...main | Comparing v4.1.0...main · northwind/web
+rel | 4 | <1 | https://github.com/northwind/web/blob/main/CHANGELOG.md | web/CHANGELOG.md at main · northwind/web
+rel | 7 | t | https://github.com/northwind/deploy/actions | Actions · northwind/deploy
+flaky | 12 | t | https://github.com/northwind/web/issues/2210 | Checkout e2e test times out randomly · Issue #2210 · northwind/web
+flaky | 13 | <5 | https://github.com/northwind/web/pull/2214 | Retry network idle in checkout spec by mori · Pull Request #2214 · northwind/web
+flaky | 16 | t | https://github.com/microsoft/playwright/issues/19835 | [BUG] waitForLoadState networkidle never resolves · Issue #19835 · microsoft/playwright
+dots | 52 | t | https://github.com/pria/dotfiles | GitHub - pria/dotfiles: my zsh, tmux and nvim setup
+dots | 54 | t | https://github.com/folke/lazy.nvim | GitHub - folke/lazy.nvim: A modern plugin manager for Neovim
+dots | 55 | <9 | https://github.com/folke/lazy.nvim/discussions/1488 | Migrating from packer · folke/lazy.nvim · Discussion #1488
+- | 57 | t | https://github.com/trending | Trending repositories on GitHub today
+
+# T02 | one-domain | YouTube: learning guitar, fixing a boiler, and background music
+- | 0 | t | https://www.youtube.com/watch?v=jfKfPfyJRdk | lofi hip hop radio - beats to relax/study to - YouTube
+gtr | 3 | t | https://www.youtube.com/results?search_query=blackbird+fingerstyle+lesson | blackbird fingerstyle lesson - YouTube
+gtr | 4 | <2 | https://www.youtube.com/watch?v=Bk1 | Blackbird - Beatles Guitar Lesson (Fingerpicking) - YouTube
+gtr | 5 | <2 | https://www.youtube.com/watch?v=Bk2 | How to Play Blackbird EXACTLY Like Paul McCartney - YouTube
+gtr | 9 | <3 | https://www.youtube.com/watch?v=Bk3 | Travis Picking for Beginners - YouTube
+boil | 31 | t | https://www.youtube.com/results?search_query=worcester+bosch+low+pressure | worcester bosch low pressure - YouTube
+boil | 32 | <6 | https://www.youtube.com/watch?v=Wb1 | How to Repressurise a Worcester Bosch Boiler - YouTube
+boil | 33 | <6 | https://www.youtube.com/watch?v=Wb2 | Boiler Losing Pressure? Check This First - YouTube
+- | 40 | t | https://www.youtube.com/watch?v=Pm9 | Prime Minister's Questions - 18 March - YouTube
+
+# T03 | one-domain | Google Docs and Sheets: a grant application, team offsite, school parents' group
+grant | 0 | t | https://docs.google.com/document/d/2gA/edit | Community Garden Fund - Application Draft v3 - Google Docs
+grant | 1 | t | https://docs.google.com/spreadsheets/d/2gB/edit | Garden project costs - Google Sheets
+grant | 6 | <1 | https://docs.google.com/document/d/2gC/edit | Letters of support - Google Docs
+off | 10 | x | https://docs.google.com/document/d/2oA/edit | Offsite agenda - June - Google Docs
+off | 11 | <4 | https://docs.google.com/spreadsheets/d/2oB/edit | Dietary requirements (Responses) - Google Sheets
+off | 13 | <4 | https://docs.google.com/presentation/d/2oC/edit | Team roadmap 2026 - Google Slides
+pta | 70 | x | https://docs.google.com/spreadsheets/d/2pA/edit | Summer fair volunteers rota - Google Sheets
+pta | 71 | x | https://docs.google.com/forms/d/2pB/edit | Cake stall sign-up - Google Forms
+- | 75 | t | https://docs.google.com/document/u/0/ | Google Docs
+
+# T04 | one-domain | Amazon: camping gear, printer ink, a birthday present, all in one sitting
+camp | 0 | t | https://www.amazon.com/s?k=2+person+tent | Amazon.com : 2 person tent
+camp | 1 | <1 | https://www.amazon.com/dp/B01NAVX1 | Coleman Sundome Camping Tent, 2 Person, Green : Sports & Outdoors
+camp | 2 | <1 | https://www.amazon.com/dp/B07KQ8 | Kelty Discovery Trail Backpacking Tent : Sports & Outdoors
+camp | 5 | t | https://www.amazon.com/s?k=sleeping+pad | Amazon.com : sleeping pad
+camp | 6 | <4 | https://www.amazon.com/dp/B0B5V9 | Klymit Static V Inflatable Sleeping Pad : Sports & Outdoors
+ink | 9 | t | https://www.amazon.com/s?k=hp+962xl | Amazon.com : hp 962xl
+ink | 10 | <6 | https://www.amazon.com/dp/B07PJN | HP 962XL Black High-yield Ink Cartridge : Office Products
+bday | 14 | t | https://www.amazon.com/s?k=lego+botanical | Amazon.com : lego botanical
+bday | 15 | <8 | https://www.amazon.com/dp/B0CGXX | LEGO Icons Wildflower Bouquet 10313 : Toys & Games
+bday | 16 | <8 | https://www.amazon.com/dp/B0BSR7 | LEGO Icons Orchid 10311 Artificial Plant Building Set : Toys & Games
+
+# T05 | one-domain | Jira and Confluence on one tenant: two tickets with their docs
+pay | 0 | x | https://initech.atlassian.net/browse/PAY-88 | [PAY-88] Support Apple Pay on subscriptions - Jira
+pay | 2 | <1 | https://initech.atlassian.net/wiki/spaces/PAY/pages/101 | Wallet payments design - Payments - Confluence
+pay | 4 | <1 | https://initech.atlassian.net/browse/PAY-91 | [PAY-91] Merchant validation endpoint - Jira
+sso | 6 | x | https://initech.atlassian.net/browse/IDN-240 | [IDN-240] SAML login loops for Okta customers - Jira
+sso | 7 | <4 | https://initech.atlassian.net/wiki/spaces/IDN/pages/207 | SAML troubleshooting - Identity - Confluence
+sso | 9 | <4 | https://initech.atlassian.net/browse/IDN-233 | [IDN-233] Session cookie dropped on redirect - Jira
+- | 12 | t | https://initech.atlassian.net/jira/software/projects/PAY/boards/3 | PAY board - Agile board - Jira
+- | 13 | t | https://initech.atlassian.net/wiki/home | Home - Confluence
+
+# T06 | many-domains | Planning a Japan trip across many sites
+- | 0 | t | https://outlook.live.com/mail/0/ | Mail - Priya Nair - Outlook
+jp | 4 | t | https://www.google.com/search?q=2+week+japan+itinerary | 2 week japan itinerary - Google Search
+jp | 5 | <2 | https://www.japan-guide.com/e/e2400.html | Japan Itineraries
+jp | 6 | <2 | https://www.reddit.com/r/JapanTravel/comments/x1 | First time in Tokyo and Kyoto, itinerary check : r/JapanTravel
+jp | 12 | t | https://www.google.com/travel/flights?q=SFO+HND | San Francisco to Tokyo | Google Flights
+jp | 18 | t | https://www.airbnb.com/s/Kyoto--Japan/homes | Kyoto, Japan - Vacation Rentals & Homes - Airbnb
+jp | 25 | t | https://www.jrpass.com/ | Buy your JR Pass | Japan Rail Pass
+jp | 27 | t | https://www.xe.com/currencyconverter/convert/?From=USD&To=JPY | 1 USD to JPY - US Dollars to Japanese Yen Exchange Rate
+jp | 33 | <3 | https://www.ghibli-museum.jp/en/tickets/ | Tickets - Ghibli Museum, Mitaka
+- | 35 | t | https://www.netflix.com/browse | Home - Netflix
+
+# T07 | many-domains | Buying a used car, with a short dentist errand in the middle
+car | 0 | t | https://www.autotrader.co.uk/car-search?make=Mazda&model=Mazda3 | Used Mazda Mazda3 cars for sale | AutoTrader UK
+car | 3 | <1 | https://www.autotrader.co.uk/car-details/20260311 | 2021 Mazda3 2.0 e-Skyactiv-G SE-L Lux
+car | 6 | t | https://www.parkers.co.uk/mazda/3/review/ | Mazda 3 Hatchback review (2026) | Parkers
+den | 9 | x | https://www.nhs.uk/service-search/find-a-dentist | Find a dentist - NHS
+den | 10 | <4 | https://www.kingsroaddental.co.uk/register | Register as a new patient - Kings Road Dental Practice
+car | 15 | t | https://www.gov.uk/check-mot-history | Check the MOT history of a vehicle - GOV.UK
+car | 18 | t | https://www.comparethemarket.com/car-insurance/ | Compare Cheap Car Insurance Quotes | Compare the Market
+car | 21 | t | https://www.moneysavingexpert.com/loans/car-finance/ | Car finance explained: PCP, HP & personal loans - MSE
+- | 26 | t | https://www.theguardian.com/uk | News, sport and opinion from the Guardian's UK edition | The Guardian
+
+# T08 | many-domains | On-call incident across tools, then lunch
+inc | 0 | x | https://acme.pagerduty.com/incidents/Q1R2 | [#48211] checkout-api 5xx rate above 5% - PagerDuty
+inc | 1 | <1 | https://grafana.acme.internal/d/checkout/overview | Checkout overview - Dashboards - Grafana
+inc | 2 | t | https://acme.sentry.io/issues/55120/ | ConnectionResetError: upstream reset - checkout-api - Sentry
+inc | 3 | t | https://us-east-1.console.aws.amazon.com/ecs/v2/clusters/prod | prod | Clusters | Elastic Container Service | us-east-1
+inc | 5 | t | https://github.com/acme/checkout-api/commits/main | Commits · acme/checkout-api
+inc | 8 | x | https://acme.zoom.us/j/9312 | Launch Meeting - Zoom
+inc | 11 | <3 | https://stackoverflow.com/questions/10814 | python - What does "connection reset by peer" mean? - Stack Overflow
+- | 44 | t | https://www.doordash.com/ | DoorDash Food Delivery & Takeout - From Restaurants Near You
+- | 46 | t | https://www.nytimes.com/games/connections | Connections: Group words by topic. - The New York Times
+
+# T09 | many-domains | Training a puppy and a tax return, interleaved
+tax | 0 | t | https://www.irs.gov/filing/free-file-do-your-federal-taxes-for-free | IRS Free File: Do your taxes for free | Internal Revenue Service
+tax | 2 | t | https://www.freetaxusa.com/ | FreeTaxUSA - Free Tax Filing, Online Returns, E-File
+dog | 5 | t | https://www.akc.org/expert-advice/training/how-to-crate-train-your-dog/ | How to Crate Train Your Dog in 9 Easy Steps - American Kennel Club
+tax | 7 | t | https://www.fidelity.com/tax-information/tax-forms | Tax Forms & Information - Fidelity
+dog | 9 | <3 | https://www.chewy.com/b/crates-pens-gates-354 | Dog Crates, Pens & Gates: Free Shipping | Chewy
+tax | 14 | <1 | https://www.nerdwallet.com/taxes/learn/standard-deduction | Standard Deduction 2025-2026: How Much It Is, When to Take It - NerdWallet
+dog | 16 | t | https://www.reddit.com/r/puppy101/comments/ab2 | 10 week old won't stop crying at night : r/puppy101
+dog | 20 | t | https://www.rover.com/dog-training/ | Find Trainers Near You | Rover.com
+tax | 24 | t | https://turbotax.intuit.com/tax-tools/calculators/w4/ | W-4 Withholding Calculator | TurboTax
+
+# T10 | many-domains | Learning Rust from docs, video, forum and chat
+rust | 0 | t | https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html | What is Ownership? - The Rust Programming Language
+rust | 5 | t | https://www.youtube.com/watch?v=Rb1 | Understanding the Borrow Checker - YouTube
+rust | 9 | <1 | https://doc.rust-lang.org/std/string/struct.String.html | String in std::string - Rust
+rust | 14 | t | https://play.rust-lang.org/ | Rust Playground
+rust | 19 | t | https://users.rust-lang.org/t/cannot-move-out-of-index/61224 | Cannot move out of index of Vec - help - The Rust Programming Language Forum
+rust | 25 | t | https://exercism.org/tracks/rust/exercises | Exercises | Rust track on Exercism
+- | 26 | t | https://web.whatsapp.com/ | (2) WhatsApp
+- | 27 | t | https://www.strava.com/dashboard | Home | Strava
+
+# T11 | non-english | Russian: buying a laptop, planning a dacha garden
+nb | 0 | t | https://yandex.ru/search/?text=ноутбук+для+работы | ноутбук для работы — Яндекс: нашлось 4 млн результатов
+nb | 1 | <1 | https://www.dns-shop.ru/catalog/17a892f816404e77/noutbuki/ | Купить ноутбук в интернет-магазине DNS
+nb | 3 | <1 | https://www.ixbt.com/portable/lenovo-thinkbook-14-review.html | Обзор ноутбука Lenovo ThinkBook 14: экран, клавиатура и автономность
+nb | 7 | t | https://market.yandex.ru/catalog--noutbuki/54544 | Ноутбуки — купить по низкой цене на Яндекс Маркете
+dacha | 30 | t | https://yandex.ru/search/?text=когда+сажать+рассаду+помидоров | когда сажать рассаду помидоров — Яндекс: нашлось 9 млн результатов
+dacha | 31 | <5 | https://www.botanichka.ru/article/sroki-poseva-tomatov/ | Сроки посева томатов на рассаду в 2026 году
+dacha | 33 | <5 | https://www.supersadovnik.ru/text/lunnyj-kalendar/100 | Лунный календарь садовода на апрель
+- | 35 | t | https://lenta.ru/ | Lenta.ru - Новости России и мира сегодня
+- | 36 | t | https://vk.com/im | Мессенджер
+
+# T12 | non-english | Japanese and English mixed: job change, Kyoto hotel, a code error
+job | 0 | t | https://doda.jp/DodaFront/View/JobSearchList/ | ITエンジニアの転職・求人情報 | doda
+job | 2 | t | https://www.openwork.jp/company.php?m_id=a01 | サイボウズ株式会社の評判・口コミ OpenWork
+job | 6 | t | https://note.com/career/n/n77 | 職務経歴書の書き方 エンジニア向けテンプレート|note
+kyo | 12 | t | https://travel.rakuten.co.jp/yado/kyoto/ | 京都のホテル・旅館 宿泊予約 【楽天トラベル】
+kyo | 14 | t | https://www.jalan.net/260000/ | 京都 旅館・ホテル予約 - じゃらんnet
+kyo | 18 | t | https://souda-kyoto.jp/guide/season/ | 桜の見頃と名所ガイド | そうだ 京都、行こう。
+err | 25 | t | https://qiita.com/sato/items/3f1 | TypeScriptで「Object is possibly undefined」が出る時の対処法 #TypeScript - Qiita
+err | 26 | t | https://www.typescriptlang.org/docs/handbook/2/narrowing.html | TypeScript: Documentation - Narrowing
+- | 30 | t | https://www.nicovideo.jp/ | ニコニコ動画
+
+# T13 | non-english | Spanish and French: learning, home insurance, recipes
+seg | 0 | t | https://www.rastreator.com/seguros-de-hogar | Comparador de Seguros de Hogar | Rastreator
+seg | 2 | t | https://www.mapfre.es/particulares/hogar/ | Seguro de Casa: calcula tu precio online | MAPFRE
+seg | 5 | t | https://www.ocu.org/dinero/seguros/seguro-vivienda | ¿Qué póliza de vivienda elegir? | OCU
+del | 8 | t | https://www.partajondelf.com/b2 | Préparer le DELF B2 | PrepMyFuture
+del | 10 | t | https://www.france-education-international.fr/diplome/delf-tout-public | DELF tout public | France Éducation international
+del | 15 | t | https://www.rfi.fr/fr/podcasts/journal-en-fran%C3%A7ais-facile/ | Journal en français facile - RFI
+- | 17 | t | https://elpais.com/ | EL PAÍS: el periódico global
+- | 20 | t | https://www.marmiton.org/recettes/recette_ratatouille.aspx | Ratatouille : la meilleure recette
+- | 22 | t | https://www.idealista.com/venta-viviendas/madrid-madrid/ | Casas y pisos en Madrid — idealista
+
+# T14 | non-english | Chinese and Korean: exam prep, phone shopping
+kao | 0 | t | https://www.zhihu.com/question/3021 | 考研数学一怎么复习? - 知乎
+kao | 1 | t | https://www.bilibili.com/video/BV1x | 【高等数学】零基础一轮复习 完整版_哔哩哔哩_bilibili
+kao | 6 | t | https://yz.chsi.com.cn/ | 中国研究生招生信息网
+ph | 20 | t | https://search.jd.com/Search?keyword=小米手机 | 小米手机 - 商品搜索 - 京东
+ph | 22 | <4 | https://item.jd.com/10009.html | 【小米15】小米(MI)15 骁龙8至尊版 12GB+256GB 黑色 5G手机
+ph | 25 | t | https://www.ithome.com/0/812/1.htm | 小米 15 Ultra 评测:影像旗舰的新标杆 - IT之家
+- | 30 | t | https://www.naver.com/ | NAVER
+- | 32 | t | https://www.melon.com/chart/ | 멜론차트 TOP100 | 멜론
+- | 33 | t | https://mail.qq.com/ | QQ邮箱
+
+# T15 | unrelated | Start-of-day tabs opened in a burst
+- | 0 | t | https://mail.google.com/mail/u/0/#inbox | Inbox (27) - m.okafor@gmail.com - Gmail
+- | 0 | t | https://calendar.google.com/calendar/u/0/r | Google Calendar - March 2026
+- | 0 | t | https://www.linkedin.com/feed/ | (4) Feed | LinkedIn
+- | 1 | t | https://www.ft.com/ | Financial Times
+- | 1 | t | https://app.slack.com/client/T9/C1 | standup (Channel) - Orbit - Slack
+- | 2 | t | https://drive.google.com/drive/my-drive | My Drive - Google Drive
+- | 2 | t | https://www.bbc.com/weather/2643743 | London - BBC Weather
+- | 3 | t | https://music.youtube.com/ | YouTube Music
+- | 5 | t | https://www.monzo.com/ | Monzo - Online Banking Made Easy
+
+# T16 | unrelated | Links opened from a newsletter, all different topics
+- | 0 | t | https://mail.google.com/mail/u/0/#inbox/FMfc | The Sunday Long Read #511 - k.berg@gmail.com - Gmail
+- | 1 | <1 | https://www.newyorker.com/magazine/2026/03/09/the-last-lighthouse-keeper | The Last Lighthouse Keeper | The New Yorker
+- | 1 | <1 | https://www.wired.com/story/chip-smugglers/ | Inside the Hunt for the Chip Smugglers | WIRED
+- | 2 | <1 | https://www.theatlantic.com/family/archive/2026/03/friendship-recession/ | The Friendship Recession Is Real - The Atlantic
+- | 2 | <1 | https://www.espn.com/nba/story/_/id/41/wembanyama | How Wembanyama rebuilt his jump shot - ESPN
+- | 3 | <1 | https://www.nature.com/articles/d41586-026-0071 | Octopus dreams may reveal how sleep evolved
+- | 3 | <1 | https://www.bonappetit.com/story/better-beans | You're Cooking Beans Wrong | Bon Appétit
+
+# T17 | unrelated | Same-site browsing with no shared goal
+- | 0 | t | https://en.wikipedia.org/wiki/Treaty_of_Tordesillas | Treaty of Tordesillas - Wikipedia
+- | 4 | t | https://en.wikipedia.org/wiki/Capybara | Capybara - Wikipedia
+- | 7 | t | https://www.reddit.com/r/mechanicalkeyboards/ | Mechanical Keyboards: Click Clack
+- | 8 | t | https://www.reddit.com/r/legaladvice/comments/z8 | Landlord refusing to return deposit (CA) : r/legaladvice
+- | 15 | t | https://en.wikipedia.org/wiki/Bessemer_process | Bessemer process - Wikipedia
+- | 18 | t | https://www.imdb.com/title/tt0083658/ | Blade Runner (1982) - IMDb
+- | 26 | t | https://www.speedtest.net/ | Speedtest by Ookla - The Global Broadband Speed Test
+- | 40 | t | https://chatgpt.com/ | ChatGPT
+
+# T18 | mixed | Product manager: competitor research, quarterly deck, booking a haircut
+- | 0 | t | https://mail.google.com/mail/u/1/#inbox | Inbox (8) - lena@orbit.io - Orbit Mail
+comp | 3 | t | https://www.notion.com/pricing | Notion Pricing Plans: Free, Plus, Business, & Enterprise
+comp | 4 | t | https://coda.io/pricing | Pricing | Coda
+comp | 6 | t | https://www.g2.com/compare/coda-vs-notion | Compare Coda vs. Notion | G2
+comp | 8 | t | https://docs.google.com/spreadsheets/d/3cA/edit | Competitor pricing matrix - Google Sheets
+deck | 20 | t | https://docs.google.com/presentation/d/3dA/edit | Q1 Business Review - Google Slides
+deck | 22 | t | https://orbit.looker.com/dashboards/44 | Activation funnel - Looker
+deck | 24 | t | https://docs.google.com/spreadsheets/d/3dB/edit | Q1 revenue actuals - Google Sheets
+deck | 29 | <6 | https://docs.google.com/presentation/d/3dC/edit | Q4 Business Review FINAL - Google Slides
+- | 33 | t | https://booksy.com/en-gb/s/hair-salon/london | Hair Salons near me in London - Booksy
+- | 34 | t | https://calendar.google.com/calendar/u/1/r | Orbit - Calendar - Week of 16 March 2026
+
+# T19 | mixed | Frontend work on localhost, docs, and holiday shopping an hour later
+ui | 0 | t | http://localhost:5173/settings | Settings | Lumen
+ui | 1 | t | http://localhost:6006/?path=/story/toggle--default | Forms / Toggle - Default ⋅ Storybook
+ui | 3 | t | https://www.radix-ui.com/primitives/docs/components/switch | Switch – Radix Primitives
+ui | 5 | t | https://www.figma.com/design/9xA/Lumen-Settings | Lumen Settings – Figma
+ui | 8 | t | https://github.com/lumen/app/pull/77 | Add notification toggles by oskar · Pull Request #77 · lumen/app
+ui | 12 | t | https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Roles/switch_role | ARIA: switch role - Accessibility | MDN
+sun | 66 | t | https://www.boots.com/sun-holiday/suncare | Suncare | Sun Cream & Lotion - Boots
+sun | 67 | t | https://www.next.co.uk/shop/gender-women/swimwear | Women's Swimwear | Swimsuits & Bikinis | Next UK
+sun | 70 | t | https://www.ryanair.com/gb/en/check-in | Online Check-in | Ryanair
+- | 71 | t | https://www.instagram.com/ | Instagram
+
+# T20 | mixed | Student: two courses, club admin, and distractions
+chem | 0 | t | https://canvas.uni.edu/courses/1201/assignments/77 | Lab Report 3: Titration of Vinegar
+chem | 2 | t | https://chem.libretexts.org/Acid-Base_Titrations | 7.4: Acid-Base Titrations - Chemistry LibreTexts
+chem | 4 | t | https://www.khanacademy.org/science/chemistry/acid-base/titrations | Acid–base titration curves (article) | Khan Academy
+chem | 7 | t | https://docs.google.com/document/d/4cA/edit | Vinegar lab writeup - Google Docs
+hist | 20 | t | https://canvas.uni.edu/courses/1340/assignments/12 | Essay 2: Causes of the First World War
+hist | 22 | t | https://www.jstor.org/stable/2539 | The Origins of World War I on JSTOR
+hist | 24 | t | https://www.britannica.com/event/July-Crisis | July Crisis | Summary, Timeline, & Facts | Britannica
+hist | 27 | t | https://docs.google.com/document/d/4hA/edit | Essay outline - Google Docs
+- | 29 | t | https://www.twitch.tv/directory/following | Following - Twitch
+- | 30 | t | https://docs.google.com/spreadsheets/d/4kA/edit | Chess club membership - Google Sheets
+- | 31 | t | https://canvas.uni.edu/ | Dashboard
+
+# T21 | near-duplicate | Two pull requests that touch the same file, and a retry of each build
+retry | 0 | x | https://github.com/tern/api/pull/512 | Add retry to webhook sender by ana · Pull Request #512 · tern/api
+retry | 1 | <1 | https://github.com/tern/api/pull/512/files | Add retry to webhook sender by ana · Pull Request #512 · tern/api
+retry | 4 | <1 | https://github.com/tern/api/actions/runs/7001 | Add retry to webhook sender · tern/api@91bd02e
+rotate | 11 | x | https://github.com/tern/api/pull/513 | Rotate webhook signing keys by ben · Pull Request #513 · tern/api
+rotate | 12 | <4 | https://github.com/tern/api/pull/513/files | Rotate webhook signing keys by ben · Pull Request #513 · tern/api
+rotate | 15 | <4 | https://github.com/tern/api/actions/runs/7002 | Rotate webhook signing keys · tern/api@c04de77
+- | 20 | t | https://github.com/tern/api/pulls | Pull requests · tern/api
+
+# T22 | near-duplicate | Same product names, different goals: buying a camera and recalling a baby monitor
+cam | 0 | t | https://www.dpreview.com/reviews/fujifilm-x-t50 | Fujifilm X-T50 review: Digital Photography Review
+cam | 2 | t | https://www.mpb.com/en-uk/product/fujifilm-x-t50 | Used Fujifilm X-T50 | MPB
+cam | 5 | t | https://www.wexphotovideo.com/fujifilm-x-t50/ | Fujifilm X-T50 Digital Camera Body - Black | Wex Photo Video
+recall | 30 | t | https://www.gov.uk/product-safety-alerts/baby-monitor-camera | Product recall: baby monitor camera - GOV.UK
+recall | 31 | <4 | https://www.babysafe.example/recall/form | Camera recall form | BabySafe
+- | 34 | t | https://www.reuters.com/technology/camera-ai-chips | Camera makers bet on AI chips | Reuters
+- | 36 | t | https://docs.google.com/document/d/7uA/edit | Untitled document - Google Docs
+- | 37 | t | https://docs.google.com/document/d/7uB/edit | Untitled document - Google Docs
+
+# T23 | singletons | Unrelated tabs that share words and one real pair
+- | 0 | t | https://www.apple.com/shop/buy-iphone | Buy iPhone - Apple
+- | 2 | t | https://www.bbcgoodfood.com/recipes/apple-crumble | Apple crumble recipe | Good Food
+- | 5 | t | https://www.python.org/ | Welcome to Python.org
+- | 8 | t | https://www.nationalgeographic.com/animals/reptiles/facts/ball-python | Ball python, facts and photos
+- | 11 | t | https://www.jaguar.com/ | Jaguar | Luxury Sports Cars and SUVs
+- | 14 | t | https://www.worldwildlife.org/species/jaguar | Jaguar | Species | WWF
+- | 17 | t | https://web.telegram.org/ | Telegram Web
+passport | 20 | t | https://www.gov.uk/renew-adult-passport | Renew or replace your adult passport - GOV.UK
+passport | 22 | <8 | https://www.photo-id.example/passport | Passport photo code online | Photo ID
+- | 26 | t | https://www.lichess.org/ | lichess.org • Free Online Chess
+- | 29 | t | https://www.spotify.com/account/overview/ | Account overview - Spotify

@@ -1,0 +1,24 @@
+code | Postgres | vacuum not reclaiming space; index bloat after upgrade; autovacuum tuning for large tables; dead tuples monitoring query; pg_repack vs vacuum full; long running transactions block cleanup
+code | Kubernetes | pod stuck in CrashLoopBackOff; liveness probe keeps failing; readiness vs liveness probes; increase initialDelaySeconds; read logs from previous container; OOMKilled exit code 137
+code | React Router | nested routes not rendering; loader data undefined; migrate from v5 to v7; protected route redirect loop; useNavigate outside router; lazy route modules
+code | Terraform | state lock not released; import existing S3 bucket; move resources between modules; plan shows changes every run; remote backend with DynamoDB; workspaces vs directories
+code | WebRTC | ICE candidates never gathered; TURN server setup with coturn; one way audio behind NAT; simulcast layers explained; peer connection state failed; echo cancellation constraints
+code | Swift concurrency | actor reentrancy bug; Sendable warning in closure; task group cancellation; main actor isolation errors; async sequence buffering; migrate completion handlers
+code | Django | N+1 queries in admin; select_related vs prefetch_related; custom user model migration; celery task runs twice; CSRF fails behind proxy; slow queryset count
+work | Q3 hiring plan | headcount request; interview loop for data engineers; recruiter weekly sync; offer approval checklist; salary bands update; candidate scorecard template
+work | Website redesign | homepage wireframes; brand colour audit; content migration tracker; launch checklist; stakeholder feedback round two; accessibility review
+work | Warehouse move | floor plan for unit 7; forklift lease comparison; moving weekend rota; insurance certificate; racking supplier quotes; inventory freeze dates
+work | Customer onboarding | welcome email sequence; time to first value report; kickoff call agenda; training video script; onboarding survey results; handover from sales
+work | SOC 2 audit | access review evidence; vendor risk register; change management policy; auditor question log; penetration test summary; incident response drill
+life | Morocco trip | Marrakech riad with pool; Atlas mountains day hike; train from Casablanca to Fes; Sahara camp overnight; what to pack in October; airport transfer Marrakech
+life | Sourdough | starter not rising; hydration calculator; banneton size guide; open crumb shaping technique; overnight cold proof times; best flour for bread
+life | Marathon training | 16 week plan for beginners; long run fuelling; tempo run pace chart; shin splint exercises; carbon plate shoes worth it; race day checklist
+life | Bathroom remodel | walk in shower ideas; waterproof wall panels; moving a toilet cost; underfloor heating mats; small vanity units; tiling over tiles
+life | Chicken coop | build plans for six hens; predator proof wire; deep litter method; automatic door opener; winter ventilation; nesting box size
+life | Home espresso | dial in grinder settings; channeling in the puck; descale a dual boiler; milk steaming for latte art; bottomless portafilter; water hardness for coffee
+life | Dog knee surgery | TPLO recovery timeline; cruciate ligament tear signs; vet costs and insurance; crate rest tips; physiotherapy exercises; anti inflammatory side effects
+life | Wedding planning | outdoor venue near lake; seating chart tool; vegetarian catering menu; string quartet prices; invitation wording; rain plan for ceremony
+life | Learning piano | first scales for adults; weighted keys under 500; hand independence exercises; how to read bass clef; easy Satie pieces; practice routine 20 minutes
+life | Electric car | home charger installation; real winter range test; lease or buy; battery warranty explained; cheapest night tariff; charging network map
+single | Tidal power; Hanseatic League; Saturn's rings; Ada Lovelace; Mount Erebus; Komodo dragon; Magna Carta; Bauhaus; Permian extinction; Sagrada Familia; Ukulele; Silk Road
+single | Rail strike called off; Lottery winner comes forward; New species of frog named; Election turnout hits record; Bridge closed for repairs; Bank raises rates; Museum returns bronze; Heatwave to last until Friday; Film festival opens; Airline cancels route

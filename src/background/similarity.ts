@@ -35,6 +35,16 @@ const DEFAULT_CONFIG: SimilarityConfig = {
   temporalWindow: 180000, // 3 minutes
 };
 
+// Named so that bench/ can vary them.
+/** Domain score for two pages on one site. */
+const SAME_SITE_SCORE = 0.7;
+/** Added to SAME_SITE_SCORE in proportion to the shared URL path. */
+const SHARED_PATH_SCORE = 0.3;
+/** Domain score for two subdomains of one registrable domain. */
+const SAME_DOMAIN_SCORE = 0.5;
+/** Decayed switch count at which the switch score reaches 1. */
+const FULL_SWITCH_COUNT = 5;
+
 function creationTimeKnown(tab: TabMetadata): boolean {
   return tab.createdAtKnown !== false;
 }
@@ -111,7 +121,7 @@ function calculateDomainScoreFromParsed(
       specialized(parsed2.resourceKey) &&
       parsed1.resourceKey !== parsed2.resourceKey
     ) {
-      return 0.7;
+      return SAME_SITE_SCORE;
     }
 
     if (parsed1.basePath === parsed2.basePath && parsed1.basePath !== '/') {
@@ -125,17 +135,17 @@ function calculateDomainScoreFromParsed(
       parsed2.basePath !== '/'
     ) {
       const overlap = pathSimilarity(parsed1.basePath, parsed2.basePath);
-      return 0.7 + overlap * 0.3;
+      return SAME_SITE_SCORE + overlap * SHARED_PATH_SCORE;
     }
 
-    return 0.7;
+    return SAME_SITE_SCORE;
   }
 
   if (
     parsed1.registrableDomain &&
     parsed1.registrableDomain === parsed2.registrableDomain
   ) {
-    return 0.5;
+    return SAME_DOMAIN_SCORE;
   }
 
   return 0;
@@ -184,7 +194,7 @@ export function calculateSwitchScore(
   if (switchCount <= 0) {
     return 0;
   }
-  return Math.min(1, switchCount / 5);
+  return Math.min(1, switchCount / FULL_SWITCH_COUNT);
 }
 
 function combineScores(

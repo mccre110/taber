@@ -21,7 +21,9 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
-      - run: npx tsc --noEmit
+      - run: npm run typecheck
+      # Checks that the benchmarks run. Shared runners are too noisy to time on.
+      - run: npm run bench -- --mode smoke
       - run: npm run build
       - run: npm run build:firefox
 

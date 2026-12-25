@@ -29,11 +29,16 @@
     "test:e2e:playwright": "npm run build && npm run build:firefox && playwright test",
     "test:e2e:all": "npm run test:e2e && npm run test:e2e:playwright",
     "test:all": "npm run test && npm run test:e2e:all",
-    "typecheck": "tsc --noEmit",
+    "bench": "node --import ./bench/register.mjs bench/cli.ts run",
+    "bench:full": "bash scripts/fetch-minilm.sh && npm run bench -- --mode full",
+    "bench:compare": "node --import ./bench/register.mjs bench/cli.ts compare",
+    "bench:sweep": "node --import ./bench/register.mjs bench/cli.ts sweep",
+    "bench:record": "bash scripts/fetch-minilm.sh && node --import ./bench/register.mjs bench/record.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p bench",
     "lint": "eslint . --ext .ts,.tsx --report-unused-disable-directives",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",
-    "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json,css,md}\" \"e2e/**/*.{ts,tsx,js,jsx,json}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,json,css,md}\" \"e2e/**/*.{ts,tsx,js,jsx,json}\""
+    "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json,css,md}\" \"e2e/**/*.{ts,tsx,js,jsx,json}\" \"bench/**/*.{ts,mjs,md}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,json,css,md}\" \"e2e/**/*.{ts,tsx,js,jsx,json}\" \"bench/**/*.{ts,mjs,md}\""
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

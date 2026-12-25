@@ -1,0 +1,128 @@
+# D01 | one-domain | GitHub: fixing a CI bug in one repo, evaluating a library in others
+ci | 0 | t | https://github.com/acme/billing/pull/412 | Fix invoice rounding by jlee · Pull Request #412 · acme/billing
+ci | 2 | <1 | https://github.com/acme/billing/actions/runs/99120031 | Fix invoice rounding · acme/billing@a1b2c3d
+ci | 3 | <2 | https://github.com/acme/billing/blob/main/.github/workflows/test.yml | billing/.github/workflows/test.yml at main · acme/billing
+ci | 9 | <1 | https://github.com/acme/billing/issues/398 | Rounding error on multi-currency invoices · Issue #398 · acme/billing
+lib | 14 | t | https://github.com/colinhacks/zod | GitHub - colinhacks/zod: TypeScript-first schema validation with static type inference
+lib | 15 | t | https://github.com/fabian-hiller/valibot | GitHub - fabian-hiller/valibot: The modular and type safe schema library
+lib | 17 | <5 | https://github.com/colinhacks/zod/issues/2482 | Performance regression in v3.22 · Issue #2482 · colinhacks/zod
+lib | 21 | <6 | https://github.com/fabian-hiller/valibot/discussions/211 | Valibot vs Zod bundle size · fabian-hiller/valibot · Discussion #211
+- | 24 | t | https://github.com/notifications | Notifications
+
+# D02 | many-domains | Planning a Lisbon trip while an inbox is open
+- | 0 | t | https://mail.google.com/mail/u/0/#inbox | Inbox (14) - dana@gmail.com - Gmail
+trip | 5 | t | https://www.google.com/search?q=lisbon+in+may | lisbon in may - Google Search
+trip | 6 | <2 | https://www.lonelyplanet.com/portugal/lisbon | Lisbon travel - Lonely Planet | Portugal, Europe
+trip | 7 | <2 | https://www.weather-atlas.com/en/portugal/lisbon-weather-may | Lisbon weather in May | Weather Atlas
+trip | 13 | t | https://www.skyscanner.net/transport/flights/lond/lis/ | Cheap flights from London to Lisbon | Skyscanner
+trip | 19 | t | https://www.booking.com/searchresults.html?ss=Alfama | Booking.com: Hotels in Alfama. Book your hotel now!
+trip | 22 | <3 | https://www.metrolisboa.pt/en/ | Metropolitano de Lisboa
+- | 25 | t | https://open.spotify.com/playlist/37i9dQZF1DX4sWSpwq3LiO | Peaceful Piano - playlist by Spotify | Spotify
+
+# D03 | non-english | Japanese: ramen recipe and a visa renewal
+ramen | 0 | t | https://www.google.com/search?q=味噌ラーメン+作り方 | 味噌ラーメン 作り方 - Google 検索
+ramen | 1 | <1 | https://cookpad.com/jp/recipes/18412231 | 簡単!本格味噌ラーメン by まりこ 【クックパッド】
+ramen | 2 | <1 | https://www.kurashiru.com/recipes/8c2f | 濃厚味噌ラーメンのレシピ動画・作り方 | クラシル
+visa | 10 | t | https://www.moj.go.jp/isa/applications/procedures/16-3.html | 在留期間更新許可申請 | 出入国在留管理庁
+visa | 12 | <4 | https://www.moj.go.jp/isa/about/region/tokyo/index.html | 東京出入国在留管理局 | 出入国在留管理庁
+visa | 16 | t | https://note.com/tanaka/n/n91ab | ビザ更新に必要な書類まとめ|田中|note
+- | 18 | t | https://weather.yahoo.co.jp/weather/ | 天気・災害 - Yahoo!天気・災害
+
+# D04 | unrelated | Morning tabs, nothing belongs together
+- | 0 | t | https://mail.google.com/mail/u/0/#inbox | Inbox (3) - sam@gmail.com - Gmail
+- | 0 | t | https://calendar.google.com/calendar/u/0/r/week | Google Calendar - Week of March 9, 2026
+- | 1 | t | https://news.ycombinator.com/ | Hacker News
+- | 1 | t | https://www.bbc.co.uk/news | BBC News - Home
+- | 2 | t | https://www.reddit.com/r/houseplants/ | r/houseplants
+- | 4 | <4 | https://www.bbc.co.uk/sport/tennis/68412001 | Sinner beats Alcaraz in Indian Wells thriller - BBC Sport
+- | 11 | t | https://www.amazon.co.uk/dp/B0BDJ7 | Brita Marella Water Filter Jug, 2.4L White : Amazon.co.uk: Home & Kitchen
+
+# D05 | mixed | Debugging a Postgres problem, then buying running shoes
+pg | 0 | t | https://www.google.com/search?q=postgres+idle+in+transaction+timeout | postgres idle in transaction timeout - Google Search
+pg | 1 | <1 | https://stackoverflow.com/questions/51019 | postgresql - How to close idle in transaction connections - Stack Overflow
+pg | 2 | <1 | https://www.postgresql.org/docs/current/runtime-config-client.html | PostgreSQL: Documentation: 17: 19.11. Client Connection Defaults
+pg | 6 | t | https://console.aws.amazon.com/rds/home?region=eu-west-1 | Databases | RDS | eu-west-1
+pg | 8 | t | https://app.datadoghq.com/dashboard/abc-123/pg | orders-db connections | Datadog
+shoes | 34 | t | https://www.runnersworld.com/gear/a20865766/best-running-shoes/ | The 15 Best Running Shoes of 2026, Tested by Experts
+shoes | 36 | <6 | https://www.brooksrunning.com/en_us/ghost-17/ | Men's Ghost 17 Neutral Cushioned Trainer | Brooks
+shoes | 38 | t | https://www.zappos.com/asics-novablast | ASICS Novablast 5 + FREE SHIPPING | Zappos.com
+- | 40 | t | https://app.slack.com/client/T012/C045 | general (Channel) - Acme - Slack
+
+# D06 | one-domain | Google Docs: hiring and a personal budget
+hire | 0 | x | https://docs.google.com/document/d/1aaaH/edit | Senior Designer - Job Description - Google Docs
+hire | 1 | <1 | https://docs.google.com/document/d/1bbbH/edit | Portfolio review rubric - Google Docs
+hire | 5 | t | https://docs.google.com/spreadsheets/d/1cccH/edit | Candidate pipeline Q2 - Google Sheets
+budget | 45 | t | https://docs.google.com/spreadsheets/d/1dddB/edit | Household budget 2026 - Google Sheets
+budget | 47 | t | https://docs.google.com/spreadsheets/d/1eeeB/edit | Mortgage overpayment calculator - Google Sheets
+- | 50 | t | https://docs.google.com/document/d/1fffN/edit | Notes from book club - Google Docs
+
+# D07 | many-domains | Kitchen renovation research with a work interruption
+kit | 0 | t | https://www.pinterest.com/search/pins/?q=galley%20kitchen | Galley kitchen ideas - Pinterest
+kit | 3 | t | https://www.ikea.com/gb/en/planners/kitchen/ | IKEA Kitchen planner
+kit | 8 | t | https://www.checkatrade.com/Search?location=BS6 | Kitchen fitters in Bristol | Checkatrade
+work | 12 | x | https://acme.atlassian.net/browse/OPS-771 | [OPS-771] Rotate staging certificates - Jira
+work | 13 | <4 | https://acme.atlassian.net/wiki/spaces/OPS/pages/3310/TLS+runbook | TLS certificate runbook - Operations - Confluence
+work | 15 | t | https://letsencrypt.org/docs/rate-limits/ | Rate Limits - Let's Encrypt
+kit | 40 | t | https://www.which.co.uk/reviews/induction-hobs | Best induction hobs 2026 - Which?
+kit | 43 | t | https://www.farrow-ball.com/paint-colours | Paint Colours | Farrow & Ball
+
+# D08 | non-english | German: moving flat, plus news
+umzug | 0 | t | https://www.immobilienscout24.de/Suche/de/berlin/berlin/wohnung-mieten | Mietwohnungen in Berlin | ImmoScout24
+umzug | 2 | <1 | https://www.immobilienscout24.de/expose/151220 | Helle 3-Zimmer-Wohnung in Friedrichshain
+umzug | 9 | t | https://service.berlin.de/dienstleistung/120686/ | Anmeldung einer Wohnung - Dienstleistungen - Service Berlin
+umzug | 12 | t | https://www.umzug-365.de/kosten | Umzugskosten berechnen: Was kostet ein Umzug?
+- | 15 | t | https://www.tagesschau.de/ | Startseite | tagesschau.de
+- | 16 | t | https://www.youtube.com/watch?v=dk1 | Kontra K - Letzte Träne (Official Video) - YouTube
+- | 20 | t | https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html | DHL Sendungsverfolgung
+
+# D09 | unrelated | Links opened from a feed in quick succession
+- | 0 | t | https://news.ycombinator.com/ | Hacker News
+- | 1 | <1 | https://www.quantamagazine.org/new-proof-prime-gaps-20260301/ | A New Proof Tightens the Gaps Between Primes | Quanta Magazine
+- | 1 | <1 | https://github.com/tinygrad/tinygrad | GitHub - tinygrad/tinygrad: You like pytorch? You like micrograd?
+- | 1 | <1 | https://www.nytimes.com/2026/03/02/us/housing-prices.html | Why Housing Prices Won't Budge - The New York Times
+- | 2 | <1 | https://jvns.ca/blog/2026/02/dns-notes/ | Some notes on DNS
+- | 12 | t | https://www.chase.com/personal/checking | Checking Accounts | Chase.com
+
+# D10 | mixed | Thesis writing, wedding gift and a lecture video
+thesis | 0 | t | https://www.overleaf.com/project/64ab | thesis-main - Online LaTeX Editor Overleaf
+thesis | 4 | t | https://scholar.google.com/scholar?q=urban+heat+island+albedo | urban heat island albedo - Google Scholar
+thesis | 5 | <2 | https://www.sciencedirect.com/science/article/pii/S0378778801 | Cool roofs and urban heat: a review - ScienceDirect
+thesis | 6 | <2 | https://arxiv.org/abs/2309.01234 | [2309.01234] Remote sensing of surface albedo in dense cities
+gift | 28 | t | https://www.johnlewis.com/gift-list | Wedding Gift List | John Lewis & Partners
+gift | 30 | t | https://www.etsy.com/search?q=personalised+chopping+board | Personalised Chopping Board - Etsy UK
+gift | 31 | <6 | https://www.etsy.com/listing/88121/engraved-oak-board | Engraved Oak Board, Couples Gift - Etsy UK
+- | 33 | t | https://www.youtube.com/watch?v=abc9 | Lecture 4: Eigenvalues | MIT 18.06 - YouTube
+thesis | 60 | t | https://www.thesaurus.com/browse/mitigate | 85 Synonyms & Antonyms for MITIGATE | Thesaurus.com
+
+# D11 | near-duplicate | Two customers' invoices with almost the same titles, plus the same help page twice
+north | 0 | x | https://docs.google.com/spreadsheets/d/5nA/edit | Invoice 2026-03 - Northwind - Google Sheets
+north | 1 | t | https://docs.google.com/document/d/5nB/edit | Statement of work - Northwind - Google Docs
+north | 3 | t | https://mail.google.com/mail/u/0/#search/northwind | Search results - northwind invoice - Gmail
+south | 20 | x | https://docs.google.com/spreadsheets/d/5sA/edit | Invoice 2026-03 - Southridge - Google Sheets
+south | 21 | t | https://docs.google.com/document/d/5sB/edit | Statement of work - Southridge - Google Docs
+south | 24 | t | https://mail.google.com/mail/u/0/#search/southridge | Search results - southridge invoice - Gmail
+help | 30 | t | https://support.google.com/docs/answer/49114 | Print a spreadsheet to PDF - Google Docs Editors Help
+help | 33 | t | https://support.google.com/docs/answer/49114?hl=en | Print a spreadsheet to PDF - Google Docs Editors Help
+
+# D12 | near-duplicate | Titles that say nothing: dashboards and untitled files for different jobs
+- | 0 | t | https://app.metrics.example/d/web | Dashboard
+- | 2 | t | https://admin.shop.example/ | Dashboard
+- | 5 | t | https://docs.google.com/document/d/6uA/edit | Untitled document - Google Docs
+- | 9 | t | https://docs.google.com/document/d/6uB/edit | Untitled document - Google Docs
+bike | 12 | t | https://www.sigmasports.com/bikes/gravel | Gravel Bikes | Sigma Sports
+bike | 13 | <5 | https://www.canyon.com/en-gb/gravel-bikes/ | Gravel Bikes | CANYON GB
+bike | 17 | t | https://www.bikeradar.com/advice/gravel-bike-size-guide | Gravel bike size guide: get the right fit - BikeRadar
+
+# D13 | singletons | A dozen everyday tabs with one real pair
+- | 0 | t | https://mail.proton.me/u/0/inbox | (2) Inbox | ivo@proton.me | Proton Mail
+- | 1 | t | https://www.metoffice.gov.uk/weather/forecast/gcpvj0v07 | London weather - Met Office
+- | 3 | t | https://www.duolingo.com/learn | Duolingo
+- | 6 | t | https://www.tesco.com/groceries/ | Tesco Groceries - Online food shopping
+- | 9 | t | https://trello.com/b/7hA/house | House jobs | Trello
+- | 12 | t | https://www.sudoku.com/ | Play Free Sudoku online
+- | 15 | t | https://www.royalmail.com/track-your-item | Track and Trace - Royal Mail
+vote | 18 | t | https://www.gov.uk/register-to-vote | Register to vote - GOV.UK
+vote | 19 | <8 | https://www.electoralcommission.org.uk/i-am-a/voter/voter-id | Voter ID | Electoral Commission
+- | 22 | t | https://www.goodreads.com/review/list/11 | Books on my shelf - Goodreads
+- | 25 | t | https://www.twitch.tv/ | Twitch
+- | 28 | t | https://www.tfl.gov.uk/tube-dlr-overground/status/ | Tube, Overground, Elizabeth line status - Transport for London
