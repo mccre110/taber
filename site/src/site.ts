@@ -3,6 +3,11 @@ export const REPO_URL = "https://github.com/mccre110/taber"
 /** Set this once Taber is listed, and the main button becomes "Add to Chrome". */
 export const STORE_URL: string | null = null
 
+export const PRERELEASE_TAG = "v1.0.0-beta.1"
+export const PRERELEASE_URL = `${REPO_URL}/releases/tag/${PRERELEASE_TAG}`
+export const CHROME_ZIP_URL = `${REPO_URL}/releases/download/${PRERELEASE_TAG}/taber-chrome-1.0.0-beta.1.zip`
+export const FIREFOX_XPI_URL = `${REPO_URL}/releases/download/${PRERELEASE_TAG}/taber-firefox-1.0.0-beta.1.xpi`
+
 export interface Media {
   /** Path under site/public, such as "media/demo.mp4". null shows a placeholder. */
   src: string | null
