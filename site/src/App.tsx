@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { Hand, Lock, Pause, SlidersHorizontal } from "lucide-react"
 import { DemoVideo, Screenshot } from "@/components/media"
 import { TabDemo } from "@/components/tab-demo"
@@ -9,15 +9,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { fetchNewestRelease } from "@/lib/latest-release"
 import {
-  CHROME_ZIP_URL,
   DEMO_VIDEO,
-  FIREFOX_XPI_URL,
-  PRERELEASE_TAG,
-  PRERELEASE_URL,
+  FALLBACK_RELEASE,
   REPO_URL,
   SCREENSHOTS,
   STORE_URL,
+  type ReleasePackages,
 } from "@/site"
 
 // Default weights from src/background/embeddings.ts.
@@ -64,6 +63,26 @@ const CONTROLS = [
     text: "Tab titles, URLs, and settings are kept in your browser. There is no account and no server.",
   },
 ]
+
+function useNewestRelease() {
+  const [release, setRelease] = useState<ReleasePackages>(FALLBACK_RELEASE)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchNewestRelease()
+      .then((next) => {
+        if (!cancelled) setRelease(next)
+      })
+      .catch(() => {
+        // Keep the fallback packages if GitHub is unreachable.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  return release
+}
 
 function Section({
   id,
@@ -158,6 +177,9 @@ function Signals() {
 }
 
 export function App() {
+  const release = useNewestRelease()
+  const releaseKind = release.prerelease ? "prerelease" : "release"
+
   return (
     <div id="top">
       <Header />
@@ -220,19 +242,19 @@ export function App() {
         <Section
           id="install"
           title="Install"
-          intro={`Download the ${PRERELEASE_TAG} prerelease for Chrome or Firefox, then load it in the browser.`}
+          intro={`Download the ${release.tag} ${releaseKind} for Chrome or Firefox, then load it in the browser.`}
         >
           <div className="grid gap-10 md:grid-cols-2">
             <div className="min-w-0">
               <h3 className="mb-4 font-medium">Chrome</h3>
               <Button asChild>
-                <a href={CHROME_ZIP_URL}>Download Chrome zip</a>
+                <a href={release.chromeZipUrl}>Download Chrome zip</a>
               </Button>
               <ol className="mt-6 grid list-decimal gap-3 pl-5 text-muted-foreground marker:text-foreground">
                 <li>
                   Download{" "}
                   <code className="font-mono text-sm text-foreground">
-                    taber-chrome-1.0.0-beta.1.zip
+                    {release.chromeZipName}
                   </code>{" "}
                   and unzip it.
                 </li>
@@ -257,13 +279,13 @@ export function App() {
             <div className="min-w-0">
               <h3 className="mb-4 font-medium">Firefox</h3>
               <Button asChild variant="outline">
-                <a href={FIREFOX_XPI_URL}>Download Firefox xpi</a>
+                <a href={release.firefoxXpiUrl}>Download Firefox xpi</a>
               </Button>
               <ol className="mt-6 grid list-decimal gap-3 pl-5 text-muted-foreground marker:text-foreground">
                 <li>
                   Download{" "}
                   <code className="font-mono text-sm text-foreground">
-                    taber-firefox-1.0.0-beta.1.xpi
+                    {release.firefoxXpiName}
                   </code>
                   .
                 </li>
@@ -279,7 +301,7 @@ export function App() {
                   Pin Taber from the extensions menu to reach its popup.
                 </li>
                 <li>
-                  This prerelease is unsigned, so Firefox keeps it until you
+                  This package is unsigned, so Firefox keeps it until you
                   restart. Load it again after a restart.
                 </li>
               </ol>
@@ -288,10 +310,10 @@ export function App() {
           <p className="mt-8 text-sm text-muted-foreground">
             Packages are on the{" "}
             <a
-              href={PRERELEASE_URL}
+              href={release.url}
               className="text-foreground underline-offset-4 hover:underline"
             >
-              {PRERELEASE_TAG} release
+              {release.tag} release
             </a>
             .
           </p>
