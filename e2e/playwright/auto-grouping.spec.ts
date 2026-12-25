@@ -115,17 +115,9 @@ test.describe('Automatic Grouping E2E', () => {
     await wait(100);
 
     // Create AWS tabs
-    const awsTab1 = await createTab(
-      page,
-      'https://aws.amazon.com/s3',
-      false
-    );
+    const awsTab1 = await createTab(page, 'https://aws.amazon.com/s3', false);
     await wait(100);
-    const awsTab2 = await createTab(
-      page,
-      'https://aws.amazon.com/ec2',
-      false
-    );
+    const awsTab2 = await createTab(page, 'https://aws.amazon.com/ec2', false);
     await wait(100);
 
     // Switch between GitHub tabs
@@ -168,15 +160,9 @@ test.describe('Automatic Grouping E2E', () => {
     await removeTab(page, awsTab2);
   });
 
-  test('should not create groups for single tabs', async ({
-    page,
-  }) => {
+  test('should not create groups for single tabs', async ({ page }) => {
     // Create unrelated tabs
-    const tab1 = await createTab(
-      page,
-      'https://github.com/user/repo1',
-      false
-    );
+    const tab1 = await createTab(page, 'https://github.com/user/repo1', false);
     await wait(100);
     const tab2 = await createTab(
       page,
@@ -211,17 +197,9 @@ test.describe('Automatic Grouping E2E', () => {
     page,
   }) => {
     // Create initial GitHub tabs
-    const tab1 = await createTab(
-      page,
-      'https://github.com/user/repo1',
-      false
-    );
+    const tab1 = await createTab(page, 'https://github.com/user/repo1', false);
     await wait(100);
-    const tab2 = await createTab(
-      page,
-      'https://github.com/user/repo2',
-      false
-    );
+    const tab2 = await createTab(page, 'https://github.com/user/repo2', false);
     await wait(100);
 
     // Switch between tabs
@@ -242,11 +220,7 @@ test.describe('Automatic Grouping E2E', () => {
     const initialGroupId = initialGroup.id;
 
     // Add a new related tab
-    const tab3 = await createTab(
-      page,
-      'https://github.com/user/repo3',
-      false
-    );
+    const tab3 = await createTab(page, 'https://github.com/user/repo3', false);
     await wait(100);
 
     // Switch to new tab
@@ -281,23 +255,11 @@ test.describe('Automatic Grouping E2E', () => {
     page,
   }) => {
     // Create GitHub tabs
-    const tab1 = await createTab(
-      page,
-      'https://github.com/user/repo1',
-      false
-    );
+    const tab1 = await createTab(page, 'https://github.com/user/repo1', false);
     await wait(100);
-    const tab2 = await createTab(
-      page,
-      'https://github.com/user/repo2',
-      false
-    );
+    const tab2 = await createTab(page, 'https://github.com/user/repo2', false);
     await wait(100);
-    const tab3 = await createTab(
-      page,
-      'https://github.com/user/repo3',
-      false
-    );
+    const tab3 = await createTab(page, 'https://github.com/user/repo3', false);
     await wait(100);
 
     // Switch between tabs
@@ -351,21 +313,11 @@ test.describe('Automatic Grouping E2E', () => {
     await removeTab(page, tab3);
   });
 
-  test('should handle ungroupAll message', async ({
-    page,
-  }) => {
+  test('should handle ungroupAll message', async ({ page }) => {
     // Create and group tabs
-    const tab1 = await createTab(
-      page,
-      'https://github.com/user/repo1',
-      false
-    );
+    const tab1 = await createTab(page, 'https://github.com/user/repo1', false);
     await wait(100);
-    const tab2 = await createTab(
-      page,
-      'https://github.com/user/repo2',
-      false
-    );
+    const tab2 = await createTab(page, 'https://github.com/user/repo2', false);
     await wait(100);
 
     await activateTab(page, tab1);

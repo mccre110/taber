@@ -124,7 +124,9 @@ function splitTitleWords(normalized: string): string[] {
         locales?: string,
         options?: { granularity: string }
       ) => {
-        segment: (input: string) => Iterable<{ segment: string; isWordLike?: boolean }>;
+        segment: (
+          input: string
+        ) => Iterable<{ segment: string; isWordLike?: boolean }>;
       };
     }
   ).Segmenter;
@@ -253,7 +255,11 @@ function isIpHostname(hostname: string): boolean {
 function resourceKeyForUrl(urlObj: URL, hostKey: string): string {
   const host = stripWww(urlObj.hostname).toLowerCase();
 
-  if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtu.be') {
+  if (
+    host === 'youtube.com' ||
+    host === 'm.youtube.com' ||
+    host === 'youtu.be'
+  ) {
     const videoId =
       urlObj.searchParams.get('v') ||
       (host === 'youtu.be'
@@ -301,12 +307,9 @@ export function parseUrl(url: string, depth: number = 2): ParsedUrl {
     const hostKey = port ? `${stripped}:${port}` : stripped;
     const pathParts = urlObj.pathname.split('/').filter((p) => p.length > 0);
     const tld = parseTld(hostname, { allowPrivateDomains: true });
-    const isLocal =
-      stripped === 'localhost' || stripped.endsWith('.localhost');
+    const isLocal = stripped === 'localhost' || stripped.endsWith('.localhost');
     const isIp = Boolean(tld.isIp) || isIpHostname(hostname) || isLocal;
-    const registrableDomain = isIp
-      ? hostKey
-      : tld.domain || stripped;
+    const registrableDomain = isIp ? hostKey : tld.domain || stripped;
 
     return {
       domain: hostname,

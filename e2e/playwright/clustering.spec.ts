@@ -38,17 +38,9 @@ test.describe('Clustering Engine E2E', () => {
     await wait(100);
 
     // Create AWS-related tabs
-    const awsTab1 = await createTab(
-      page,
-      'https://aws.amazon.com/s3/',
-      false
-    );
+    const awsTab1 = await createTab(page, 'https://aws.amazon.com/s3/', false);
     await wait(100);
-    const awsTab2 = await createTab(
-      page,
-      'https://aws.amazon.com/ec2/',
-      false
-    );
+    const awsTab2 = await createTab(page, 'https://aws.amazon.com/ec2/', false);
     await wait(100);
     const awsTab3 = await createTab(
       page,
@@ -98,8 +90,7 @@ test.describe('Clustering Engine E2E', () => {
 
     // Find GitHub and AWS clusters
     const githubCluster = clusters.find(
-      (c: any) =>
-        c.tabIds.includes(githubTab1) || c.tabIds.includes(githubTab2)
+      (c: any) => c.tabIds.includes(githubTab1) || c.tabIds.includes(githubTab2)
     );
     const awsCluster = clusters.find(
       (c: any) => c.tabIds.includes(awsTab1) || c.tabIds.includes(awsTab2)
@@ -252,11 +243,7 @@ test.describe('Clustering Engine E2E', () => {
 
   test('should respect clustering threshold', async ({ page }) => {
     // Create tabs that are somewhat related but not very similar
-    const tab1 = await createTab(
-      page,
-      'https://github.com/nodejs/node',
-      false
-    );
+    const tab1 = await createTab(page, 'https://github.com/nodejs/node', false);
     await wait(100);
     const tab2 = await createTab(
       page,
@@ -297,23 +284,11 @@ test.describe('Clustering Engine E2E', () => {
 
   test('should handle temporal proximity in clustering', async ({ page }) => {
     // Create tabs close together in time
-    const tab1 = await createTab(
-      page,
-      'https://example.com/page1',
-      false
-    );
+    const tab1 = await createTab(page, 'https://example.com/page1', false);
     await wait(50);
-    const tab2 = await createTab(
-      page,
-      'https://example.com/page2',
-      false
-    );
+    const tab2 = await createTab(page, 'https://example.com/page2', false);
     await wait(50);
-    const tab3 = await createTab(
-      page,
-      'https://example.com/page3',
-      false
-    );
+    const tab3 = await createTab(page, 'https://example.com/page3', false);
 
     // Switch between them to show they're related
     await activateTab(page, tab1);
@@ -368,11 +343,7 @@ test.describe('Clustering Engine E2E', () => {
       false
     );
     await wait(200);
-    const tab3 = await createTab(
-      page,
-      'https://news.ycombinator.com/',
-      false
-    );
+    const tab3 = await createTab(page, 'https://news.ycombinator.com/', false);
     await wait(500);
 
     // Trigger clustering
@@ -402,11 +373,7 @@ test.describe('Clustering Engine E2E', () => {
 
   test('should handle single tab', async ({ page }) => {
     // Create just one tab
-    const tab1 = await createTab(
-      page,
-      'https://example.com/single',
-      false
-    );
+    const tab1 = await createTab(page, 'https://example.com/single', false);
     await wait(500);
 
     // Trigger clustering

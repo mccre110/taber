@@ -139,7 +139,9 @@ describe('parseUrl', () => {
   });
 
   it('should honor a custom path depth', () => {
-    expect(parseUrl('https://github.com/user/repo/issues/123', 3)).toMatchObject({
+    expect(
+      parseUrl('https://github.com/user/repo/issues/123', 3)
+    ).toMatchObject({
       domain: 'github.com',
       basePath: '/user/repo/issues',
     });

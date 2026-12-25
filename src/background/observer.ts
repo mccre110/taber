@@ -113,10 +113,9 @@ export class TabObserver {
     return {
       switchCounts: Object.fromEntries(this.decayedSwitches.entries()),
       lastActivatedByWindow: Object.fromEntries(
-        Array.from(this.lastActivatedByWindow.entries()).map(([windowId, tabId]) => [
-          String(windowId),
-          tabId,
-        ])
+        Array.from(this.lastActivatedByWindow.entries()).map(
+          ([windowId, tabId]) => [String(windowId), tabId]
+        )
       ),
     };
   }
@@ -127,10 +126,9 @@ export class TabObserver {
     }
     this.decayedSwitches = new Map(Object.entries(state.switchCounts || {}));
     this.lastActivatedByWindow = new Map(
-      Object.entries(state.lastActivatedByWindow || {}).map(([windowId, tabId]) => [
-        Number(windowId),
-        tabId,
-      ])
+      Object.entries(state.lastActivatedByWindow || {}).map(
+        ([windowId, tabId]) => [Number(windowId), tabId]
+      )
     );
     this.refreshDecayedCounts();
   }
@@ -184,7 +182,11 @@ export class TabObserver {
     activations.push(event.timestamp);
     this.activationHistory.activations.set(activeInfo.tabId, activations);
 
-    this.scheduleSwitchCount(activeInfo.windowId, activeInfo.tabId, previousTabId);
+    this.scheduleSwitchCount(
+      activeInfo.windowId,
+      activeInfo.tabId,
+      previousTabId
+    );
     this.addEvent(event);
   };
 
@@ -225,7 +227,8 @@ export class TabObserver {
     const now = Date.now();
     const current = this.decayedSwitches.get(pair);
     const decayed = current
-      ? current.count * Math.pow(0.5, (now - current.updatedAt) / SWITCH_HALF_LIFE_MS)
+      ? current.count *
+        Math.pow(0.5, (now - current.updatedAt) / SWITCH_HALF_LIFE_MS)
       : 0;
     const next = { count: decayed + 1, updatedAt: now };
     this.decayedSwitches.set(pair, next);
@@ -237,7 +240,8 @@ export class TabObserver {
     this.activationHistory.switchCounts.clear();
     for (const [pair, value] of this.decayedSwitches.entries()) {
       const decayed =
-        value.count * Math.pow(0.5, (now - value.updatedAt) / SWITCH_HALF_LIFE_MS);
+        value.count *
+        Math.pow(0.5, (now - value.updatedAt) / SWITCH_HALF_LIFE_MS);
       if (decayed < 0.05) {
         this.decayedSwitches.delete(pair);
         continue;

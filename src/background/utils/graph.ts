@@ -267,7 +267,9 @@ export class WeightedGraph {
       }
 
       const merged = [...clusters[bestI], ...clusters[bestJ]];
-      clusters = clusters.filter((_, index) => index !== bestI && index !== bestJ);
+      clusters = clusters.filter(
+        (_, index) => index !== bestI && index !== bestJ
+      );
       clusters.push(merged);
     }
 
