@@ -124,9 +124,8 @@ export const UsageData: React.FC = () => {
         <DialogHeader>
           <DialogTitle>Usage data</DialogTitle>
           <DialogDescription>
-            Counts how often you correct Taber&apos;s groups, to help tune
-            grouping. It never includes tab titles, addresses, sites, group
-            names or title vectors.
+            Counts how often you correct Taber&apos;s groups. It never includes
+            tab titles, addresses, sites, group names or title vectors.
           </DialogDescription>
         </DialogHeader>
 
@@ -146,8 +145,9 @@ export const UsageData: React.FC = () => {
         </div>
 
         <p className="text-muted-foreground text-xs">
-          Totals stay on this device. This version of Taber can&apos;t send
-          them. They start over every 7 days, and turning this off deletes them.
+          Totals stay on this device. This version of Taber can&apos;t send them
+          or use them to change grouping. They start over every 7 days, and
+          turning this off deletes them.
         </p>
 
         {failure && (

@@ -221,6 +221,7 @@ async function getTabMetadata(): Promise<TabMetadata[]> {
         createdAtKnown: knownTime !== undefined,
         keywords: extractKeywords(tab.title!, 5),
         pinned: Boolean(tab.pinned),
+        incognito: Boolean(tab.incognito),
         openerTabId: tab.openerTabId,
       };
     });
@@ -373,6 +374,7 @@ async function runClustering(
   if (snapshot) {
     await countRun({
       before: groupsBefore,
+      includesPrivateTabs: tabMetadata.some((tab) => tab.incognito),
       threshold,
       usedFallback: !snapshot.usedTitleModel,
       titleMs: snapshot.titleMs,

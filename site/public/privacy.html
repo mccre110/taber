@@ -84,10 +84,12 @@
 
       <h2>Summary</h2>
       <p>
-        Taber runs entirely in your browser. It has no account, no analytics,
-        and no Taber server. Taber groups open tabs using titles, sites, and
-        how you switch between them. Tab titles, URLs, and grouping state are
-        used on the device. They are not sold, shared, or uploaded by Taber.
+        Taber runs entirely in your browser. It has no account and no Taber
+        server. An optional setting, off by default, counts how often you
+        correct Taber's groups. Those totals stay on your device. Taber groups
+        open tabs using titles, sites, and how you switch between them. Tab
+        titles, URLs, and grouping state are used on the device. They are not
+        sold, shared, or uploaded by Taber.
       </p>
 
       <h2>What Taber reads</h2>
@@ -101,7 +103,7 @@
       <p>Taber also uses:</p>
       <ul>
         <li><code>tabGroups</code> to create, rename, color, and remove tab groups</li>
-        <li><code>storage</code> to keep settings, grouping state, and saved groups in the browser profile</li>
+        <li><code>storage</code> to keep settings, grouping state, saved groups, and optional usage totals in the browser profile</li>
         <li><code>alarms</code> to run grouping on the interval you choose</li>
         <li><code>search</code> so the new tab page can send a query to the browser's default search engine</li>
         <li><code>sessions</code> to list recently closed tabs and windows on the new tab page</li>
@@ -140,6 +142,10 @@
           or more tabs. Each saved group stores the group title, color, and each
           tab's title and URL so the group can be reopened.
         </li>
+        <li>
+          Usage totals: kept only while <strong>Count my corrections</strong> is
+          on. See <a href="#usage-data">Usage data</a>.
+        </li>
       </ul>
       <p>
         Cluster state does not store a separate copy of every tab URL. Group
@@ -153,7 +159,8 @@
         from a group, switch counts between pairs of tab ids, the last active
         tab in each window, the titles and URLs of currently open groups so
         Taber can save a group if it is closed, and title vectors used to group
-        tabs.
+        tabs. While <strong>Count my corrections</strong> is on, it also holds
+        the Taber group id of each tab and the ids of groups you renamed.
       </p>
       <p>
         Taber computes title vectors locally for grouping. Those vectors are
@@ -165,6 +172,35 @@
         The in-memory event log can include tab titles and URLs while the
         background worker is running. That log is not written to
         <code>chrome.storage</code>.
+      </p>
+
+      <h2 id="usage-data">Usage data (off by default)</h2>
+      <p>
+        If you turn on <strong>Count my corrections</strong> under
+        <strong>Usage data</strong> in Settings, Taber counts how often you move
+        tabs in or out of its groups, rename or ungroup its groups, and use
+        <strong>Group tabs now</strong> or <strong>Ungroup all</strong>. It also
+        keeps:
+      </p>
+      <ul>
+        <li>How many tabs and Taber groups you usually have open, and how many tabs Taber has grouped</li>
+        <li>The longest time title matching and grouping took, and whether title matching fell back to keywords</li>
+        <li>Whether your match threshold is below, at, or above the default</li>
+        <li>The Taber version, the grouping version, and when the totals started</li>
+      </ul>
+      <p>Private windows are not counted.</p>
+      <p>
+        The totals never contain tab titles, addresses, sites, group names, or
+        title vectors. While the setting is on, Taber also keeps tab and group
+        ids for the browser session so it can recognize a correction.
+      </p>
+      <p>
+        This version of Taber does not send the totals anywhere or use them to
+        change grouping. The totals cover at most 7 days. After that, Taber
+        replaces them the next time it starts or counts something. They also
+        start over when Taber updates, or when your match threshold moves
+        between below, at, and above the default. <strong>Clear totals</strong>
+        resets them. Turning the setting off deletes the totals and the ids.
       </p>
 
       <h2>What Taber does not do</h2>
@@ -180,6 +216,7 @@
         <li>Use <strong>Ungroup all</strong> in the popup to remove Taber's groups</li>
         <li>Reopen or delete a saved group from the new tab page</li>
         <li>Change or reset settings in the popup</li>
+        <li>Turn off <strong>Count my corrections</strong> in Settings to delete usage totals, or use <strong>Clear totals</strong> to reset them</li>
         <li>Remove the extension to delete its stored data from that browser profile</li>
         <li>Closing the browser ends the session storage described above</li>
       </ul>

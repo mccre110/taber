@@ -7,7 +7,6 @@ import {
   tabsBucket,
   TUNING_VERSION,
   USAGE_PERIOD_MS,
-  type UsageCounter,
   type UsageDataState,
   type UsageTotals,
 } from '../lib/usage-data';
@@ -245,13 +244,22 @@ export async function clearUsageData(): Promise<void> {
   await save();
 }
 
-export async function countUsage(counter: UsageCounter): Promise<void> {
-  const current = currentTotals();
-  if (!current) return;
-  current[counter] += 1;
-  // Taber removed these groups, so the tabs did not leave them one by one.
-  if (counter === 'ungroupAll') session.members = {};
-  await save().catch((error) => console.error('Failed to save usage:', error));
+/** Counts a popup button. Both buttons act on private windows too, if allowed. */
+export async function countUsage(
+  counter: 'regroups' | 'ungroupAll'
+): Promise<void> {
+  if (!totals) return;
+  try {
+    const tabs = await chrome.tabs.query({});
+    const current = currentTotals();
+    if (!current) return;
+    if (!tabs.some((tab) => tab.incognito)) current[counter] += 1;
+    // Taber removed these groups, so the tabs did not leave them one by one.
+    if (counter === 'ungroupAll') session.members = {};
+    await save();
+  } catch (error) {
+    console.error('Failed to save usage:', error);
+  }
 }
 
 /** The group of each tab before Taber applies its groups. Null while off. */
@@ -268,6 +276,7 @@ export async function groupsBeforeRun(): Promise<Map<number, number> | null> {
 
 export interface GroupingRun {
   before: Map<number, number> | null;
+  includesPrivateTabs: boolean;
   threshold: number;
   usedFallback: boolean;
   titleMs: number;
@@ -292,9 +301,11 @@ export async function countRun(run: GroupingRun): Promise<void> {
       current = totals = newTotals(current.extension, Date.now());
     }
     current.threshold = threshold;
-    current.usedFallback ||= run.usedFallback;
-    current.titleMs = Math.max(current.titleMs, run.titleMs);
-    current.groupingMs = Math.max(current.groupingMs, run.groupingMs);
+    if (!run.includesPrivateTabs) {
+      current.usedFallback ||= run.usedFallback;
+      current.titleMs = Math.max(current.titleMs, run.titleMs);
+      current.groupingMs = Math.max(current.groupingMs, run.groupingMs);
+    }
 
     const members = membersOf(tabs);
     current.tabs[tabsBucket(tabs.length)] += 1;

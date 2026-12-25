@@ -336,6 +336,33 @@ describe('while on', () => {
     expect(session.usageDataSession.members).not.toHaveProperty(String(tab.id));
   });
 
+  it('should not count buttons or stages that include private tabs', async () => {
+    const { embedTabs } = await import('../embeddings');
+    (embedTabs as jest.Mock).mockRejectedValue(new Error('No model'));
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const counted = () => {
+      const { regroups, ungroupAll, usedFallback } = local.usageData;
+      return { regroups, ungroupAll, usedFallback };
+    };
+
+    const tab = openTab('Clinic canary results 5', { incognito: true });
+    await regroup();
+    await send({ action: 'ungroupAll' });
+    expect(counted()).toEqual({
+      regroups: 1,
+      ungroupAll: 0,
+      usedFallback: false,
+    });
+
+    tabs = tabs.filter(({ id }) => id !== tab.id);
+    await regroup();
+    expect(counted()).toEqual({
+      regroups: 2,
+      ungroupAll: 0,
+      usedFallback: true,
+    });
+  });
+
   it('should keep titles, addresses, names and vectors out of everything', async () => {
     moveTabs(clinic[0].id, NONE);
     await chrome.tabGroups.update(payroll[0].groupId, { title: 'Canary pay' });

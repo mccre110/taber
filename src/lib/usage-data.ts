@@ -64,7 +64,7 @@ export type UsageReport = { extension: string } & ListedValues;
 
 export type ThresholdSetting = UsageReport['threshold'];
 
-export type UsageCounter =
+type UsageCounter =
   | 'tabsGrouped'
   | 'tabsMovedOut'
   | 'tabsMovedIn'
