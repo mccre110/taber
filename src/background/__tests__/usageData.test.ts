@@ -252,6 +252,18 @@ describe('while off', () => {
   });
 });
 
+it('should count tabs already grouped when it is turned on', async () => {
+  await regroup();
+  moveTabs(clinic[0].id, NONE);
+  await wait();
+  await turnOn();
+  expect(local.usageData.tabsGrouped).toBe(5);
+
+  moveTabs(clinic[1].id, NONE);
+  await wait();
+  expect(local.usageData).toMatchObject({ tabsGrouped: 5, tabsMovedOut: 1 });
+});
+
 describe('while on', () => {
   beforeEach(async () => {
     await send({ action: 'ungroupAll' });
@@ -406,7 +418,7 @@ describe('while on', () => {
       usageData: { enabled: true, report: null },
     });
     expect(counters()).toEqual(none);
-    expect(local.usageData.tabsGrouped).toBe(0);
+    expect(local.usageData.tabsGrouped).toBe(5);
   });
 
   it('should delete everything when turned off, even mid-count', async () => {
@@ -427,10 +439,25 @@ describe('while on', () => {
     });
   });
 
+  it('should count tabs still grouped when it starts over after 7 days', async () => {
+    jest.setSystemTime(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    moveTabs(clinic[0].id, NONE);
+    await wait();
+    expect(local.usageData).toMatchObject({
+      tabsGrouped: 6,
+      tabsMovedOut: 1,
+      regroups: 0,
+    });
+  });
+
   it('should start over when Taber updates', async () => {
     version = '1.1.0';
     await startWorker();
-    expect(local.usageData).toMatchObject({ extension: '1.1.0', regroups: 0 });
+    expect(local.usageData).toMatchObject({
+      extension: '1.1.0',
+      regroups: 0,
+      tabsGrouped: 6,
+    });
   });
 
   it('should start over when the threshold setting changes side', async () => {
@@ -438,6 +465,10 @@ describe('while on', () => {
     local.clusteringSettings = { threshold: 0.5, autogroupingPaused: false };
     await send({ action: 'reloadSettings' });
     await wait();
-    expect(local.usageData).toMatchObject({ threshold: 'higher', regroups: 0 });
+    expect(local.usageData).toMatchObject({
+      tabsGrouped: 6,
+      threshold: 'higher',
+      regroups: 0,
+    });
   });
 });
