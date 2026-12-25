@@ -99,6 +99,8 @@ npm ci
 npm run build
 ```
 
+`npm ci` installs the extension, the landing page in `site/`, and the demo in `demo/`. Build the landing page with `npm run build --workspace=taber-site`.
+
 The first build downloads the English MiniLM model and ONNX WASM runtime into `public/`. Chrome output lands in `dist/chrome`. Load that folder from `chrome://extensions` with Developer mode on.
 
 Firefox production build:
