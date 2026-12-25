@@ -28,6 +28,9 @@ beforeEach(() => {
       if (!queryInfo) return tabs;
 
       return tabs.filter((tab) => {
+        if (queryInfo.windowId !== undefined) {
+          return tab.windowId === queryInfo.windowId;
+        }
         if (queryInfo.groupId !== undefined) {
           return tab.groupId === queryInfo.groupId;
         }
@@ -71,7 +74,7 @@ beforeEach(() => {
           collapsed: false,
           color: 'grey' as chrome.tabGroups.ColorEnum,
           title: '',
-          windowId: 1,
+          windowId: options.createProperties?.windowId ?? 1,
         });
       }
 
@@ -198,6 +201,7 @@ describe('Group Manager', () => {
       // Verify tabs were grouped
       expect(chrome.tabs.group).toHaveBeenCalledWith({
         tabIds: [1, 2, 3],
+        createProperties: { windowId: 1 },
       });
 
       // Verify group properties were set
@@ -294,6 +298,60 @@ describe('Group Manager', () => {
       // Verify only existing tabs were grouped
       expect(chrome.tabs.group).toHaveBeenCalledWith({
         tabIds: [1, 2],
+        createProperties: { windowId: 1 },
+      });
+    });
+
+    describe('with several windows', () => {
+      /** Changes the browser once the plan is made, before a group is touched. */
+      const afterPlanning = (change: () => void) => {
+        for (const mock of [
+          chrome.tabs.query as jest.Mock,
+          chrome.tabGroups.get as jest.Mock,
+        ]) {
+          const original = mock.getMockImplementation()!;
+          mock.mockImplementation(async (query) => {
+            if (typeof query === 'number' || query.windowId) change();
+            return original(query);
+          });
+        }
+      };
+
+      beforeEach(() => {
+        for (const id of [1, 2, 3]) {
+          createMockTab(id, 'https://github.com/', 'Repo').windowId = 2;
+        }
+      });
+
+      it('should create a group in the window its tabs are in', async () => {
+        await applyGroups([createCluster('c', [1, 2], 'GitHub', 'blue')]);
+        expect(chrome.tabs.group).toHaveBeenCalledWith({
+          tabIds: [1, 2],
+          createProperties: { windowId: 2 },
+        });
+      });
+
+      it('should skip a group when a tab has moved to another window', async () => {
+        afterPlanning(() => (mockTabs.get(2)!.windowId = 1));
+        await applyGroups([createCluster('c', [1, 2, 3], 'GitHub', 'blue')]);
+        expect(chrome.tabs.group).not.toHaveBeenCalled();
+        expect(getGroupMapping()).toEqual([]);
+      });
+
+      it('should skip a group when its window has closed', async () => {
+        afterPlanning(() => mockTabs.clear());
+        await applyGroups([createCluster('c', [1, 2], 'GitHub', 'blue')]);
+        expect(chrome.tabs.group).not.toHaveBeenCalled();
+      });
+
+      it('should not pull a tab after a group that changed windows', async () => {
+        await applyGroups([createCluster('c', [1, 2], 'GitHub', 'blue')]);
+        const [{ groupId }] = getGroupMapping();
+        (chrome.tabs.group as jest.Mock).mockClear();
+
+        afterPlanning(() => (mockGroups.get(groupId)!.windowId = 1));
+        await applyGroups([createCluster('c', [1, 2, 3], 'GitHub', 'blue')]);
+        expect(chrome.tabs.group).not.toHaveBeenCalled();
       });
     });
 
