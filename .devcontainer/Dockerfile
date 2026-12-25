@@ -1,5 +1,5 @@
 # Use Node.js base image
-FROM mcr.microsoft.com/devcontainers/javascript-node:22-trixie
+FROM mcr.microsoft.com/devcontainers/javascript-node:24-trixie
 
 # Switch to root to install system packages
 USER root
