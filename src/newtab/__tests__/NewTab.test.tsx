@@ -75,7 +75,7 @@ describe('NewTab', () => {
   it('shows groups, loose tabs, closed tabs and top sites', async () => {
     render(<NewTab />);
     expect(
-      await screen.findByRole('heading', { name: 'Lisbon trip' })
+      await screen.findByRole('heading', { name: /^Lisbon trip/ })
     ).toBeInTheDocument();
     const loose = screen.getByRole('region', { name: 'Other open tabs' });
     expect(within(loose).getByText('News')).toBeInTheDocument();
@@ -139,5 +139,47 @@ describe('NewTab', () => {
       expect(api.tabs.update).toHaveBeenCalledWith(1, { active: true })
     );
     expect(api.search.query).not.toHaveBeenCalled();
+  });
+
+  it('asks the background to minimize a group', async () => {
+    api.runtime.sendMessage.mockResolvedValue({ success: true });
+    render(<NewTab />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Minimize Lisbon trip' })
+    );
+    expect(api.runtime.sendMessage).toHaveBeenCalledWith({
+      action: 'minimizeGroup',
+      groupId: 10,
+    });
+  });
+
+  it('reopens a saved group in this window, and says when it fails', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    api.storage.local.get.mockResolvedValue({
+      savedGroups: [
+        {
+          id: 'g1',
+          title: 'Taxes',
+          color: 'red',
+          savedAt: 1,
+          tabs: [{ url: 'https://tax.com/', title: 'Tax form' }],
+        },
+      ],
+    });
+    api.runtime.sendMessage.mockResolvedValue({ success: false, error: 'no' });
+    render(<NewTab />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Reopen Taxes' })
+    );
+    expect(api.runtime.sendMessage).toHaveBeenCalledWith({
+      action: 'restoreGroup',
+      id: 'g1',
+      windowId: 1,
+    });
+    expect(
+      await screen.findByText("Couldn't reopen the group. Try again.")
+    ).toBeInTheDocument();
+    api.storage.local.get.mockResolvedValue({});
+    log.mockRestore();
   });
 });

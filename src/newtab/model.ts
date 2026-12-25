@@ -1,10 +1,12 @@
 // Pure helpers that turn browser state into what the new tab page shows.
+import { isNewTabUrl } from '@/lib/tabs';
 
 export interface TaskGroup {
   id: number;
   title: string;
   color: chrome.tabGroups.ColorEnum;
   windowId: number;
+  collapsed: boolean;
   tabs: chrome.tabs.Tab[];
 }
 
@@ -13,25 +15,6 @@ export interface ClosedItem {
   title: string;
   url?: string;
   tabCount: number;
-}
-
-const NEW_TAB_URLS = [
-  'chrome://newtab',
-  'chrome://new-tab-page',
-  'edge://newtab',
-  'about:newtab',
-  'about:home',
-  'about:blank',
-];
-
-export function isNewTabUrl(url: string | undefined): boolean {
-  if (!url) return true;
-  return (
-    NEW_TAB_URLS.some((prefix) => url.startsWith(prefix)) ||
-    /^(chrome|moz)-extension:\/\/[^/]+\/(chrome_url_overrides\/)?newtab\.html/.test(
-      url
-    )
-  );
 }
 
 function lastUsed(tab: chrome.tabs.Tab): number {
@@ -56,6 +39,7 @@ export function splitTabs(
       title: group.title || 'Unnamed group',
       color: group.color,
       windowId: group.windowId,
+      collapsed: group.collapsed,
       tabs: real.filter((tab) => tab.groupId === group.id),
     }))
     .filter((task) => task.tabs.length > 0)
@@ -69,11 +53,14 @@ export function splitTabs(
 
 export function toClosedItems(
   sessions: chrome.sessions.Session[],
-  limit: number
+  limit: number,
+  hiddenUrls: Set<string> = new Set()
 ): ClosedItem[] {
   const items: ClosedItem[] = [];
   for (const { tab, window } of sessions) {
-    if (tab?.sessionId && !isNewTabUrl(tab.url)) {
+    if (tab?.sessionId) {
+      // Hidden ones are listed elsewhere on the page.
+      if (isNewTabUrl(tab.url) || hiddenUrls.has(tab.url!)) continue;
       items.push({
         sessionId: tab.sessionId,
         title: tab.title || tab.url!,

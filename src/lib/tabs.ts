@@ -30,3 +30,22 @@ export async function closeTab(tab: chrome.tabs.Tab): Promise<void> {
   if (tab.id === undefined) return;
   await chrome.tabs.remove(tab.id);
 }
+
+const NEW_TAB_URLS = [
+  'chrome://newtab',
+  'chrome://new-tab-page',
+  'edge://newtab',
+  'about:newtab',
+  'about:home',
+  'about:blank',
+];
+
+export function isNewTabUrl(url: string | undefined): boolean {
+  if (!url) return true;
+  return (
+    NEW_TAB_URLS.some((prefix) => url.startsWith(prefix)) ||
+    /^(chrome|moz)-extension:\/\/[^/]+\/(chrome_url_overrides\/)?newtab\.html/.test(
+      url
+    )
+  );
+}

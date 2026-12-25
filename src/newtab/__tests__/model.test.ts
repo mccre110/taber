@@ -1,10 +1,5 @@
-import {
-  isNewTabUrl,
-  matchTabs,
-  splitTabs,
-  toAddress,
-  toClosedItems,
-} from '../model';
+import { isNewTabUrl } from '@/lib/tabs';
+import { matchTabs, splitTabs, toAddress, toClosedItems } from '../model';
 
 const tab = (id: number, over: Partial<chrome.tabs.Tab> = {}) =>
   ({
@@ -88,6 +83,15 @@ describe('toClosedItems', () => {
       ['c', 'Tab 3 and 2 more'],
     ]);
   });
+});
+
+it('leaves out closed tabs that belong to a saved group', () => {
+  const sessions = [
+    { tab: tab(1, { sessionId: 'a' }) },
+    { tab: tab(2, { sessionId: 'b' }) },
+  ] as unknown as chrome.sessions.Session[];
+  const items = toClosedItems(sessions, 5, new Set(['https://site1.com/']));
+  expect(items.map(({ sessionId }) => sessionId)).toEqual(['b']);
 });
 
 describe('matchTabs', () => {

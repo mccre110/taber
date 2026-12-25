@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveTabs } from '@/hooks/useLiveTabs';
-import { splitTabs, toClosedItems, type ClosedItem } from './model';
+import {
+  SAVED_GROUPS_KEY,
+  readSavedGroups,
+  type SavedGroup,
+} from '@/lib/saved-groups';
+import { splitTabs, toClosedItems } from './model';
 
 const CLOSED_LIMIT = 6;
 const TOP_SITES_LIMIT = 8;
@@ -9,7 +14,8 @@ const TOP_SITES_LIMIT = 8;
 export function useNewTabData() {
   const { tabs, groups, isLoading } = useLiveTabs('all');
   const [windowId, setWindowId] = useState<number>();
-  const [closed, setClosed] = useState<ClosedItem[]>([]);
+  const [sessions, setSessions] = useState<chrome.sessions.Session[]>([]);
+  const [savedGroups, setSavedGroups] = useState<SavedGroup[]>([]);
   const [topSites, setTopSites] = useState<chrome.topSites.MostVisitedURL[]>(
     []
   );
@@ -19,14 +25,30 @@ export function useNewTabData() {
 
     const loadClosed = async () => {
       try {
-        const sessions = await chrome.sessions.getRecentlyClosed();
-        if (live) setClosed(toClosedItems(sessions, CLOSED_LIMIT));
+        const recent = await chrome.sessions.getRecentlyClosed();
+        if (live) setSessions(recent);
       } catch (error) {
         console.error('Failed to load recently closed tabs:', error);
       }
     };
 
+    const loadSaved = async () => {
+      try {
+        const saved = await readSavedGroups();
+        if (live) setSavedGroups(saved);
+      } catch (error) {
+        console.error('Failed to load saved groups:', error);
+      }
+    };
+    const onStorageChanged = (
+      changes: { [key: string]: chrome.storage.StorageChange },
+      area: string
+    ) => {
+      if (area === 'local' && changes[SAVED_GROUPS_KEY]) loadSaved();
+    };
+
     loadClosed();
+    loadSaved();
     chrome.topSites
       .get()
       .then((sites) => {
@@ -41,13 +63,24 @@ export function useNewTabData() {
       .catch((error) => console.error('Failed to read window:', error));
 
     chrome.sessions.onChanged.addListener(loadClosed);
+    chrome.storage.onChanged.addListener(onStorageChanged);
     return () => {
       live = false;
       chrome.sessions.onChanged.removeListener(loadClosed);
+      chrome.storage.onChanged.removeListener(onStorageChanged);
     };
   }, []);
 
   const split = useMemo(() => splitTabs(tabs, groups), [tabs, groups]);
 
-  return { isLoading, windowId, closed, topSites, ...split };
+  const closed = useMemo(() => {
+    // The page already lists tabs that are open again or in a saved group.
+    const listedUrls = new Set<string>([
+      ...tabs.flatMap((tab) => tab.url ?? []),
+      ...savedGroups.flatMap((group) => group.tabs.map((tab) => tab.url)),
+    ]);
+    return toClosedItems(sessions, CLOSED_LIMIT, listedUrls);
+  }, [sessions, savedGroups, tabs]);
+
+  return { isLoading, windowId, savedGroups, closed, topSites, ...split };
 }

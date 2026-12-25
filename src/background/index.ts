@@ -28,6 +28,13 @@ import {
   SessionState,
 } from './storage';
 
+import {
+  forgetSavedGroup,
+  minimizeGroup,
+  restoreGroup,
+  watchOpenGroups,
+} from './savedGroups';
+
 console.log('Background service worker started');
 
 const observer = getObserver();
@@ -442,6 +449,8 @@ async function reloadSettings(): Promise<void> {
   }
 }
 
+watchOpenGroups();
+
 const ready = initializeAutoGrouping();
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -532,6 +541,33 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       } finally {
         applyingGroupsCount = Math.max(0, applyingGroupsCount - 1);
       }
+      sendResponse({ success: true });
+    });
+  }
+
+  // Moves Taber makes itself must not count as the user regrouping tabs.
+  const respondWhileMoving = (work: () => Promise<void>) =>
+    respond(async () => {
+      applyingGroupsCount++;
+      try {
+        await work();
+      } finally {
+        applyingGroupsCount = Math.max(0, applyingGroupsCount - 1);
+      }
+      sendResponse({ success: true });
+    });
+
+  if (message.action === 'minimizeGroup') {
+    return respondWhileMoving(() => minimizeGroup(message.groupId));
+  }
+
+  if (message.action === 'restoreGroup') {
+    return respondWhileMoving(() => restoreGroup(message.id, message.windowId));
+  }
+
+  if (message.action === 'forgetSavedGroup') {
+    return respond(async () => {
+      await forgetSavedGroup(message.id);
       sendResponse({ success: true });
     });
   }

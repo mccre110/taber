@@ -6,11 +6,13 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useGroupControl } from '@/hooks/useGroupControl';
 import { tabHost } from '@/lib/tabs';
+import { sendGroupMessage } from '@/lib/saved-groups';
 import { cn } from '@/lib/utils';
 import { ExpandableList } from './ExpandableList';
 import { Favicon } from './Favicon';
 import { SearchBox } from './SearchBox';
 import { ROW_CLASS, TabRow } from './TabRow';
+import { SavedGroupCard } from './SavedGroupCard';
 import { TaskCard } from './TaskCard';
 import { reopen } from './actions';
 import { useNewTabData } from './useNewTabData';
@@ -18,18 +20,18 @@ import { useNewTabData } from './useNewTabData';
 const SECTION_TITLE = 'mb-3 text-sm font-medium';
 
 export const NewTab: React.FC = () => {
-  const { isLoading, windowId, tasks, loose, closed, topSites } =
+  const { isLoading, windowId, tasks, savedGroups, loose, closed, topSites } =
     useNewTabData();
   const control = useGroupControl();
   const [showSettings, setShowSettings] = useState(false);
   const [message, setMessage] = useState('');
 
-  const run = async (action: () => Promise<void>, failure: string) => {
+  const run = async (action: () => Promise<unknown>, failure: string) => {
     setMessage('');
     try {
       await action();
-    } catch {
-      // useGroupControl has already logged the error.
+    } catch (error) {
+      console.error(`${failure}:`, error);
       setMessage(`${failure}. Try again.`);
     }
   };
@@ -124,6 +126,25 @@ export const NewTab: React.FC = () => {
                       key={task.id}
                       task={task}
                       inOtherWindow={task.windowId !== windowId}
+                      onToggle={() =>
+                        run(
+                          () =>
+                            chrome.tabGroups.update(task.id, {
+                              collapsed: !task.collapsed,
+                            }),
+                          `Couldn't ${task.collapsed ? 'expand' : 'collapse'} the group`
+                        )
+                      }
+                      onMinimize={() =>
+                        run(
+                          () =>
+                            sendGroupMessage({
+                              action: 'minimizeGroup',
+                              groupId: task.id,
+                            }),
+                          "Couldn't minimize the group"
+                        )
+                      }
                     />
                   ))}
                 </div>
@@ -135,6 +156,43 @@ export const NewTab: React.FC = () => {
                 </p>
               )}
             </section>
+
+            {savedGroups.length > 0 && (
+              <section aria-labelledby="saved-title">
+                <h2 id="saved-title" className={SECTION_TITLE}>
+                  Minimized groups
+                </h2>
+                <div className="grid items-start gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {savedGroups.map((group) => (
+                    <SavedGroupCard
+                      key={group.id}
+                      group={group}
+                      onRestore={() =>
+                        run(
+                          () =>
+                            sendGroupMessage({
+                              action: 'restoreGroup',
+                              id: group.id,
+                              windowId,
+                            }),
+                          "Couldn't reopen the group"
+                        )
+                      }
+                      onDelete={() =>
+                        run(
+                          () =>
+                            sendGroupMessage({
+                              action: 'forgetSavedGroup',
+                              id: group.id,
+                            }),
+                          "Couldn't delete the group"
+                        )
+                      }
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
 
             <div className="grid items-start gap-10 md:grid-cols-2 md:gap-6">
               {loose.length > 0 && (
