@@ -4,6 +4,8 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
+const GECKO_ID = 'taber@mccre110.github.io';
+
 export interface FirefoxSession {
   driver: WebDriver;
   page: SeleniumPage;
@@ -53,6 +55,28 @@ export class SeleniumPage {
       throw new Error(payload?.error || 'Firefox evaluate failed');
     }
     return payload.value;
+  }
+
+  /** Puts the background script to sleep, as Firefox does after a while idle. */
+  async stopBackground(): Promise<void> {
+    await this.driver.setContext(firefox.Context.CHROME);
+    try {
+      const state = await this.driver.executeAsyncScript(
+        `
+        const done = arguments[1];
+        const { extension } = WebExtensionPolicy.getByID(arguments[0]);
+        extension
+          .terminateBackground()
+          .then(() => done(extension.backgroundState), (error) => done(String(error)));
+        `,
+        GECKO_ID
+      );
+      if (state !== 'stopped') {
+        throw new Error(`The background script is ${state}, not stopped`);
+      }
+    } finally {
+      await this.driver.setContext(firefox.Context.CONTENT);
+    }
   }
 }
 
@@ -126,7 +150,7 @@ export async function launchFirefoxSession(
   });
   await new Promise((resolve) => setTimeout(resolve, 1000));
 
-  const extensionId = readAddonUuid(profileDir, 'taber@mccre110.github.io');
+  const extensionId = readAddonUuid(profileDir, GECKO_ID);
   const manifest = JSON.parse(
     fs.readFileSync(path.join(extensionDir, 'manifest.json'), 'utf8')
   ) as { action?: { default_popup?: string } };
