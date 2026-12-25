@@ -43,6 +43,16 @@ import {
   restoreGroup,
   watchOpenGroups,
 } from './savedGroups';
+import {
+  clearUsageData,
+  countRun,
+  countUsage,
+  getUsageData,
+  groupsBeforeRun,
+  loadUsageData,
+  setUsageData,
+  watchUsageData,
+} from './usageData';
 
 console.log('Background service worker started');
 
@@ -211,6 +221,7 @@ async function getTabMetadata(): Promise<TabMetadata[]> {
         createdAtKnown: knownTime !== undefined,
         keywords: extractKeywords(tab.title!, 5),
         pinned: Boolean(tab.pinned),
+        incognito: Boolean(tab.incognito),
         openerTabId: tab.openerTabId,
       };
     });
@@ -220,6 +231,9 @@ interface SimilaritySnapshot {
   tabMetadata: TabMetadata[];
   history: ReturnType<typeof observer.getActivationHistory>;
   matrix: Map<string, SimilarityScore>;
+  usedTitleModel: boolean;
+  titleMs: number;
+  scoringMs: number;
 }
 
 async function similarityConfigForTabs(
@@ -244,18 +258,28 @@ async function similarityConfigForTabs(
 async function computeSimilaritySnapshot(): Promise<SimilaritySnapshot> {
   const tabMetadata = await getTabMetadata();
   const history = observer.getActivationHistory();
+  const startedAt = performance.now();
   const similarityConfig = await similarityConfigForTabs(tabMetadata);
+  const titlesDoneAt = performance.now();
   const matrix = calculateSimilarityMatrix(
     tabMetadata,
     history,
     similarityConfig
   );
+  const scoringMs = performance.now() - titlesDoneAt;
 
   similarityScores = Array.from(matrix.values());
   (globalThis as any).similarityScores = similarityScores;
 
   console.log(`Calculated ${similarityScores.length} similarity scores`);
-  return { tabMetadata, history, matrix };
+  return {
+    tabMetadata,
+    history,
+    matrix,
+    usedTitleModel: similarityConfig.titleEmbeddings !== undefined,
+    titleMs: titlesDoneAt - startedAt,
+    scoringMs,
+  };
 }
 
 async function calculateSimilarities(): Promise<void> {
@@ -319,11 +343,13 @@ async function runClustering(
       : { similarityConfig: await similarityConfigForTabs(tabMetadata) }),
   };
 
+  const clusteringStartedAt = performance.now();
   if (clusters.length === 0) {
     clusters = clusterTabs(tabMetadata, history, clusteringConfig);
   } else {
     clusters = updateClusters(clusters, tabMetadata, history, clusteringConfig);
   }
+  const clusteringMs = performance.now() - clusteringStartedAt;
 
   (globalThis as any).clusters = clusters;
 
@@ -334,6 +360,7 @@ async function runClustering(
     console.log(`  - ${cluster.name}: ${cluster.tabIds.length} tabs`);
   }
 
+  const groupsBefore = await groupsBeforeRun();
   applyingGroupsCount++;
   try {
     await applyGroups(clusters, manualGroupAdditions, manualGroupRemovals);
@@ -343,6 +370,17 @@ async function runClustering(
 
   await saveClusterState(clusters);
   await persistSessionState();
+
+  if (snapshot) {
+    await countRun({
+      before: groupsBefore,
+      includesPrivateTabs: tabMetadata.some((tab) => tab.incognito),
+      threshold,
+      usedFallback: !snapshot.usedTitleModel,
+      titleMs: snapshot.titleMs,
+      groupingMs: snapshot.scoringMs + clusteringMs,
+    });
+  }
 }
 
 async function runBackgroundCycle(force: boolean = false): Promise<void> {
@@ -427,6 +465,7 @@ if (chrome.alarms?.onAlarm) {
 async function initializeAutoGrouping(): Promise<void> {
   try {
     await restoreSessionState();
+    await loadUsageData();
     observer.start();
 
     currentSettings = await loadSettings();
@@ -482,6 +521,7 @@ async function reloadSettings(): Promise<void> {
 }
 
 watchOpenGroups();
+watchUsageData(isApplyingGroups);
 
 const ready = initializeAutoGrouping();
 
@@ -574,7 +614,28 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       } finally {
         applyingGroupsCount = Math.max(0, applyingGroupsCount - 1);
       }
+      await countUsage('ungroupAll');
       sendResponse({ success: true });
+    });
+  }
+
+  if (message.action === 'getUsageData') {
+    return respond(() => {
+      sendResponse({ success: true, usageData: getUsageData() });
+    });
+  }
+
+  if (message.action === 'setUsageData') {
+    return respond(async () => {
+      await setUsageData(message.enabled === true);
+      sendResponse({ success: true, usageData: getUsageData() });
+    });
+  }
+
+  if (message.action === 'clearUsageData') {
+    return respond(async () => {
+      await clearUsageData();
+      sendResponse({ success: true, usageData: getUsageData() });
     });
   }
 
@@ -614,6 +675,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.action === 'regroup') {
     return respond(async () => {
       manualGroupRemovals.clear();
+      await countUsage('regroups');
       await enqueueCycle(true);
       sendResponse({ success: true, clusters });
     });

@@ -38,6 +38,7 @@ export interface TabMetadata {
   /** False when the creation time was not observed (for example after a restart). */
   createdAtKnown?: boolean;
   pinned?: boolean;
+  incognito?: boolean;
   openerTabId?: number;
 }
 

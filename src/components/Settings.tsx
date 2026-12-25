@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Slider } from '@/components/ui/slider';
+import { UsageData } from './UsageData';
 
 interface SettingsProps {
   onClose: () => void;
@@ -188,6 +189,7 @@ export const Settings: React.FC<SettingsProps> = ({ onClose, open = true }) => {
             format={formatInterval}
             onChange={setIntervalSeconds}
           />
+          <UsageData />
           {saveFailed && (
             <Alert variant="destructive">
               <AlertDescription>
