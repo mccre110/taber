@@ -90,7 +90,7 @@ Firefox unloads a temporary add-on when you restart the browser.
 
 ## Build from source
 
-You need Git, npm, and Node.js 18 or newer.
+You need Git, npm, and Node.js 22 or newer.
 
 ```bash
 git clone https://github.com/mccre110/taber.git
