@@ -97,9 +97,25 @@ export async function launchFirefoxSession(): Promise<FirefoxSession> {
   options.setPreference('xpinstall.signatures.required', false);
   options.setPreference('extensions.autoDisableScopes', 0);
 
+  // Firefox 153+ blocks WebDriver navigation to moz-extension:// pages unless
+  // system access is enabled. Playwright 1.66 ships Firefox 162, which needs
+  // this for the popup the rest of the suite drives.
+  const driverEnv: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined) {
+      driverEnv[key] = value;
+    }
+  }
+  driverEnv.MOZ_REMOTE_ALLOW_SYSTEM_ACCESS = '1';
+
+  const service = new firefox.ServiceBuilder()
+    .addArguments('--allow-system-access')
+    .setEnvironment(driverEnv);
+
   const driver = await new Builder()
     .forBrowser('firefox')
     .setFirefoxOptions(options)
+    .setFirefoxService(service)
     .build();
 
   await driver.installAddon(extensionDir, true);
