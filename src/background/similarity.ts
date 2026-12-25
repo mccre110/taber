@@ -7,6 +7,7 @@ import {
   parseUrl,
   ParsedUrl,
 } from './utils/keywords';
+import { cosineTitleScore, TitleEmbeddings } from './embeddings';
 
 /**
  * Configuration for similarity calculation
@@ -22,6 +23,8 @@ export interface SimilarityConfig {
   switchWeight: number;
   /** Temporal window in milliseconds (default: 180000 = 3 minutes) */
   temporalWindow: number;
+  /** MiniLM vectors keyed by tab id. When both tabs have a vector, titles are compared by cosine. */
+  titleEmbeddings?: TitleEmbeddings;
 }
 
 const DEFAULT_CONFIG: SimilarityConfig = {
@@ -149,12 +152,19 @@ export function calculateDomainScore(
 }
 
 /**
- * Calculates title keyword similarity score
+ * Calculates title similarity. Uses MiniLM cosine when both tabs have a vector,
+ * otherwise Jaccard overlap of extracted keywords.
  */
 export function calculateTitleScore(
   tab1: TabMetadata,
-  tab2: TabMetadata
+  tab2: TabMetadata,
+  titleEmbeddings?: TitleEmbeddings
 ): number {
+  const left = titleEmbeddings?.get(tab1.id);
+  const right = titleEmbeddings?.get(tab2.id);
+  if (left && right) {
+    return cosineTitleScore(left, right);
+  }
   return calculateKeywordSimilarity(tab1.keywords, tab2.keywords);
 }
 
@@ -226,7 +236,7 @@ export function calculateSimilarity(
   const domain = parsedUrls
     ? calculateDomainScoreFromParsed(parsedUrls.tab1, parsedUrls.tab2)
     : calculateDomainScore(tab1, tab2);
-  const title = calculateTitleScore(tab1, tab2);
+  const title = calculateTitleScore(tab1, tab2, cfg.titleEmbeddings);
   const switchScore = calculateSwitchScore(tab1, tab2, history);
 
   const parts = [

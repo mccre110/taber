@@ -24,7 +24,7 @@ export interface ClusteringSettings {
   autogroupingPaused: boolean;
 }
 
-const DEFAULT_THRESHOLD = 0.4;
+const DEFAULT_THRESHOLD = 0.325;
 const DEFAULT_INTERVAL = 60;
 
 function formatInterval(seconds: number): string {
@@ -172,9 +172,9 @@ export const Settings: React.FC<SettingsProps> = ({ onClose, open = true }) => {
             hint="Higher values make smaller groups of closer matches."
             min={0.3}
             max={0.6}
-            step={0.05}
+            step={0.025}
             value={threshold}
-            format={(value) => value.toFixed(2)}
+            format={(value) => value.toFixed(3)}
             onChange={setThreshold}
           />
           <SettingSlider

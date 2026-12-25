@@ -51,6 +51,10 @@ playwright/.cache/
 # Extension CLI build output
 .extension/
 
+# Downloaded at build by scripts/fetch-minilm.sh
+public/models/
+public/ort/
+
 # Local Cursor plans
 .cursor/plans/
 

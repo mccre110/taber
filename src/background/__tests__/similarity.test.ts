@@ -69,7 +69,9 @@ describe('calculateTemporalScore', () => {
 
   it('should never rise as the gap grows', () => {
     const tab1 = createTab(1, 'https://example.com', 'Tab 1', 0, []);
-    const gaps = [0, 60_000, 150_000, 179_000, 180_000, 181_000, 240_000, 360_000];
+    const gaps = [
+      0, 60_000, 150_000, 179_000, 180_000, 181_000, 240_000, 360_000,
+    ];
     let previous = Number.POSITIVE_INFINITY;
     for (const gap of gaps) {
       const tab2 = createTab(2, 'https://example.com', 'Tab 2', gap, []);
@@ -214,6 +216,22 @@ describe('calculateTitleScore', () => {
     const tab1 = createTab(1, 'https://example.com', 'Tab 1', 0, []);
     const tab2 = createTab(2, 'https://example.com', 'Tab 2', 0, []);
     expect(calculateTitleScore(tab1, tab2)).toBe(0);
+  });
+
+  it('should use MiniLM cosine when both tabs have vectors', () => {
+    const tab1 = createTab(
+      1,
+      'https://example.com',
+      'Flights to Lisbon',
+      0,
+      []
+    );
+    const tab2 = createTab(2, 'https://example.com', 'Alfama hotels', 0, []);
+    const embeddings = new Map<number, Float32Array>([
+      [1, Float32Array.from([1, 0, 0])],
+      [2, Float32Array.from([1, 0, 0])],
+    ]);
+    expect(calculateTitleScore(tab1, tab2, embeddings)).toBeCloseTo(1, 5);
   });
 });
 

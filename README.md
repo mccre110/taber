@@ -24,12 +24,14 @@ Each pair gets a weighted score from four signals:
 
 | Signal | Default weight | What it measures |
 | --- | --- | --- |
-| Temporal | 0.30 | How close the tabs were created. Score is `exp(-gap / window)` with a 3-minute window, so the score falls continuously as the gap grows. |
-| Domain | 0.25 | Same host, shared URL path, or related subdomains. |
-| Title | 0.25 | Jaccard overlap of keywords extracted from the titles. |
-| Switch | 0.20 | How often the user switches between the two tabs. Five or more switches scores 1.0. |
+| Temporal | 0.00 | How close the tabs were created. Score is `exp(-gap / window)` with a 3-minute window. Kept for the score breakdown; MiniLM grouping does not weight it. |
+| Domain | 0.20 | Same host, shared URL path, or related subdomains. |
+| Title | 0.70 | MiniLM cosine similarity of the title plus hostname. English titles only. |
+| Switch | 0.10 | How often the user switches between the two tabs. Five or more switches scores 1.0. |
 
-Default clustering threshold is **0.4**. Higher values keep groups smaller and stricter.
+Title vectors come from MiniLM L6, which runs inside the extension. Taber stores one vector per title and hostname for the browser session, and drops a vector when no open tab still uses it. If the model cannot load, grouping falls back to keyword overlap.
+
+Default clustering threshold is **0.325**. Higher values keep groups smaller and stricter.
 
 Group names use title keywords shared by every tab in the cluster (up to three words). If those tabs only share a site name, the group is named after the site. Colors are chosen from Chrome’s tab-group palette.
 
@@ -47,7 +49,7 @@ Open the extension icon to:
 
 The popup follows the system's light or dark theme.
 
-Defaults: auto-grouping on, threshold `0.4`, interval `60` seconds.
+Defaults: auto-grouping on, threshold `0.325`, interval `60` seconds.
 
 ### New tab page
 
@@ -106,7 +108,7 @@ npm run dev-firefox
 npm run build
 ```
 
-This writes an unpacked Chrome extension to `dist/chrome`. Load that folder from `chrome://extensions` with Developer mode enabled (**Load unpacked**).
+This writes an unpacked Chrome extension to `dist/chrome`. The first build downloads the English MiniLM model and ONNX WASM runtime into `public/`. Load that folder from `chrome://extensions` with Developer mode enabled (**Load unpacked**).
 
 A Firefox production build writes to `dist/firefox`:
 

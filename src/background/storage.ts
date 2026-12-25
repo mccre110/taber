@@ -13,7 +13,7 @@ export interface ClusteringSettings {
 
 export const DEFAULT_SETTINGS: ClusteringSettings = {
   enabled: true,
-  threshold: 0.4,
+  threshold: 0.325,
   intervalSeconds: 60,
   autogroupingPaused: false,
 };
@@ -196,7 +196,7 @@ export async function clearSessionState(): Promise<void> {
     if (!area) {
       return;
     }
-    await area.remove(SESSION_STATE_KEY);
+    await area.remove([SESSION_STATE_KEY, 'taberTitleEmbeddings']);
   } catch (error) {
     console.error('Failed to clear session state:', error);
   }

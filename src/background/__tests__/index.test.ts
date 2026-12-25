@@ -28,6 +28,17 @@ jest.mock('../observer', () => {
   };
 });
 
+jest.mock('../embeddings', () => ({
+  embedTabs: jest.fn(async () => new Map()),
+  clearEmbeddingCache: jest.fn(async () => undefined),
+  MINILM_SIMILARITY_CONFIG: {
+    temporalWeight: 0,
+    domainWeight: 0.2,
+    titleWeight: 0.7,
+    switchWeight: 0.1,
+  },
+}));
+
 // Mock the groupManager module
 jest.mock('../groupManager', () => ({
   applyGroups: jest.fn().mockResolvedValue(undefined),

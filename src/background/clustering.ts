@@ -19,7 +19,7 @@ import { siteNameFromUrl } from './utils/keywords';
  * Configuration for clustering
  */
 export interface ClusteringConfig {
-  /** Minimum similarity score for edges (default: 0.4) */
+  /** Minimum similarity score for edges (default: 0.325) */
   threshold: number;
   /** Similarity calculation config */
   similarityConfig?: Partial<SimilarityConfig>;
@@ -32,7 +32,7 @@ export interface ClusteringConfig {
 }
 
 const DEFAULT_CONFIG: ClusteringConfig = {
-  threshold: 0.4,
+  threshold: 0.325,
 };
 
 /**

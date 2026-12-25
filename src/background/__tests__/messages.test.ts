@@ -57,6 +57,17 @@ const mockStorageSet = jest.fn();
   },
 };
 
+jest.mock('../embeddings', () => ({
+  embedTabs: jest.fn(async () => new Map()),
+  clearEmbeddingCache: jest.fn(async () => undefined),
+  MINILM_SIMILARITY_CONFIG: {
+    temporalWeight: 0,
+    domainWeight: 0.2,
+    titleWeight: 0.7,
+    switchWeight: 0.1,
+  },
+}));
+
 describe('Background Message Handlers', () => {
   let messageHandler: any;
 
