@@ -1,6 +1,5 @@
 import type { ReactNode } from "react"
 import { Hand, Lock, Pause, SlidersHorizontal } from "lucide-react"
-import { CopyCommand } from "@/components/copy-command"
 import { DemoVideo, Screenshot } from "@/components/media"
 import { TabDemo } from "@/components/tab-demo"
 import { Button } from "@/components/ui/button"
@@ -65,11 +64,6 @@ const CONTROLS = [
     text: "Tab titles, URLs, and settings are kept in your browser. There is no account and no server.",
   },
 ]
-
-const INSTALL_COMMANDS = `git clone ${REPO_URL}.git
-cd taber
-npm ci
-npm run build`
 
 function Section({
   id,
@@ -301,38 +295,6 @@ export function App() {
             </a>
             .
           </p>
-          <div className="mt-14 border-t pt-10">
-            <h3 className="font-medium">Build from source</h3>
-            <p className="mt-2 max-w-xl text-muted-foreground">
-              You need Git, npm, and Node.js 18 or newer.
-            </p>
-            <div className="mt-8 grid gap-10 md:grid-cols-2">
-              <div className="min-w-0">
-                <h4 className="mb-4 font-medium">Build the extension</h4>
-                <CopyCommand command={INSTALL_COMMANDS} />
-              </div>
-              <div className="min-w-0">
-                <h4 className="mb-4 font-medium">Load it in Chrome</h4>
-                <ol className="grid list-decimal gap-3 pl-5 text-muted-foreground marker:text-foreground">
-                  <li>
-                    Open{" "}
-                    <code className="font-mono text-sm text-foreground">
-                      chrome://extensions
-                    </code>{" "}
-                    and turn on Developer mode.
-                  </li>
-                  <li>
-                    Choose Load unpacked, then pick the{" "}
-                    <code className="font-mono text-sm text-foreground">
-                      dist/chrome
-                    </code>{" "}
-                    folder.
-                  </li>
-                  <li>Pin Taber to the toolbar to reach its popup.</li>
-                </ol>
-              </div>
-            </div>
-          </div>
         </Section>
       </main>
       <footer className="border-t">
