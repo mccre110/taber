@@ -11,7 +11,9 @@ export async function wait(ms: number): Promise<void> {
 
 export function builtPopupPath(browser: 'chrome' | 'firefox'): string {
   const manifestPath =
-    browser === 'firefox' ? 'dist/firefox/manifest.json' : 'dist/chrome/manifest.json';
+    browser === 'firefox'
+      ? 'dist/firefox/manifest.json'
+      : 'dist/chrome/manifest.json';
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
     action?: { default_popup?: string };
   };
@@ -35,7 +37,11 @@ export async function createTab(
       new Promise<number>((resolve, reject) => {
         chrome.tabs.create({ url, active }, (tab) => {
           if (chrome.runtime.lastError || tab.id === undefined) {
-            reject(new Error(chrome.runtime.lastError?.message || 'tab create failed'));
+            reject(
+              new Error(
+                chrome.runtime.lastError?.message || 'tab create failed'
+              )
+            );
             return;
           }
           resolve(tab.id);

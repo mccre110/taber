@@ -2,10 +2,7 @@
 // Group Manager for applying clusters to Chrome tab groups
 
 import { Cluster } from './types';
-import {
-  AppliedGroupStyle,
-  GroupMappingRecord,
-} from './storage';
+import { AppliedGroupStyle, GroupMappingRecord } from './storage';
 
 /**
  * Maintains mapping between cluster IDs and Chrome tab group IDs
@@ -339,9 +336,7 @@ export function planGroupOperations(input: PlanInput): GroupOperation[] {
   const managedOrphans = input.tabs
     .filter(
       (tab) =>
-        managed.has(tab.groupId) &&
-        !claimedTabs.has(tab.id) &&
-        !tab.pinned
+        managed.has(tab.groupId) && !claimedTabs.has(tab.id) && !tab.pinned
     )
     .map((tab) => tab.id);
   if (managedOrphans.length > 0) {
@@ -569,7 +564,9 @@ export function loadLastAppliedStyles(
 }
 
 export function getManagedGroupIds(): Set<number> {
-  return new Set(groupMapping.getAllMappings().map((mapping) => mapping.groupId));
+  return new Set(
+    groupMapping.getAllMappings().map((mapping) => mapping.groupId)
+  );
 }
 
 export function isManagedGroup(groupId: number): boolean {

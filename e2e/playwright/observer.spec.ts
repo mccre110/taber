@@ -80,9 +80,7 @@ test.describe('TabObserver E2E', () => {
     });
     const events = eventsResult.events || [];
 
-    const activationEvents = events.filter(
-      (e: any) => e.type === 'activated'
-    );
+    const activationEvents = events.filter((e: any) => e.type === 'activated');
     expect(activationEvents.length).toBeGreaterThanOrEqual(5);
 
     // Verify the sequence
@@ -121,10 +119,7 @@ test.describe('TabObserver E2E', () => {
       await sendMessageToExtension(page, { action: 'getActivationHistory' })
     ).history;
     const deadline = Date.now() + 5000;
-    while (
-      Date.now() < deadline &&
-      !(history?.switchCounts?.[pairKey] > 5)
-    ) {
+    while (Date.now() < deadline && !(history?.switchCounts?.[pairKey] > 5)) {
       await wait(250);
       history = (
         await sendMessageToExtension(page, { action: 'getActivationHistory' })
@@ -179,9 +174,7 @@ test.describe('TabObserver E2E', () => {
     expect(eventTypes).toContain('removed');
   });
 
-  test('should maintain timestamp accuracy within 100ms', async ({
-    page,
-  }) => {
+  test('should maintain timestamp accuracy within 100ms', async ({ page }) => {
     const beforeTime = Date.now();
 
     await createTab(page, 'https://test.com', false);

@@ -1,9 +1,4 @@
-import {
-  test as base,
-  chromium,
-  BrowserContext,
-  Page,
-} from '@playwright/test';
+import { test as base, chromium, BrowserContext, Page } from '@playwright/test';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';

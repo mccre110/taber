@@ -60,11 +60,7 @@ test.describe('User Controls E2E', () => {
     // Create 4 related tabs
     const tabIds: number[] = [];
     for (let i = 0; i < 4; i++) {
-      const tabId = await createTab(
-        page,
-        `https://github.com/repo${i}`,
-        false
-      );
+      const tabId = await createTab(page, `https://github.com/repo${i}`, false);
       tabIds.push(tabId);
       await wait(100);
     }

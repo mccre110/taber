@@ -146,7 +146,10 @@ export function generateClusterName(
   const distinctive = ranked.filter(
     (keyword) => !SITE_NAME_KEYWORDS.has(keyword)
   );
-  const topKeywords = (distinctive.length > 0 ? distinctive : ranked).slice(0, 3);
+  const topKeywords = (distinctive.length > 0 ? distinctive : ranked).slice(
+    0,
+    3
+  );
   if (topKeywords.length > 0) {
     return topKeywords.map(capitalize).join(' ');
   }
@@ -236,7 +239,11 @@ function componentsForTabs(
   tabs: TabMetadata[],
   history: TabActivationHistory,
   cfg: ClusteringConfig
-): { components: number[][]; tabMap: Map<number, TabMetadata>; matrix: Map<string, SimilarityScore> } {
+): {
+  components: number[][];
+  tabMap: Map<number, TabMetadata>;
+  matrix: Map<string, SimilarityScore>;
+} {
   const tabMap = new Map<number, TabMetadata>();
   for (const tab of tabs) {
     tabMap.set(tab.id, tab);
@@ -287,8 +294,7 @@ export function clusterTabs(
   for (const component of components) {
     const clusterName = generateClusterName(component, tabMap, tabs);
     const windowId = tabMap.get(component[0])?.windowId;
-    const color =
-      component.length >= 2 ? pickLeastUsedColor(used) : 'grey';
+    const color = component.length >= 2 ? pickLeastUsedColor(used) : 'grey';
     if (component.length >= 2) {
       used.push(color);
     }
@@ -328,10 +334,18 @@ export function updateClusters(
     hasGroup: boolean;
   }> = [];
 
-  for (let clusterIndex = 0; clusterIndex < existingClusters.length; clusterIndex++) {
+  for (
+    let clusterIndex = 0;
+    clusterIndex < existingClusters.length;
+    clusterIndex++
+  ) {
     const cluster = existingClusters[clusterIndex];
     const clusterTabsSet = new Set(cluster.tabIds);
-    for (let componentIndex = 0; componentIndex < components.length; componentIndex++) {
+    for (
+      let componentIndex = 0;
+      componentIndex < components.length;
+      componentIndex++
+    ) {
       const overlap = components[componentIndex].filter((tabId) =>
         clusterTabsSet.has(tabId)
       ).length;
@@ -404,8 +418,7 @@ export function updateClusters(
 
     const component = components[i];
     const clusterName = generateClusterName(component, tabMap, tabs);
-    const color =
-      component.length >= 2 ? pickLeastUsedColor(used) : 'grey';
+    const color = component.length >= 2 ? pickLeastUsedColor(used) : 'grey';
     if (component.length >= 2) {
       used.push(color);
     }
@@ -423,4 +436,3 @@ export function updateClusters(
 
   return updatedClusters;
 }
-

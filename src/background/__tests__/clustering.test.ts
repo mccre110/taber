@@ -583,5 +583,4 @@ describe('Clustering Engine', () => {
       expect(updated[0].tabIds).toEqual([1]); // Tab 2 removed
     });
   });
-
 });

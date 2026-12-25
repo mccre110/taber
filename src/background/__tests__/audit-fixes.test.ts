@@ -176,10 +176,14 @@ describe('audit scoring fixes', () => {
 
   it('does not treat co.uk sites or github.io users as the same site', () => {
     const bbc = createTab(1, 'https://bbc.co.uk/news', 'BBC', 0, ['bbc']);
-    const amazon = createTab(2, 'https://amazon.co.uk', 'Amazon', 0, ['amazon']);
+    const amazon = createTab(2, 'https://amazon.co.uk', 'Amazon', 0, [
+      'amazon',
+    ]);
     expect(calculateDomainScore(bbc, amazon)).toBe(0);
 
-    const alice = createTab(3, 'https://alice.github.io', 'Alice', 0, ['alice']);
+    const alice = createTab(3, 'https://alice.github.io', 'Alice', 0, [
+      'alice',
+    ]);
     const bob = createTab(4, 'https://bob.github.io', 'Bob', 0, ['bob']);
     expect(calculateDomainScore(alice, bob)).toBe(0);
   });
@@ -393,7 +397,9 @@ describe('audit group manager fixes', () => {
     expect(mockTabs.get(1)!.groupId).toBe(chrome.tabGroups.TAB_GROUP_ID_NONE);
 
     await applyGroups([cluster]);
-    expect(mockTabs.get(1)!.groupId).not.toBe(chrome.tabGroups.TAB_GROUP_ID_NONE);
+    expect(mockTabs.get(1)!.groupId).not.toBe(
+      chrome.tabGroups.TAB_GROUP_ID_NONE
+    );
     expect(mockTabs.get(2)!.groupId).toBe(mockTabs.get(1)!.groupId);
   });
 });

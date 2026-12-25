@@ -57,10 +57,7 @@ export class SeleniumPage {
 }
 
 function firefoxBinary(): string {
-  const playwrightFirefox = path.join(
-    os.homedir(),
-    '.cache/ms-playwright'
-  );
+  const playwrightFirefox = path.join(os.homedir(), '.cache/ms-playwright');
   if (fs.existsSync(playwrightFirefox)) {
     const match = fs
       .readdirSync(playwrightFirefox)
@@ -88,7 +85,9 @@ function readAddonUuid(profileDir: string, geckoId: string): string {
 export async function launchFirefoxSession(): Promise<FirefoxSession> {
   const extensionDir = path.join(process.cwd(), 'dist/firefox');
   if (!fs.existsSync(path.join(extensionDir, 'manifest.json'))) {
-    throw new Error('dist/firefox is missing. Run npm run build:firefox first.');
+    throw new Error(
+      'dist/firefox is missing. Run npm run build:firefox first.'
+    );
   }
 
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taber-firefox-'));
@@ -119,7 +118,9 @@ export async function launchFirefoxSession(): Promise<FirefoxSession> {
   return { driver, page, profileDir, extensionId };
 }
 
-export async function closeFirefoxSession(session: FirefoxSession): Promise<void> {
+export async function closeFirefoxSession(
+  session: FirefoxSession
+): Promise<void> {
   await session.driver.quit();
   fs.rmSync(session.profileDir, { recursive: true, force: true });
 }
