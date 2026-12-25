@@ -1,5 +1,4 @@
 // Unit tests for the popup's tab list
-import React from 'react';
 import {
   act,
   render,

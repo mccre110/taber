@@ -1,5 +1,4 @@
 // Unit tests for background message handlers
-import { jest } from '@jest/globals';
 
 // Mock chrome API
 const mockTabsQuery = jest.fn();

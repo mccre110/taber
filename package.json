@@ -24,6 +24,7 @@
     "test:e2e:playwright": "npm run build && npm run build:firefox && playwright test",
     "test:e2e:all": "npm run test:e2e && npm run test:e2e:playwright",
     "test:all": "npm run test && npm run test:e2e:all",
+    "typecheck": "tsc --noEmit",
     "lint": "eslint . --ext .ts,.tsx --report-unused-disable-directives",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",
     "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json,css,md}\" \"e2e/**/*.{ts,tsx,js,jsx,json}\"",

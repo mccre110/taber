@@ -2,7 +2,25 @@
 // Unit tests for TabObserver
 
 import { TabObserver, resetObserver } from '../observer';
-import { TabEventType, TabEvent } from '../types';
+import { TabEventType } from '../types';
+
+function createTab(
+  overrides: Partial<chrome.tabs.Tab> & Pick<chrome.tabs.Tab, 'id'>
+): chrome.tabs.Tab {
+  return {
+    index: 0,
+    windowId: 1,
+    highlighted: false,
+    active: true,
+    pinned: false,
+    incognito: false,
+    selected: false,
+    discarded: false,
+    autoDiscardable: true,
+    groupId: -1,
+    ...overrides,
+  };
+}
 
 describe('TabObserver', () => {
   let observer: TabObserver;
@@ -72,18 +90,11 @@ describe('TabObserver', () => {
 
   describe('Tab Created Events', () => {
     it('should capture tab creation events with correct timestamps', () => {
-      const mockTab: chrome.tabs.Tab = {
+      const mockTab = createTab({
         id: 1,
-        index: 0,
-        windowId: 1,
-        highlighted: false,
-        active: true,
-        pinned: false,
-        incognito: false,
         url: 'https://github.com',
         title: 'GitHub',
-        groupId: -1,
-      };
+      });
 
       const beforeTime = Date.now();
       mockTabCreatedListener(mockTab);
@@ -107,16 +118,7 @@ describe('TabObserver', () => {
       ];
 
       tabs.forEach((tab) => {
-        mockTabCreatedListener({
-          ...tab,
-          index: 0,
-          windowId: 1,
-          highlighted: false,
-          active: false,
-          pinned: false,
-          incognito: false,
-          groupId: -1,
-        });
+        mockTabCreatedListener(createTab({ ...tab, active: false }));
       });
 
       const events = observer.getEventLog();
@@ -200,18 +202,11 @@ describe('TabObserver', () => {
       const changeInfo: chrome.tabs.TabChangeInfo = {
         url: 'https://github.com/new-repo',
       };
-      const tab: chrome.tabs.Tab = {
+      const tab = createTab({
         id: 1,
-        index: 0,
-        windowId: 1,
-        highlighted: false,
-        active: true,
-        pinned: false,
-        incognito: false,
         url: 'https://github.com/new-repo',
         title: 'GitHub',
-        groupId: -1,
-      };
+      });
 
       mockTabUpdatedListener(1, changeInfo, tab);
 
@@ -227,18 +222,11 @@ describe('TabObserver', () => {
       const changeInfo: chrome.tabs.TabChangeInfo = {
         title: 'New Title',
       };
-      const tab: chrome.tabs.Tab = {
+      const tab = createTab({
         id: 1,
-        index: 0,
-        windowId: 1,
-        highlighted: false,
-        active: true,
-        pinned: false,
-        incognito: false,
         url: 'https://github.com',
         title: 'New Title',
-        groupId: -1,
-      };
+      });
 
       mockTabUpdatedListener(1, changeInfo, tab);
 
@@ -251,18 +239,11 @@ describe('TabObserver', () => {
       const changeInfo: chrome.tabs.TabChangeInfo = {
         status: 'complete',
       };
-      const tab: chrome.tabs.Tab = {
+      const tab = createTab({
         id: 1,
-        index: 0,
-        windowId: 1,
-        highlighted: false,
-        active: true,
-        pinned: false,
-        incognito: false,
         url: 'https://github.com',
         title: 'GitHub',
-        groupId: -1,
-      };
+      });
 
       mockTabUpdatedListener(1, changeInfo, tab);
 
@@ -276,18 +257,13 @@ describe('TabObserver', () => {
       const listener = jest.fn();
       observer.addEventListener(listener);
 
-      mockTabCreatedListener({
-        id: 1,
-        index: 0,
-        windowId: 1,
-        highlighted: false,
-        active: true,
-        pinned: false,
-        incognito: false,
-        url: 'https://github.com',
-        title: 'GitHub',
-        groupId: -1,
-      });
+      mockTabCreatedListener(
+        createTab({
+          id: 1,
+          url: 'https://github.com',
+          title: 'GitHub',
+        })
+      );
 
       expect(listener).toHaveBeenCalledTimes(1);
       expect(listener.mock.calls[0][0].type).toBe(TabEventType.CREATED);
@@ -310,16 +286,7 @@ describe('TabObserver', () => {
       observer.addEventListener(listener);
       observer.removeEventListener(listener);
 
-      mockTabCreatedListener({
-        id: 1,
-        index: 0,
-        windowId: 1,
-        highlighted: false,
-        active: true,
-        pinned: false,
-        incognito: false,
-        groupId: -1,
-      });
+      mockTabCreatedListener(createTab({ id: 1 }));
 
       expect(listener).not.toHaveBeenCalled();
     });
@@ -335,16 +302,9 @@ describe('TabObserver', () => {
 
       // Create 10 tabs
       for (let i = 1; i <= 10; i++) {
-        mockTabCreatedListener({
-          id: i,
-          index: i - 1,
-          windowId: 1,
-          highlighted: false,
-          active: false,
-          pinned: false,
-          incognito: false,
-          groupId: -1,
-        });
+        mockTabCreatedListener(
+          createTab({ id: i, index: i - 1, active: false })
+        );
       }
 
       const events = smallObserver.getEventLog();
@@ -356,16 +316,7 @@ describe('TabObserver', () => {
     });
 
     it('should clear all history with clear method', () => {
-      mockTabCreatedListener({
-        id: 1,
-        index: 0,
-        windowId: 1,
-        highlighted: false,
-        active: true,
-        pinned: false,
-        incognito: false,
-        groupId: -1,
-      });
+      mockTabCreatedListener(createTab({ id: 1 }));
       mockTabActivatedListener({ tabId: 1, windowId: 1 });
 
       expect(observer.getEventLog()).toHaveLength(2);
@@ -381,26 +332,8 @@ describe('TabObserver', () => {
 
   describe('Event Querying', () => {
     it('should retrieve events for specific tab', () => {
-      mockTabCreatedListener({
-        id: 1,
-        index: 0,
-        windowId: 1,
-        highlighted: false,
-        active: true,
-        pinned: false,
-        incognito: false,
-        groupId: -1,
-      });
-      mockTabCreatedListener({
-        id: 2,
-        index: 1,
-        windowId: 1,
-        highlighted: false,
-        active: false,
-        pinned: false,
-        incognito: false,
-        groupId: -1,
-      });
+      mockTabCreatedListener(createTab({ id: 1 }));
+      mockTabCreatedListener(createTab({ id: 2, index: 1, active: false }));
       mockTabActivatedListener({ tabId: 1, windowId: 1 });
 
       const tab1Events = observer.getEventsForTab(1);
@@ -413,16 +346,7 @@ describe('TabObserver', () => {
     it('should have timestamps within 100ms of actual time', () => {
       const beforeTime = Date.now();
 
-      mockTabCreatedListener({
-        id: 1,
-        index: 0,
-        windowId: 1,
-        highlighted: false,
-        active: true,
-        pinned: false,
-        incognito: false,
-        groupId: -1,
-      });
+      mockTabCreatedListener(createTab({ id: 1 }));
 
       const afterTime = Date.now();
       const events = observer.getEventLog();

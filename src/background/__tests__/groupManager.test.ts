@@ -51,7 +51,12 @@ beforeEach(() => {
       const groupId = options.groupId ?? nextGroupId++;
 
       // Update tabs with new group ID
-      const tabIds = options.tabIds || [];
+      const tabIds =
+        options.tabIds === undefined
+          ? []
+          : Array.isArray(options.tabIds)
+            ? options.tabIds
+            : [options.tabIds];
       for (const tabId of tabIds) {
         const tab = mockTabs.get(tabId);
         if (tab) {
