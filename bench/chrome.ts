@@ -26,6 +26,8 @@ export class FakeChrome {
   private tabs = new Map<number, chrome.tabs.Tab>();
   private groups = new Map<number, chrome.tabGroups.TabGroup>();
   private nextGroupId = 1;
+  /** Listeners of the title model page, which hears the worker's messages. */
+  private pageListeners: Listener[] = [];
   private listeners: Listeners = { message: [], alarm: [] };
 
   constructor(getURL: (path: string) => string) {
@@ -38,6 +40,19 @@ export class FakeChrome {
         getURL,
         onInstalled: event,
         onMessage: eventFor('message'),
+        sendMessage: (
+          message: unknown,
+          respond: (response: unknown) => void
+        ) => {
+          this.calls += 1;
+          // Chrome copies messages too, and vectors are large.
+          const copy = (value: unknown) => JSON.parse(JSON.stringify(value));
+          for (const listener of this.pageListeners) {
+            listener(copy(message), {}, (reply: unknown) =>
+              respond(copy(reply))
+            );
+          }
+        },
       },
       alarms: {
         create: async () => {},
@@ -101,6 +116,12 @@ export class FakeChrome {
     const previous = this.listeners;
     this.listeners = next;
     return previous;
+  }
+
+  async openModelPage(load: () => Promise<unknown>): Promise<void> {
+    const worker = this.replaceListeners();
+    await load();
+    this.pageListeners = this.replaceListeners(worker).message;
   }
 
   closeAll(): void {

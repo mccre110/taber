@@ -1,17 +1,20 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { FakeChrome } from './chrome';
 import type { Scenario } from './fixtures';
 import type { Partition } from './metrics';
-import { PUBLIC, VECTORS } from './paths';
+import { PUBLIC, REPO, VECTORS } from './paths';
 
 /**
  * `recorded`: MiniLM vectors saved in fixtures/, looked up without running the
  * model. `minilm`: the real model, on the WASM runtime the extension ships.
  */
 export type Embeddings = 'recorded' | 'minilm';
+
+const ONNX_RUNTIME = path.join(REPO, 'node_modules/onnxruntime-web/dist');
 
 type Embedder = (texts: string[]) => Promise<Float32Array[]>;
 
@@ -69,8 +72,12 @@ function prepareForModel(): void {
     if (!file.startsWith(PUBLIC)) {
       throw new Error(`The benchmark does not use the network: ${file}`);
     }
-    return existsSync(file)
-      ? new Response(await readFile(file), {
+    // public/ has the runtime of the working tree. Other refs may need another.
+    const source = existsSync(file)
+      ? file
+      : path.join(ONNX_RUNTIME, path.basename(file));
+    return existsSync(source)
+      ? new Response(await readFile(source), {
           // Streaming WebAssembly compilation insists on this type.
           headers: file.endsWith('.wasm')
             ? { 'content-type': 'application/wasm' }
@@ -110,6 +117,38 @@ async function importProduction(root: string, instance = '') {
 
 export type Modules = Awaited<ReturnType<typeof importProduction>>;
 
+/**
+ * Collects timers instead of starting them. A worker may put off a cycle after
+ * it wakes. That cycle has to count, but the delay does not, and it must not
+ * run in the middle of a later measurement.
+ */
+function holdTimers() {
+  const { setTimeout, clearTimeout } = globalThis;
+  const held = new Map<unknown, () => void>();
+  Object.assign(globalThis, {
+    setTimeout: (
+      run: (...args: unknown[]) => void,
+      _ms: number,
+      ...args: []
+    ) => {
+      const id = {};
+      held.set(id, () => run(...args));
+      return id;
+    },
+    clearTimeout: (id: unknown) => {
+      if (!held.delete(id)) clearTimeout(id as NodeJS.Timeout);
+    },
+  });
+  return {
+    fire: () => {
+      const due = [...held.values()];
+      held.clear();
+      for (const run of due) run();
+    },
+    release: () => Object.assign(globalThis, { setTimeout, clearTimeout }),
+  };
+}
+
 /** The real background worker, running against a fake browser. */
 export class Worker {
   private restarts = 0;
@@ -138,6 +177,12 @@ export class Worker {
       );
 
     if (embeddings === 'minilm') prepareForModel();
+    const page = path.join(root, 'src/offscreen/main.ts');
+    if (embeddings === 'minilm' && existsSync(page)) {
+      // The page closes itself when idle. Here it stays, with its model loaded.
+      Object.assign(globalThis, { window: { close() {} } });
+      await browser.openModelPage(() => import(pathToFileURL(page).href));
+    }
     const modules = await importProduction(root);
     const embedder = embeddings === 'recorded' ? recordedEmbedder() : undefined;
     if (embedder) modules.embeddings.setEmbedderForTests(embedder);
@@ -206,11 +251,30 @@ export class Worker {
     if (this.embedder) modules.embeddings.setEmbedderForTests(this.embedder);
     return async () => {
       const running = this.browser.replaceListeners();
-      await modules.start();
-      this.browser.fireAlarm('taber-clustering');
-      await this.send('getSettings');
-      this.browser.replaceListeners(running);
+      const timers = holdTimers();
+      try {
+        await modules.start();
+        this.browser.fireAlarm('taber-clustering');
+        await this.send('getSettings');
+        await this.settle();
+        timers.fire();
+        await this.settle();
+      } finally {
+        timers.release();
+        this.browser.replaceListeners(running);
+      }
     };
+  }
+
+  /** Waits until the worker has stopped calling the browser. */
+  private async settle(): Promise<void> {
+    for (let quiet = 0, calls = -1; quiet < 5; quiet++) {
+      if (this.browser.calls !== calls) quiet = 0;
+      calls = this.browser.calls;
+      // Hashing runs outside the event loop, so wait for one of those as well.
+      await crypto.subtle.digest('SHA-256', new Uint8Array(1));
+      await setImmediate();
+    }
   }
 
   /** The groups in the tab strip. Ungrouped tabs get a name of their own. */

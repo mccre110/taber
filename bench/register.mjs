@@ -16,6 +16,13 @@ const TRANSFORMERS_WEB = path.join(
   ROOT,
   'node_modules/@huggingface/transformers/dist/transformers.web.js'
 );
+const ONNX_CPU = path.join(
+  ROOT,
+  'node_modules/onnxruntime-web/dist/ort.wasm.bundle.min.mjs'
+);
+const HAS_MODEL_PAGE = existsSync(
+  path.join(SOURCE_ROOT, '../offscreen/main.ts')
+);
 
 /** Transpiled code by file. Worker restarts load the same files many times. */
 const transpiled = new Map();
@@ -87,6 +94,11 @@ registerHooks({
     // here. Node would otherwise pick a build with native kernels.
     if (specifier === '@huggingface/transformers') {
       return { url: pathToFileURL(TRANSFORMERS_WEB).href, shortCircuit: true };
+    }
+    // Sources that run the model in a page bundle the CPU-only runtime. Their
+    // extension.config.js sets the same alias.
+    if (specifier === 'onnxruntime-web/webgpu' && HAS_MODEL_PAGE) {
+      return { url: pathToFileURL(ONNX_CPU).href, shortCircuit: true };
     }
     const parent = context.parentURL ? new URL(context.parentURL) : undefined;
     if (/^\.{1,2}\//.test(specifier) && parent?.pathname.endsWith('.ts')) {
