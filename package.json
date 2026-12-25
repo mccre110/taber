@@ -3,6 +3,9 @@
   "name": "taber",
   "version": "1.0.0",
   "description": "Task-aware tab grouping for Chrome and Firefox",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "extension dev",
     "dev-firefox": "extension dev --browser=firefox --polyfill",
