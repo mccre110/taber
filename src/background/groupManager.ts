@@ -429,12 +429,23 @@ export async function groupInWindow(
   if (!tabIds.every((tabId) => inWindow.has(tabId))) {
     throw new Error(`Not every tab is still in window ${windowId}`);
   }
-  return chrome.tabs.group({
-    tabIds: tabIds as [number, ...number[]],
-    ...(groupId === undefined
-      ? { createProperties: { windowId } }
-      : { groupId }),
-  });
+  const options = { tabIds: tabIds as [number, ...number[]] };
+  const createProperties = { windowId };
+  if (groupId === undefined) {
+    return chrome.tabs.group({ ...options, createProperties });
+  }
+  try {
+    return await chrome.tabs.group({ ...options, groupId });
+  } catch (error) {
+    // Firefox refuses to add private tabs while a normal window is in front,
+    // and the other way around, unless it is told which window the group is in.
+    // Chrome never accepts both options, so there this fails again.
+    try {
+      return await chrome.tabs.group({ ...options, groupId, createProperties });
+    } catch {
+      throw error;
+    }
+  }
 }
 
 /**
