@@ -144,7 +144,7 @@ End-to-end tests need a display and Playwright's Chromium and Firefox builds. Se
 
 Taber runs in your browser. It reads tab titles, URLs, and activation history so it can group tabs. Settings, cluster state, and minimized groups stay in `chrome.storage.local` on this browser profile. Session maps, switch counts, and title vectors stay in `chrome.storage.session`. An optional setting, off by default, counts how often you correct Taber's groups. Those totals stay on this browser profile too.
 
-The extension requests `tabs`, `tabGroups`, `storage`, `alarms`, and `offscreen` (Chrome only: a hidden page that runs the local title model so the service worker stays responsive). The new tab page also uses `search`, `sessions`, `topSites`, and `favicon`. Taber does not request host permissions.
+The extension requests `tabs`, `tabGroups`, `storage`, `alarms`, and `offscreen` (Chrome only: a hidden page that runs the local title model so the service worker stays responsive). The new tab page also uses `search`, `sessions`, and `topSites`, and both the popup and the new tab page use `favicon`. Taber does not request host permissions.
 
 Full policy: [PRIVACY.md](PRIVACY.md), and [privacy.html](https://mccre110.github.io/taber/privacy.html) on the landing site.
 
