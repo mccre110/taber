@@ -102,6 +102,21 @@ jobs:
             case "$TAG" in
               *-*) extra+=(--prerelease) ;;
             esac
-            gh release create "$TAG" --title "$TAG" --generate-notes --verify-tag "${extra[@]}"
+            # To write release notes, put them in the tag message after a first
+            # line and a blank line. Without them, GitHub lists the merged PRs.
+            #   git tag -a v1.2.3 -F notes.md --cleanup=whitespace
+            # The message is untrusted text, so it only ever goes through a file.
+            git fetch --force --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
+            notes="$RUNNER_TEMP/release-notes.md"
+            # On a lightweight tag, contents:body would be the commit message.
+            if [ "$(git cat-file -t "refs/tags/$TAG")" = tag ]; then
+              git for-each-ref --format='%(contents:body)' "refs/tags/$TAG" > "$notes"
+            fi
+            if grep -q '[^[:space:]]' "$notes" 2>/dev/null; then
+              extra+=(--notes-file "$notes")
+            else
+              extra+=(--generate-notes)
+            fi
+            gh release create "$TAG" --title "$TAG" --verify-tag "${extra[@]}"
           fi
           gh release upload "$TAG" release-assets/* --clobber
