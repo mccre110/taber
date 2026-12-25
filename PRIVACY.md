@@ -63,7 +63,7 @@ The in-memory event log can include tab titles and URLs while the background wor
 
 If you turn on **Count my corrections** under **Usage data** in Settings, Taber counts how often you move tabs in or out of its groups, rename or ungroup its groups, and use **Group tabs now** or **Ungroup all**. It also keeps:
 
-- How many tabs and Taber groups you usually have open, and how many tabs Taber has grouped
+- How many tabs and Taber groups you usually have open, and how many tabs Taber has grouped, including tabs already in its groups when the totals started
 - The longest time title matching and grouping took, and whether title matching fell back to keywords
 - Whether your match threshold is below, at, or above the default
 - The Taber version, the grouping version, and when the totals started

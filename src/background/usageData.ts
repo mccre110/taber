@@ -43,19 +43,29 @@ const changedGroups = new Set<number>();
 const newTabs = new Set<number>();
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 
+/**
+ * New totals. Tabs already in Taber's groups can be corrected from the start, so
+ * they count as grouped from the start.
+ */
+function startTotals(): UsageTotals {
+  return {
+    ...newTotals(chrome.runtime.getManifest().version, Date.now()),
+    tabsGrouped: Object.keys(session.members).length,
+  };
+}
+
 /** The totals of the current period, or null while usage data is off. */
 function currentTotals(): UsageTotals | null {
   if (!totals) return null;
-  const now = Date.now();
   const extension = chrome.runtime.getManifest().version;
-  const age = now - totals.startedAt;
+  const age = Date.now() - totals.startedAt;
   // One report describes one version, so an update starts a new period too.
   if (
     !(age >= 0 && age < USAGE_PERIOD_MS) ||
     totals.extension !== extension ||
     totals.tuning !== TUNING_VERSION
   ) {
-    totals = newTotals(extension, now);
+    totals = startTotals();
   }
   return totals;
 }
@@ -234,13 +244,13 @@ export async function setUsageData(enabled: boolean): Promise<void> {
     members: membersOf(await countableTabs()),
     renamedGroups: await renamedGroups(),
   };
-  totals = newTotals(chrome.runtime.getManifest().version, Date.now());
+  totals = startTotals();
   await save();
 }
 
 export async function clearUsageData(): Promise<void> {
   if (!totals) return;
-  totals = newTotals(chrome.runtime.getManifest().version, Date.now());
+  totals = startTotals();
   await save();
 }
 
@@ -298,7 +308,7 @@ export async function countRun(run: GroupingRun): Promise<void> {
           ? 'lower'
           : 'higher';
     if (current.threshold && current.threshold !== threshold) {
-      current = totals = newTotals(current.extension, Date.now());
+      current = totals = startTotals();
     }
     current.threshold = threshold;
     if (!run.includesPrivateTabs) {
