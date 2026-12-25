@@ -34,7 +34,7 @@ import {
 
 const ROOT = path.join(__dirname, '../..');
 const current: Tuning = {
-  version: 1,
+  version: TUNING_VERSION,
   settings: {
     threshold: 0.4,
     'title-weight': 0.7,
@@ -470,7 +470,10 @@ describe('synthetic cases', () => {
     expect(result).toMatchObject({
       outcome: 'change',
       synthetic: true,
-      proposal: { change: { threshold: 0.425 }, version: 2 },
+      proposal: {
+        change: { threshold: 0.425 },
+        version: TUNING_VERSION + 1,
+      },
     });
     const report = pipelineReport(result, { code: 'x', embeddings: 'x' });
     expect(report).toMatch(/^> \*\*SYNTHETIC DATA/);
@@ -488,7 +491,8 @@ describe('synthetic cases', () => {
 
   it('refuses code that is older than the totals', async () => {
     const file = parseTotals(CASES['worse-release'].build());
-    await expect(runPipeline(file, current, good())).rejects.toThrow(
+    const old = { ...current, version: 1 };
+    await expect(runPipeline(file, old, good())).rejects.toThrow(
       'under a new version'
     );
   });

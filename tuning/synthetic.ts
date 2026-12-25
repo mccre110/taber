@@ -1,7 +1,7 @@
 // Made-up totals with a known problem, to check how the pipeline reacts. They
 // are counted from made-up reports, week by week, as a collector would.
 import { seededRandom, seedFrom, type Random } from '../bench/fixtures';
-import { buildReport, newTotals } from '../src/lib/usage-data';
+import { buildReport, newTotals, TUNING_VERSION } from '../src/lib/usage-data';
 import type { Outcome } from './pipeline';
 import type { SettingsChange } from './settings';
 import {
@@ -54,7 +54,12 @@ interface Phase {
 function totalsFrom(name: string, phases: Phase[]): UsageTotalsFile {
   const random = seededRandom(seedFrom(`synthetic ${name}`));
   const weeks: UsageTotalsFile['weeks'] = [];
-  for (const { tuning = 1, weeks: length, people, behavior } of phases) {
+  for (const {
+    tuning = TUNING_VERSION,
+    weeks: length,
+    people,
+    behavior,
+  } of phases) {
     // Some people correct a lot, every week. That is what makes weeks alike.
     const crowd = Array.from({ length: people }, () => ({
       eagerness: -Math.log(1 - random()),
@@ -173,7 +178,7 @@ export const CASES: Record<string, SyntheticCase> = {
     expected: 'not-confirmed',
     build: () =>
       totalsFrom('worse-release', [
-        { weeks: 6, people: 240, behavior: HAPPY },
+        { tuning: 1, weeks: 6, people: 240, behavior: HAPPY },
         { tuning: 2, weeks: 6, people: 240, behavior: LOOSE },
       ]),
   },
