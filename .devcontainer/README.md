@@ -1,7 +1,7 @@
 # Dev Container with XFCE Desktop and noVNC
 
 This dev container includes:
-- Node.js 22 development environment
+- Node.js 24 development environment
 - Chromium and Firefox browsers
 - XFCE desktop environment
 - VNC server (TigerVNC)
