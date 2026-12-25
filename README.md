@@ -1,119 +1,119 @@
+<p align="center">
+  <img src="images/icon-128.png" alt="Taber" width="96" height="96">
+</p>
+
 # Taber
 
-Taber is a Manifest V3 browser extension that groups open tabs into tasks. It watches tab titles, URLs, creation times, and switching patterns, then applies Chrome tab groups so related work stays together.
+Your tabs, grouped by task.
 
-The packaged extension name, popup title, and npm package name are **Taber**.
+Taber is a Manifest V3 extension for Chrome and Firefox. It watches open tabs, scores which ones belong together, and files them into named tab groups while you work. Grouping runs on your machine: MiniLM title scoring for English titles, plus site and switching. No account, no Taber server.
 
-Grouping runs in the background. The popup lists the window's tabs by group, with search, and has the regroup, pause, ungroup, and settings controls.
+[![CI](https://github.com/mccre110/taber/actions/workflows/ci.yml/badge.svg)](https://github.com/mccre110/taber/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/mccre110/taber)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/mccre110/taber?include_prereleases)](https://github.com/mccre110/taber/releases)
+
+Landing page: [mccre110.github.io/taber](https://mccre110.github.io/taber/)
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <img src="site/public/media/tab-strip.webp" alt="Grouped tab strip">
+      <br>
+      <sub>Grouped tab strip</sub>
+    </td>
+    <td width="33%" valign="top">
+      <img src="site/public/media/popup.webp" alt="Taber popup">
+      <br>
+      <sub>Popup</sub>
+    </td>
+    <td width="33%" valign="top">
+      <img src="site/public/media/settings.webp" alt="Taber settings">
+      <br>
+      <sub>Settings</sub>
+    </td>
+  </tr>
+</table>
 
 ## What it does
 
-On startup, and then on a timer, Taber:
+On startup, and then on a timer, Taber scores every pair of open tabs, clusters the ones that match well enough, and creates or updates tab groups for clusters with two or more tabs. A tab on its own stays ungrouped.
 
-1. Collects open tabs that have an id, URL, and title.
-2. Scores every pair of tabs for similarity.
-3. Clusters tabs whose scores meet the similarity threshold.
-4. Creates or updates Chrome tab groups for clusters with two or more tabs.
-5. Saves cluster state in `chrome.storage.local`.
+Drag a tab into or out of a group and Taber leaves that tab where you put it until you close it.
 
-Single-tab clusters stay ungrouped. Tabs the user manually adds to a group, or removes from a group, are respected until that tab is closed.
+The popup lists the current window's tabs by group. From there you can search, focus or close a tab, turn auto-grouping on or off, group now, ungroup everything, and open settings.
 
-### Similarity
+Taber also replaces the new tab page with search, most visited sites, open groups from every window, minimized groups, and recently closed tabs.
 
-Each pair gets a weighted score from four signals:
+## How grouping works
 
-| Signal | Default weight | What it measures |
+Each pair of tabs gets a weighted score:
+
+| Signal | Weight | What it measures |
 | --- | --- | --- |
-| Temporal | 0.00 | How close the tabs were created. Score is `exp(-gap / window)` with a 3-minute window. Kept for the score breakdown; MiniLM grouping does not weight it. |
-| Domain | 0.20 | Same host, shared URL path, or related subdomains. |
-| Title | 0.70 | MiniLM cosine similarity of the title plus hostname. English titles only. |
-| Switch | 0.10 | How often the user switches between the two tabs. Five or more switches scores 1.0. |
+| Title | 0.70 | MiniLM cosine similarity of the English title plus hostname |
+| Site | 0.20 | Same host, shared URL path, or related subdomains |
+| Switching | 0.10 | How often you flip between the two tabs |
 
-Title vectors come from MiniLM L6, which runs inside the extension. Taber stores one vector per title and hostname for the browser session, and drops a vector when no open tab still uses it. If the model cannot load, grouping falls back to keyword overlap.
+Title vectors come from MiniLM L6 (`Xenova/all-MiniLM-L6-v2`), which runs inside the extension. The model reads **English titles**. Taber keeps one vector per title and hostname for the browser session, and drops a vector when no open tab still uses it. If the model cannot load, grouping falls back to keyword overlap.
 
-Default clustering threshold is **0.325**. Higher values keep groups smaller and stricter.
+Default match threshold is **0.325**. Higher values keep groups smaller and stricter. Settings let you pick a threshold from 0.3 to 0.6, and a check interval from 30 to 300 seconds. Defaults: auto-grouping on, interval 60 seconds.
 
-Group names use title keywords shared by every tab in the cluster (up to three words). If those tabs only share a site name, the group is named after the site. Colors are chosen from Chrome’s tab-group palette.
+Group names use title keywords shared by every tab in the cluster (up to three words). If those tabs only share a site name, the group is named after the site.
 
-### Popup
-
-Open the extension icon to:
-
-- See the current window's tabs, listed under their tab groups
-- Search tabs by title or URL, and press Enter to go to the first match
-- Click a tab to focus it, or close it from the list
-- **Auto-grouping** — turn automatic grouping on or off
-- **Group tabs now** — cluster immediately, even while auto-grouping is off
-- **Ungroup all** — remove the tab groups in every window, after a confirmation prompt
-- **Settings** (gear icon) — set the match threshold (0.3–0.6) and how often Taber checks for new groups (30–300 seconds)
-
-The popup follows the system's light or dark theme.
-
-Defaults: auto-grouping on, threshold `0.325`, interval `60` seconds.
-
-### New tab page
-
-Taber replaces Chrome's new tab page with one that shows:
-
-- A search box for the web (using the browser's default search engine) and open tabs. Press `/` to focus it once the page has focus.
-- Your most visited sites
-- Tab groups and other open tabs from every window, most recently used first
-- Minimized groups, which stay saved until you reopen or delete them
-- Recently closed tabs and windows
-
-Each open group has two controls. The arrow collapses it, both here and in the tab strip. The minus button minimizes it: its tabs close and Taber keeps the group so you can reopen it later. A group of two or more tabs that you close in Chrome is kept too, up to the 20 most recent. Chrome's own saved groups can't be read by extensions, so groups closed before Taber was watching don't appear. Reopening loads each page again, so unsaved input is lost.
-
-Choosing an open or recently closed tab closes the new tab page you came from.
-
-### Permissions and data
-
-The extension requests `tabs`, `tabGroups`, `storage`, and `alarms`. The new tab page adds `search`, `sessions` (recently closed tabs), `topSites` (most visited sites), and `favicon`. It does not request host permissions. Grouping uses tab titles, URLs, and activation history. Settings, cluster state, and minimized groups stay in `chrome.storage.local` on the local browser profile. Session maps and switch counts stay in `chrome.storage.session`. See [PRIVACY.md](PRIVACY.md).
-
-## Requirements
-
-- Node.js 18 or newer (the devcontainer uses Node 22)
-- npm
-- Chrome or Chromium for the default build
-- For end-to-end tests: a display (headed browser) and Playwright’s Chromium and Firefox builds
+Everything stays local. See [Privacy](#privacy).
 
 ## Install
+
+Grab the **v1.0.0-beta.1** prerelease packages:
+
+**[github.com/mccre110/taber/releases/tag/v1.0.0-beta.1](https://github.com/mccre110/taber/releases/tag/v1.0.0-beta.1)**
+
+- Chrome: [`taber-chrome-1.0.0-beta.1.zip`](https://github.com/mccre110/taber/releases/download/v1.0.0-beta.1/taber-chrome-1.0.0-beta.1.zip)
+- Firefox: [`taber-firefox-1.0.0-beta.1.xpi`](https://github.com/mccre110/taber/releases/download/v1.0.0-beta.1/taber-firefox-1.0.0-beta.1.xpi)
+
+### Chrome
+
+1. Download the Chrome zip and unzip it.
+2. Open `chrome://extensions` and turn on Developer mode.
+3. Choose **Load unpacked** and pick the unzipped folder (the one that contains `manifest.json`).
+4. Pin Taber to the toolbar.
+
+### Firefox
+
+The Firefox package is unsigned. Load it as a temporary add-on:
+
+1. Download the Firefox xpi.
+2. Open `about:debugging#/runtime/this-firefox`.
+3. Choose **Load Temporary Add-on** and pick the xpi (or its `manifest.json`).
+
+Firefox unloads a temporary add-on when you restart the browser.
+
+## Build from source
+
+You need Git, npm, and Node.js 18 or newer.
 
 ```bash
 git clone https://github.com/mccre110/taber.git
 cd taber
 npm ci
-```
-
-`npm install` also works if you are changing dependencies.
-
-## Develop
-
-Start a Chrome session with the extension loaded:
-
-```bash
-npm run dev
-```
-
-Firefox development build:
-
-```bash
-npm run dev-firefox
-```
-
-`npm start` is an alias for the Extension.js start command.
-
-## Build
-
-```bash
 npm run build
 ```
 
-This writes an unpacked Chrome extension to `dist/chrome`. The first build downloads the English MiniLM model and ONNX WASM runtime into `public/`. Load that folder from `chrome://extensions` with Developer mode enabled (**Load unpacked**).
+The first build downloads the English MiniLM model and ONNX WASM runtime into `public/`. Chrome output lands in `dist/chrome`. Load that folder from `chrome://extensions` with Developer mode on.
 
-A Firefox production build writes to `dist/firefox`:
+Firefox production build:
 
 ```bash
 npm run build:firefox
+```
+
+That writes `dist/firefox`.
+
+Live reload while you hack:
+
+```bash
+npm run dev            # Chrome
+npm run dev-firefox    # Firefox
 ```
 
 Zip packages for sideloading:
@@ -124,100 +124,24 @@ npm run package
 
 That writes `release-assets/taber-chrome-<version>.zip` and `release-assets/taber-firefox-<version>.xpi`.
 
-## Release
-
-`.github/workflows/release.yml` builds those packages and attaches them to a GitHub release. It does not publish to the Chrome Web Store or Firefox Add-ons.
-
-Cut a release in either way:
-
-1. Push a version tag: `git tag v1.0.0 && git push origin v1.0.0`
-2. Or publish a GitHub release for an existing version tag
-
-The workflow checks out that tag, runs unit tests, stamps the tag version into the built manifests, packages Chrome and Firefox, and uploads:
-
-- `taber-chrome-<version>.zip`
-- `taber-firefox-<version>.xpi`
-
-If the tag was pushed without a GitHub release, the workflow creates one. Tags with a hyphen (`v1.0.0-rc.1`) are marked as prereleases.
-
-## Tests
-
-Unit tests use Jest and jsdom. They cover the background observer, similarity, clustering, group manager, storage, message handlers, and popup controls.
+### Tests, lint, format
 
 ```bash
 npm test
-npm run test:watch
-npm run test:coverage
-```
-
-End-to-end tests build the extension first, then launch a headed browser:
-
-```bash
-npx playwright install chromium firefox
-
-npm run test:e2e              # Jest e2e (settings persistence)
-npm run test:e2e:chrome       # Playwright, Chromium
-npm run test:e2e:firefox      # Playwright, Firefox
-npm run test:e2e:playwright   # Playwright, both browsers
-npm run test:e2e:all          # Jest e2e, then Playwright
-npm run test:all              # unit tests, then all e2e
-```
-
-Playwright specs live in `e2e/playwright`. The Jest e2e file is `e2e/settings-persistence.e2e.test.ts`.
-
-## Lint and format
-
-```bash
 npm run lint
-npm run lint:fix
 npm run format
-npm run format:check
 ```
 
-## Project layout
+End-to-end tests need a display and Playwright's Chromium and Firefox builds. See `package.json` for `test:e2e`, `test:e2e:chrome`, `test:e2e:firefox`, and `test:all`.
 
-```
-manifest.json              Extension manifest
-popup.html                 Popup document
-src/popup.tsx              React popup entry
-src/App.tsx                Popup UI
-newtab.html                New tab document
-src/newtab.tsx             New tab entry
-src/newtab/                New tab UI
-src/components/            Controls, settings, tab list
-src/components/ui/         shadcn/ui components
-globals.css                shadcn/ui theme shared by extension pages
-src/background/index.ts    Background worker, timer, messages
-src/background/observer.ts Tab event log and switch history
-src/background/similarity.ts
-src/background/clustering.ts
-src/background/groupManager.ts
-src/background/storage.ts
-e2e/                       End-to-end tests
-site/                      Landing page
-demo/                      Demo video and screenshot capture
-```
+## Privacy
 
-`milestone1.md` describes the original MVP. `milestone2.md` describes planned later work.
+Taber runs in your browser. It reads tab titles, URLs, and activation history so it can group tabs. Settings, cluster state, and minimized groups stay in `chrome.storage.local` on this browser profile. Session maps, switch counts, and title vectors stay in `chrome.storage.session`.
 
-## License and privacy
+The extension requests `tabs`, `tabGroups`, `storage`, and `alarms`. The new tab page also uses `search`, `sessions`, `topSites`, and `favicon`. Taber does not request host permissions.
 
-Taber is licensed under the [Apache License 2.0](LICENSE). The privacy policy is in [PRIVACY.md](PRIVACY.md). After the landing page is published, the same policy is at `privacy.html` on the GitHub Pages site.
+Full policy: [PRIVACY.md](PRIVACY.md), and [privacy.html](https://mccre110.github.io/taber/privacy.html) on the landing site.
 
-## Landing page
+## License
 
-`site` holds the landing page, a separate Vite app built with React, Tailwind, and shadcn/ui. Its live demo imports the grouping code from `src/background` and scores titles with vectors saved from the extension, so the page never loads the model.
-
-```bash
-cd site
-npm ci
-npm run dev
-```
-
-Links, the demo video, and screenshots are set in `site/src/site.ts`, and the media files are in `site/public/media`. [`demo/README.md`](demo/README.md) explains how to render the video and capture the screenshots again. The privacy policy page is `site/public/privacy.html`.
-
-`.github/workflows/pages.yml` publishes the page when changes to it reach `main`. In the repository settings, set **Pages > Source** to **GitHub Actions** first.
-
-## Dev container
-
-`.devcontainer` provides Node 22, Chromium, Firefox, and a headed XFCE desktop over noVNC. See [`.devcontainer/README.md`](.devcontainer/README.md).
+Taber is open source under the [Apache License 2.0](LICENSE).
