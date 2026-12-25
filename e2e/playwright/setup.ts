@@ -112,6 +112,24 @@ export async function clearExtensionState(page: ExtensionPage): Promise<void> {
   await wait(200);
 }
 
+/** Puts the background worker to sleep, as the browser does after a while idle. */
+export async function stopWorker(page: ExtensionPage): Promise<void> {
+  if (!('context' in page)) {
+    await page.stopBackground();
+    return;
+  }
+  const cdp = await page.context().newCDPSession(page);
+  const workers = async () =>
+    (await cdp.send('Target.getTargets')).targetInfos.filter(
+      ({ type }) => type === 'service_worker'
+    );
+  for (const { targetId } of await workers()) {
+    await cdp.send('Target.closeTarget', { targetId });
+  }
+  while ((await workers()).length > 0) await wait(50);
+  await cdp.detach();
+}
+
 export async function closeBrowser(context: BrowserContext): Promise<void> {
   await context.close();
 }

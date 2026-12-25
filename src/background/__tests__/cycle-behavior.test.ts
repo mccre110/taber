@@ -1,10 +1,11 @@
 /** Worker-level tests for cycle fingerprinting, pause, and startup buffering. */
 
-/** Vectors that put both tabs in one group. */
+/** Vectors that put tabs 1 and 2 in one group and leave tab 3 out of it. */
 const mockSameTopic = () =>
   new Map([
     [1, new Float32Array([1, 0])],
     [2, new Float32Array([1, 0])],
+    [3, new Float32Array([0, 1])],
   ]);
 
 jest.mock('../embeddings', () => ({
@@ -326,5 +327,108 @@ describe('pause and startup', () => {
     emit('alarms.onAlarm', { name: 'taber-clustering' });
     await wait(20_000);
     expect(embedTabs).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe.each([
+  ['normal', false],
+  ['private', true],
+])('tabs the user drags in a %s window', (_name, incognito) => {
+  let groupId: number;
+
+  const placement = () => tabs.map((tab) => tab.groupId);
+  const drag = (tabId: number, to: number) => moveTabs(tabId, to);
+
+  /** Restarts the worker with an event that happened while it was asleep. */
+  async function wakeWith(happen: () => void, report: () => void) {
+    listeners = {};
+    jest.resetModules();
+    happen();
+    await import('../index');
+    report();
+  }
+  const dragWhileAsleep = (tabId: number, to: number) =>
+    wakeWith(
+      () => drag(tabId, to),
+      () => emit('tabs.onUpdated', tabId, { groupId: to }, tabs[tabId - 1])
+    );
+  const dragJustAfterWaking = (tabId: number, to: number) =>
+    wakeWith(
+      () => {},
+      () => drag(tabId, to)
+    );
+
+  /** Lets Taber group again after something else changed. */
+  async function regroupAfterChange() {
+    await wait(5000);
+    tabs[1].title = 'Issues (1)';
+    await alarm();
+  }
+
+  beforeEach(async () => {
+    tabs = [1, 2, 3].map((id) => ({
+      id,
+      title: ['Docs', 'Issues', 'Recipes'][id - 1],
+      url: `https://site${id}.example/`,
+      windowId: 1,
+      groupId: NONE,
+      pinned: false,
+      incognito,
+    }));
+    groups = [];
+    session = {};
+    await startWorker();
+    await wait(4000);
+    groupId = tabs[0].groupId;
+    expect(groupId).not.toBe(NONE);
+    expect(placement()).toEqual([groupId, groupId, NONE]);
+    expect(sessionState()?.manualGroupAdditions).toEqual({});
+    expect(sessionState()?.manualGroupRemovals).toEqual([]);
+  });
+
+  describe.each([
+    [
+      'while the worker is awake',
+      async (id: number, to: number) => drag(id, to),
+    ],
+    ['while the worker is asleep', dragWhileAsleep],
+    ['just after the worker wakes', dragJustAfterWaking],
+  ])('%s', (_when, move) => {
+    it('stay out of a group', async () => {
+      await move(1, NONE);
+      await regroupAfterChange();
+      expect(tabs[0].groupId).toBe(NONE);
+      expect(sessionState()?.manualGroupRemovals).toEqual([1]);
+    });
+
+    it('stay in a group', async () => {
+      await move(3, groupId);
+      await regroupAfterChange();
+      expect(placement()).toEqual([groupId, groupId, groupId]);
+      expect(sessionState()?.manualGroupAdditions).toEqual({ '3': groupId });
+    });
+
+    it('stay in a group they were dragged out of and back into', async () => {
+      await move(1, NONE);
+      drag(1, groupId);
+      await regroupAfterChange();
+      expect(placement()).toEqual([groupId, groupId, NONE]);
+      expect(sessionState()?.manualGroupRemovals).toEqual([]);
+    });
+  });
+
+  it('are forgotten when they closed while the worker was asleep', async () => {
+    const [closed] = tabs;
+    await wakeWith(
+      () => {
+        tabs = tabs.slice(1);
+      },
+      () => {
+        emit('tabs.onUpdated', 1, { groupId: NONE }, closed);
+        emit('tabs.onRemoved', 1, { windowId: 1, isWindowClosing: false });
+      }
+    );
+    await wait(5000);
+    expect(sessionState()?.manualGroupRemovals).toEqual([]);
   });
 });

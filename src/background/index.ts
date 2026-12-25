@@ -177,6 +177,7 @@ const tabUpdateBuffer: Array<{
   tabId: number;
   changeInfo: chrome.tabs.TabChangeInfo;
   applyingGroupsAtEvent: boolean;
+  incognito: boolean;
 }> = [];
 let stateRestoredDone = false;
 let resolveStateRestored!: () => void;
@@ -185,18 +186,21 @@ const stateRestored = new Promise<void>((resolve) => {
 });
 
 function flushBufferedEvents(): void {
-  for (const event of observerEventBuffer) {
-    handleObserverEvent(event);
-  }
-  observerEventBuffer.length = 0;
+  // Closing a grouped tab also reports it leaving the group, so replay that
+  // first and let the close clean up after it.
   for (const update of tabUpdateBuffer) {
     handleTabUpdated(
       update.tabId,
       update.changeInfo,
-      update.applyingGroupsAtEvent
+      update.applyingGroupsAtEvent,
+      update.incognito
     );
   }
   tabUpdateBuffer.length = 0;
+  for (const event of observerEventBuffer) {
+    handleObserverEvent(event);
+  }
+  observerEventBuffer.length = 0;
 }
 
 observer.addEventListener((event: TabEvent) => {
@@ -207,10 +211,16 @@ observer.addEventListener((event: TabEvent) => {
   handleObserverEvent(event);
 });
 
+/**
+ * Private clusters are never saved, so after a restart they are read from the
+ * groups as they are by then. They already include any move that happened
+ * before that, and cannot be used to tell whether the user made it.
+ */
 function handleTabUpdated(
   tabId: number,
   changeInfo: chrome.tabs.TabChangeInfo,
-  applyingGroupsAtEvent: boolean
+  applyingGroupsAtEvent: boolean,
+  clustersIncludeMove = false
 ): void {
   if (changeInfo.groupId !== undefined && !applyingGroupsAtEvent) {
     const groupId = changeInfo.groupId;
@@ -229,7 +239,11 @@ function handleTabUpdated(
         }
       }
 
-      if (!isExpectedGroup) {
+      if (
+        !isExpectedGroup ||
+        clustersIncludeMove ||
+        manualGroupRemovals.has(tabId)
+      ) {
         console.log(
           `Manual addition detected: tab ${tabId} added to group ${groupId}`
         );
@@ -239,15 +253,11 @@ function handleTabUpdated(
       }
     } else {
       const cluster = clusters.find((c) => c.tabIds.includes(tabId));
-      if (cluster) {
-        const mappings = getGroupMapping();
-        const mapping = mappings.find((m) => m.clusterId === cluster.id);
-        if (mapping) {
-          console.log(
-            `Manual removal detected: tab ${tabId} removed from cluster ${cluster.id}`
-          );
-          manualGroupRemovals.add(tabId);
-        }
+      const wasGrouped =
+        cluster && getGroupMapping().some((m) => m.clusterId === cluster.id);
+      if (wasGrouped || clustersIncludeMove) {
+        console.log(`Manual removal detected: tab ${tabId}`);
+        manualGroupRemovals.add(tabId);
       }
       manualGroupAdditions.delete(tabId);
       persistSessionState().catch(console.error);
@@ -259,11 +269,16 @@ chrome.tabs.onUpdated.addListener(
   (
     tabId: number,
     changeInfo: chrome.tabs.TabChangeInfo,
-    _tab: chrome.tabs.Tab
+    tab: chrome.tabs.Tab
   ) => {
     const applyingGroupsAtEvent = isApplyingGroups();
     if (!stateRestoredDone) {
-      tabUpdateBuffer.push({ tabId, changeInfo, applyingGroupsAtEvent });
+      tabUpdateBuffer.push({
+        tabId,
+        changeInfo,
+        applyingGroupsAtEvent,
+        incognito: tab.incognito,
+      });
       return;
     }
     handleTabUpdated(tabId, changeInfo, applyingGroupsAtEvent);
