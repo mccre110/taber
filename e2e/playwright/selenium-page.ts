@@ -82,7 +82,9 @@ function readAddonUuid(profileDir: string, geckoId: string): string {
   return match[1];
 }
 
-export async function launchFirefoxSession(): Promise<FirefoxSession> {
+export async function launchFirefoxSession(
+  allowPrivateBrowsing = false
+): Promise<FirefoxSession> {
   const extensionDir = path.join(process.cwd(), 'dist/firefox');
   if (!fs.existsSync(path.join(extensionDir, 'manifest.json'))) {
     throw new Error(
@@ -118,7 +120,10 @@ export async function launchFirefoxSession(): Promise<FirefoxSession> {
     .setFirefoxService(service)
     .build();
 
-  await driver.installAddon(extensionDir, true);
+  await driver.installWebExtension(extensionDir, {
+    permanent: false,
+    allowPrivateBrowsing,
+  });
   await new Promise((resolve) => setTimeout(resolve, 1000));
 
   const extensionId = readAddonUuid(profileDir, 'taber@mccre110.github.io');

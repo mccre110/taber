@@ -48,6 +48,7 @@ jest.mock('../groupManager', () => ({
   loadGroupMapping: jest.fn(),
   getLastAppliedStyles: jest.fn(() => ({})),
   loadLastAppliedStyles: jest.fn(),
+  readPrivateClusters: jest.fn(async () => []),
 }));
 
 describe('Background Service Worker', () => {

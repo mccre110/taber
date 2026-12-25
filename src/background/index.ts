@@ -23,6 +23,7 @@ import {
   loadGroupMapping,
   getLastAppliedStyles,
   loadLastAppliedStyles,
+  readPrivateClusters,
 } from './groupManager';
 import {
   loadSettings,
@@ -344,11 +345,21 @@ async function runClustering(
   };
 
   const clusteringStartedAt = performance.now();
-  if (clusters.length === 0) {
-    clusters = clusterTabs(tabMetadata, history, clusteringConfig);
-  } else {
-    clusters = updateClusters(clusters, tabMetadata, history, clusteringConfig);
-  }
+  // Names and colors depend on every tab in a pass, so private tabs get their
+  // own and cannot shape what is saved for normal windows.
+  clusters = [false, true].flatMap((incognito) => {
+    const tabs = tabMetadata.filter(
+      (tab) => Boolean(tab.incognito) === incognito
+    );
+    const existing = clusters.filter(
+      (cluster) => Boolean(cluster.incognito) === incognito
+    );
+    const next =
+      existing.length === 0
+        ? clusterTabs(tabs, history, clusteringConfig)
+        : updateClusters(existing, tabs, history, clusteringConfig);
+    return next.map((cluster) => ({ ...cluster, incognito }));
+  });
   const clusteringMs = performance.now() - clusteringStartedAt;
 
   (globalThis as any).clusters = clusters;
@@ -488,6 +499,8 @@ async function initializeAutoGrouping(): Promise<void> {
       (globalThis as any).clusters = clusters;
       console.log(`Restored ${clusters.length} clusters from storage`);
     }
+    clusters = [...clusters, ...(await readPrivateClusters())];
+    (globalThis as any).clusters = clusters;
 
     isPaused = currentSettings.autogroupingPaused ?? false;
     console.log('Auto-grouping paused:', isPaused);
