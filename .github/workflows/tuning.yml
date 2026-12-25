@@ -1,0 +1,62 @@
+name: Tuning
+
+# Tries the tuning pipeline on made-up totals. It cannot change anything.
+# tuning/README.md lists what a schedule and automatic pull requests would need.
+on:
+  workflow_dispatch:
+    inputs:
+      case:
+        description: Synthetic case
+        type: choice
+        default: all
+        options:
+          - all
+          - too-loose
+          - too-tight
+          - too-tight-wrong-tabs
+          - site-weight-too-high
+          - wrong-groups
+          - worse-release
+          - noise
+          - too-few-reports
+          - poisoned-weeks
+          - poisoned-slowly
+          - edited-counters
+      apply:
+        description: Ask for a settings change. Always refused for synthetic data
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  tune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Run the pipeline
+        shell: bash
+        env:
+          CASE: ${{ inputs.case }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          args=()
+          if [ "$CASE" = all ]; then command=tune:synthetic
+          else command=tune; args+=(--synthetic "$CASE"); fi
+          if [ "$APPLY" = true ]; then args+=(--apply); fi
+          npm run --silent "$command" -- "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: inputs.case != 'all'
+        with:
+          name: synthetic-tuning-report
+          path: tuning/results/SYNTHETIC-*
+          if-no-files-found: error
