@@ -11,11 +11,11 @@ import {
 } from "@/components/ui/card"
 import { fetchNewestRelease } from "@/lib/latest-release"
 import {
+  CHROME_STORE_URL,
   DEMO_VIDEO,
   FALLBACK_RELEASE,
   REPO_URL,
   SCREENSHOTS,
-  STORE_URL,
   type ReleasePackages,
 } from "@/site"
 
@@ -106,14 +106,10 @@ function Section({
   )
 }
 
-function InstallButton({ size }: { size?: "lg" }) {
+function AddToChromeButton({ size }: { size?: "lg" }) {
   return (
     <Button asChild size={size}>
-      {STORE_URL ? (
-        <a href={STORE_URL}>Add to Chrome</a>
-      ) : (
-        <a href="#install">Install</a>
-      )}
+      <a href={CHROME_STORE_URL}>Add to Chrome</a>
     </Button>
   )
 }
@@ -136,7 +132,7 @@ function Header() {
           <Button asChild variant="ghost" className="mr-2">
             <a href={REPO_URL}>GitHub</a>
           </Button>
-          <InstallButton />
+          <AddToChromeButton />
         </nav>
       </div>
     </header>
@@ -194,11 +190,20 @@ export function App() {
               how you switch between them.
             </p>
             <div className="mt-8 flex justify-center gap-3">
-              <InstallButton size="lg" />
+              <AddToChromeButton size="lg" />
               <Button asChild size="lg" variant="outline">
                 <a href="#video">Watch the demo</a>
               </Button>
             </div>
+            <p className="mt-4 text-sm text-muted-foreground">
+              Using Firefox?{" "}
+              <a
+                href="#install"
+                className="text-foreground underline underline-offset-4"
+              >
+                See the install steps
+              </a>
+            </p>
           </div>
           <div className="mt-12 sm:mt-14">
             <TabDemo />
@@ -242,12 +247,26 @@ export function App() {
         <Section
           id="install"
           title="Install"
-          intro={`Download the ${release.tag} ${releaseKind} for Chrome or Firefox, then load it in the browser.`}
+          intro="Add Taber to Chrome from the Chrome Web Store. For Firefox, download the package from GitHub and load it."
         >
           <div className="grid gap-10 md:grid-cols-2">
             <div className="min-w-0">
               <h3 className="mb-4 font-medium">Chrome</h3>
-              <Button asChild>
+              <AddToChromeButton />
+              <ol className="mt-6 grid list-decimal gap-3 pl-5 text-muted-foreground marker:text-foreground">
+                <li>
+                  On the store page, choose Add to Chrome, then Add extension.
+                </li>
+                <li>Pin Taber to the toolbar to reach its popup.</li>
+              </ol>
+              <h4 className="mt-10 font-medium">
+                Try the {release.tag} {releaseKind}
+              </h4>
+              <p className="mt-2 mb-4 text-muted-foreground">
+                New builds are released on GitHub first, so the store version
+                can be older.
+              </p>
+              <Button asChild variant="outline">
                 <a href={release.chromeZipUrl}>Download Chrome zip</a>
               </Button>
               <ol className="mt-6 grid list-decimal gap-3 pl-5 text-muted-foreground marker:text-foreground">
@@ -273,7 +292,10 @@ export function App() {
                   </code>
                   .
                 </li>
-                <li>Pin Taber to the toolbar to reach its popup.</li>
+                <li>
+                  If you also have the store version, turn it off so only one
+                  copy groups your tabs.
+                </li>
               </ol>
             </div>
             <div className="min-w-0">

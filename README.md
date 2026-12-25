@@ -8,6 +8,7 @@ Your tabs, grouped by task.
 
 Taber is a Manifest V3 extension for Chrome and Firefox. It watches open tabs, scores which ones belong together, and files them into named tab groups while you work. Grouping runs on your machine: MiniLM title scoring for English titles, plus site and switching. No account, no Taber server.
 
+[![Chrome Web Store](https://img.shields.io/badge/chrome%20web%20store-available-brightgreen)](https://chromewebstore.google.com/detail/taber/pcchmnanagcpncilcncnpphcpljiojii)
 [![CI](https://github.com/mccre110/taber/actions/workflows/ci.yml/badge.svg)](https://github.com/mccre110/taber/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/mccre110/taber)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/mccre110/taber?include_prereleases)](https://github.com/mccre110/taber/releases)
@@ -64,29 +65,28 @@ Everything stays local. See [Privacy](#privacy).
 
 ## Install
 
-Grab the **v1.0.0-beta.1** prerelease packages:
-
-**[github.com/mccre110/taber/releases/tag/v1.0.0-beta.1](https://github.com/mccre110/taber/releases/tag/v1.0.0-beta.1)**
-
-- Chrome: [`taber-chrome-1.0.0-beta.1.zip`](https://github.com/mccre110/taber/releases/download/v1.0.0-beta.1/taber-chrome-1.0.0-beta.1.zip)
-- Firefox: [`taber-firefox-1.0.0-beta.1.xpi`](https://github.com/mccre110/taber/releases/download/v1.0.0-beta.1/taber-firefox-1.0.0-beta.1.xpi)
-
 ### Chrome
 
-1. Download the Chrome zip and unzip it.
-2. Open `chrome://extensions` and turn on Developer mode.
-3. Choose **Load unpacked** and pick the unzipped folder (the one that contains `manifest.json`).
-4. Pin Taber to the toolbar.
+Add Taber from the **[Chrome Web Store](https://chromewebstore.google.com/detail/taber/pcchmnanagcpncilcncnpphcpljiojii)**, then pin it to the toolbar.
 
 ### Firefox
 
 The Firefox package is unsigned. Load it as a temporary add-on:
 
-1. Download the Firefox xpi.
+1. Download `taber-firefox-<version>.xpi` from the newest [GitHub release](https://github.com/mccre110/taber/releases).
 2. Open `about:debugging#/runtime/this-firefox`.
 3. Choose **Load Temporary Add-on** and pick the xpi (or its `manifest.json`).
 
 Firefox unloads a temporary add-on when you restart the browser.
+
+### Try a prerelease in Chrome
+
+New builds are released on GitHub first, so the store version can be older.
+
+1. Download `taber-chrome-<version>.zip` from [GitHub releases](https://github.com/mccre110/taber/releases) and unzip it.
+2. Open `chrome://extensions` and turn on Developer mode.
+3. Choose **Load unpacked** and pick the unzipped folder (the one that contains `manifest.json`).
+4. If you also have the store version, turn it off so only one copy groups your tabs.
 
 ## Build from source
 
@@ -144,7 +144,7 @@ End-to-end tests need a display and Playwright's Chromium and Firefox builds. Se
 
 Taber runs in your browser. It reads tab titles, URLs, and activation history so it can group tabs. Settings, cluster state, and minimized groups stay in `chrome.storage.local` on this browser profile. Session maps, switch counts, and title vectors stay in `chrome.storage.session`. An optional setting, off by default, counts how often you correct Taber's groups. Those totals stay on this browser profile too.
 
-The extension requests `tabs`, `tabGroups`, `storage`, `alarms`, and `offscreen` (Chrome only: a hidden page that runs the local title model so the service worker stays responsive). The new tab page also uses `search`, `sessions`, `topSites`, and `favicon`. Taber does not request host permissions.
+The extension requests `tabs`, `tabGroups`, `storage`, `alarms`, and `offscreen` (Chrome only: a hidden page that runs the local title model so the service worker stays responsive). The new tab page also uses `search`, `sessions`, and `topSites`, and both the popup and the new tab page use `favicon`. Taber does not request host permissions.
 
 Full policy: [PRIVACY.md](PRIVACY.md), and [privacy.html](https://mccre110.github.io/taber/privacy.html) on the landing site.
 

@@ -1,7 +1,7 @@
 export const REPO_URL = "https://github.com/mccre110/taber"
 
-/** Set this once Taber is listed, and the main button becomes "Add to Chrome". */
-export const STORE_URL: string | null = null
+export const CHROME_STORE_URL =
+  "https://chromewebstore.google.com/detail/taber/pcchmnanagcpncilcncnpphcpljiojii"
 
 export const RELEASES_API_URL =
   "https://api.github.com/repos/mccre110/taber/releases?per_page=20"
