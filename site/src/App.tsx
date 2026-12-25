@@ -1,6 +1,5 @@
-import type { ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { Hand, Lock, Pause, SlidersHorizontal } from "lucide-react"
-import { CopyCommand } from "@/components/copy-command"
 import { DemoVideo, Screenshot } from "@/components/media"
 import { TabDemo } from "@/components/tab-demo"
 import { Button } from "@/components/ui/button"
@@ -10,7 +9,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { DEMO_VIDEO, REPO_URL, SCREENSHOTS, STORE_URL } from "@/site"
+import { fetchNewestRelease } from "@/lib/latest-release"
+import {
+  DEMO_VIDEO,
+  FALLBACK_RELEASE,
+  REPO_URL,
+  SCREENSHOTS,
+  STORE_URL,
+  type ReleasePackages,
+} from "@/site"
 
 // Default weights from src/background/embeddings.ts.
 const SIGNALS = [
@@ -57,10 +64,25 @@ const CONTROLS = [
   },
 ]
 
-const INSTALL_COMMANDS = `git clone ${REPO_URL}.git
-cd taber
-npm ci
-npm run build`
+function useNewestRelease() {
+  const [release, setRelease] = useState<ReleasePackages>(FALLBACK_RELEASE)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchNewestRelease()
+      .then((next) => {
+        if (!cancelled) setRelease(next)
+      })
+      .catch(() => {
+        // Keep the fallback packages if GitHub is unreachable.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  return release
+}
 
 function Section({
   id,
@@ -155,6 +177,9 @@ function Signals() {
 }
 
 export function App() {
+  const release = useNewestRelease()
+  const releaseKind = release.prerelease ? "prerelease" : "release"
+
   return (
     <div id="top">
       <Header />
@@ -216,17 +241,23 @@ export function App() {
 
         <Section
           id="install"
-          title="Install from source"
-          intro="You need Git, npm, and Node.js 18 or newer."
+          title="Install"
+          intro={`Download the ${release.tag} ${releaseKind} for Chrome or Firefox, then load it in the browser.`}
         >
           <div className="grid gap-10 md:grid-cols-2">
             <div className="min-w-0">
-              <h3 className="mb-4 font-medium">Build the extension</h3>
-              <CopyCommand command={INSTALL_COMMANDS} />
-            </div>
-            <div className="min-w-0">
-              <h3 className="mb-4 font-medium">Load it in Chrome</h3>
-              <ol className="grid list-decimal gap-3 pl-5 text-muted-foreground marker:text-foreground">
+              <h3 className="mb-4 font-medium">Chrome</h3>
+              <Button asChild>
+                <a href={release.chromeZipUrl}>Download Chrome zip</a>
+              </Button>
+              <ol className="mt-6 grid list-decimal gap-3 pl-5 text-muted-foreground marker:text-foreground">
+                <li>
+                  Download{" "}
+                  <code className="font-mono text-sm text-foreground">
+                    {release.chromeZipName}
+                  </code>{" "}
+                  and unzip it.
+                </li>
                 <li>
                   Open{" "}
                   <code className="font-mono text-sm text-foreground">
@@ -235,16 +266,57 @@ export function App() {
                   and turn on Developer mode.
                 </li>
                 <li>
-                  Choose Load unpacked, then pick the{" "}
+                  Choose Load unpacked, then pick the unzipped folder that
+                  contains{" "}
                   <code className="font-mono text-sm text-foreground">
-                    dist/chrome
-                  </code>{" "}
-                  folder.
+                    manifest.json
+                  </code>
+                  .
                 </li>
                 <li>Pin Taber to the toolbar to reach its popup.</li>
               </ol>
             </div>
+            <div className="min-w-0">
+              <h3 className="mb-4 font-medium">Firefox</h3>
+              <Button asChild variant="outline">
+                <a href={release.firefoxXpiUrl}>Download Firefox xpi</a>
+              </Button>
+              <ol className="mt-6 grid list-decimal gap-3 pl-5 text-muted-foreground marker:text-foreground">
+                <li>
+                  Download{" "}
+                  <code className="font-mono text-sm text-foreground">
+                    {release.firefoxXpiName}
+                  </code>
+                  .
+                </li>
+                <li>
+                  Open{" "}
+                  <code className="font-mono text-sm text-foreground">
+                    about:debugging
+                  </code>{" "}
+                  and choose This Firefox.
+                </li>
+                <li>Choose Load Temporary Add-on, then pick the xpi file.</li>
+                <li>
+                  Pin Taber from the extensions menu to reach its popup.
+                </li>
+                <li>
+                  This package is unsigned, so Firefox keeps it until you
+                  restart. Load it again after a restart.
+                </li>
+              </ol>
+            </div>
           </div>
+          <p className="mt-8 text-sm text-muted-foreground">
+            Packages are on the{" "}
+            <a
+              href={release.url}
+              className="text-foreground underline-offset-4 hover:underline"
+            >
+              {release.tag} release
+            </a>
+            .
+          </p>
         </Section>
       </main>
       <footer className="border-t">
