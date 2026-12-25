@@ -3,6 +3,24 @@
 
 import { TabObserver, resetObserver } from '../observer';
 
+function createTab(
+  overrides: Partial<chrome.tabs.Tab> & Pick<chrome.tabs.Tab, 'id'>
+): chrome.tabs.Tab {
+  return {
+    index: 0,
+    windowId: 1,
+    highlighted: false,
+    active: true,
+    pinned: false,
+    incognito: false,
+    selected: false,
+    discarded: false,
+    autoDiscardable: true,
+    groupId: -1,
+    ...overrides,
+  };
+}
+
 describe('TabObserver - Pruning and Cleanup', () => {
   let observer: TabObserver;
   let mockTabCreatedListener: (tab: chrome.tabs.Tab) => void;
@@ -41,16 +59,7 @@ describe('TabObserver - Pruning and Cleanup', () => {
 
   it('should prune old events after max age', () => {
     // Create an event
-    mockTabCreatedListener({
-      id: 1,
-      index: 0,
-      windowId: 1,
-      highlighted: false,
-      active: true,
-      pinned: false,
-      incognito: false,
-      groupId: -1,
-    });
+    mockTabCreatedListener(createTab({ id: 1 }));
 
     expect(observer.getEventLog()).toHaveLength(1);
 
@@ -80,31 +89,13 @@ describe('TabObserver - Pruning and Cleanup', () => {
     let currentTime = Date.now();
     Date.now = jest.fn(() => currentTime);
 
-    mockTabCreatedListener({
-      id: 1,
-      index: 0,
-      windowId: 1,
-      highlighted: false,
-      active: true,
-      pinned: false,
-      incognito: false,
-      groupId: -1,
-    });
+    mockTabCreatedListener(createTab({ id: 1 }));
 
     // Fast forward 500ms (half of max age)
     currentTime += 500;
 
     // Create second event
-    mockTabCreatedListener({
-      id: 2,
-      index: 1,
-      windowId: 1,
-      highlighted: false,
-      active: false,
-      pinned: false,
-      incognito: false,
-      groupId: -1,
-    });
+    mockTabCreatedListener(createTab({ id: 2, index: 1, active: false }));
 
     // Fast forward another 600ms (total 1100ms, first event should be pruned)
     currentTime += 600;
