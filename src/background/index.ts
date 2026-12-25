@@ -564,6 +564,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.action === 'unpause') {
     return respond(async () => {
       isPaused = false;
+      currentSettings.enabled = true;
       currentSettings.autogroupingPaused = false;
       await saveSettings(currentSettings);
       await startClusteringAlarm();

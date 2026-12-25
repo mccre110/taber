@@ -4,343 +4,131 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { Settings } from '../Settings';
 
-// Mock chrome.storage.local
-const mockStorage: { [key: string]: any } = {};
-
-global.chrome = {
-  storage: {
-    local: {
-      get: jest.fn((keys: string[] | string) => {
-        const result: { [key: string]: any } = {};
-        const keyArray = Array.isArray(keys) ? keys : [keys];
-        keyArray.forEach((key) => {
-          if (mockStorage[key] !== undefined) {
-            result[key] = mockStorage[key];
-          }
-        });
-        return Promise.resolve(result);
-      }),
-      set: jest.fn((items: { [key: string]: any }) => {
-        Object.assign(mockStorage, items);
-        return Promise.resolve();
-      }),
-    },
-  },
-  runtime: {
-    sendMessage: jest.fn(() => Promise.resolve({ success: true })),
-  },
-} as any;
-
-function getThresholdInput() {
-  const group = screen.getByRole('group', { name: /Clustering Threshold/ });
-  return group.querySelector('input') as HTMLInputElement;
-}
-
 describe('Settings component', () => {
-  const mockOnClose = jest.fn();
+  const onClose = jest.fn();
+  const get = chrome.storage.local.get as jest.Mock;
+  const set = chrome.storage.local.set as jest.Mock;
+  const sendMessage = chrome.runtime.sendMessage as jest.Mock;
+
+  const slider = (name: string) =>
+    screen.getByLabelText(name, { selector: 'input' });
+  const threshold = () => slider('Match threshold');
+  const interval = () => slider('Check for new groups every');
+  const save = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+  const renderWith = async (settings?: object) => {
+    get.mockResolvedValue(settings ? { clusteringSettings: settings } : {});
+    const view = render(<Settings onClose={onClose} />);
+    await waitFor(() => expect(get).toHaveBeenCalled());
+    return view;
+  };
+
+  const saved = {
+    enabled: true,
+    threshold: 0.5,
+    intervalSeconds: 90,
+    autogroupingPaused: true,
+  };
 
   beforeEach(() => {
-    // Clear mock storage before each test
-    Object.keys(mockStorage).forEach((key) => delete mockStorage[key]);
     jest.clearAllMocks();
+    set.mockResolvedValue(undefined);
+    sendMessage.mockResolvedValue({ success: true });
   });
 
-  it('should render settings modal', async () => {
-    render(<Settings onClose={mockOnClose} />);
+  it('should show defaults when nothing is saved', async () => {
+    await renderWith();
 
-    await waitFor(() => {
-      expect(screen.getByText('Settings')).toBeInTheDocument();
+    expect(threshold()).toHaveValue('0.4');
+    expect(interval()).toHaveValue('60');
+    expect(screen.getByText('1 minute')).toBeInTheDocument();
+  });
+
+  it('should show saved settings', async () => {
+    await renderWith(saved);
+
+    await waitFor(() => expect(threshold()).toHaveValue('0.5'));
+    expect(interval()).toHaveValue('90');
+    expect(screen.getByText('0.50')).toBeInTheDocument();
+    expect(screen.getByText('1.5 minutes')).toBeInTheDocument();
+  });
+
+  it('should save, keep the pause state, reload the worker and close', async () => {
+    await renderWith(saved);
+    await waitFor(() => expect(threshold()).toHaveValue('0.5'));
+
+    fireEvent.change(threshold(), { target: { value: '0.45' } });
+    fireEvent.change(interval(), { target: { value: '120' } });
+    save();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(set).toHaveBeenCalledWith({
+      clusteringSettings: { ...saved, threshold: 0.45, intervalSeconds: 120 },
     });
+    expect(sendMessage).toHaveBeenCalledWith({ action: 'reloadSettings' });
+  });
+
+  it('should clamp out-of-range saved values when saving', async () => {
+    await renderWith({ ...saved, threshold: 0.9, intervalSeconds: 500 });
+    await screen.findByText('0.90');
+
+    save();
+
+    await waitFor(() => expect(set).toHaveBeenCalled());
+    expect(set.mock.calls[0][0].clusteringSettings).toMatchObject({
+      threshold: 0.6,
+      intervalSeconds: 300,
+    });
+  });
+
+  it('should reset to defaults', async () => {
+    await renderWith(saved);
+    await waitFor(() => expect(threshold()).toHaveValue('0.5'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
+
+    expect(threshold()).toHaveValue('0.4');
+    expect(interval()).toHaveValue('60');
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it('should drop unsaved edits when reopened', async () => {
+    const { rerender } = await renderWith(saved);
+    await waitFor(() => expect(threshold()).toHaveValue('0.5'));
+    fireEvent.change(threshold(), { target: { value: '0.35' } });
+
+    rerender(<Settings onClose={onClose} open={false} />);
+    rerender(<Settings onClose={onClose} open />);
+
+    await waitFor(() => expect(threshold()).toHaveValue('0.5'));
+  });
+
+  it('should close from the close button', async () => {
+    await renderWith();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['storage fails', () => set.mockRejectedValue(new Error('Storage error'))],
+    [
+      'the worker rejects the settings',
+      () => sendMessage.mockResolvedValue({ success: false }),
+    ],
+  ])('should stay open with an error when %s', async (_, fail) => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation();
+    await renderWith();
+    fail();
+
+    save();
 
     expect(
-      screen.getByRole('switch', { name: 'Auto-grouping Enabled' })
+      await screen.findByText("Couldn't save settings. Try again.")
     ).toBeInTheDocument();
-    expect(getThresholdInput()).toBeInTheDocument();
-    expect(
-      screen.getByLabelText('Clustering Interval (seconds)')
-    ).toBeInTheDocument();
-  });
-
-  it('should load default values when no settings exist', async () => {
-    render(<Settings onClose={mockOnClose} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Settings')).toBeInTheDocument();
-    });
-
-    const enabledSwitch = screen.getByRole('switch', {
-      name: 'Auto-grouping Enabled',
-    });
-    const thresholdSlider = getThresholdInput();
-    const intervalInput = screen.getByLabelText(
-      'Clustering Interval (seconds)'
-    ) as HTMLInputElement;
-
-    expect(enabledSwitch).toBeChecked();
-    expect(parseFloat(thresholdSlider.value)).toBe(0.4);
-    expect(parseInt(intervalInput.value, 10)).toBe(60);
-  });
-
-  it('should load saved settings', async () => {
-    mockStorage['clusteringSettings'] = {
-      enabled: false,
-      threshold: 0.5,
-      intervalSeconds: 90,
-      autogroupingPaused: false,
-    };
-
-    render(<Settings onClose={mockOnClose} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Settings')).toBeInTheDocument();
-    });
-
-    const enabledSwitch = screen.getByRole('switch', {
-      name: 'Auto-grouping Enabled',
-    });
-    const thresholdSlider = getThresholdInput();
-    const intervalInput = screen.getByLabelText(
-      'Clustering Interval (seconds)'
-    ) as HTMLInputElement;
-
-    expect(enabledSwitch).not.toBeChecked();
-    expect(parseFloat(thresholdSlider.value)).toBe(0.5);
-    expect(parseInt(intervalInput.value, 10)).toBe(90);
-  });
-
-  it('should update threshold slider value', async () => {
-    render(<Settings onClose={mockOnClose} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Settings')).toBeInTheDocument();
-    });
-
-    const thresholdSlider = getThresholdInput();
-
-    fireEvent.change(thresholdSlider, { target: { value: '0.5' } });
-
-    expect(parseFloat(thresholdSlider.value)).toBe(0.5);
-    expect(screen.getByText(/Clustering Threshold: 0.50/)).toBeInTheDocument();
-  });
-
-  it('should update interval input value', async () => {
-    render(<Settings onClose={mockOnClose} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Settings')).toBeInTheDocument();
-    });
-
-    const intervalInput = screen.getByLabelText(
-      'Clustering Interval (seconds)'
-    ) as HTMLInputElement;
-
-    fireEvent.change(intervalInput, { target: { value: '120' } });
-
-    expect(parseInt(intervalInput.value, 10)).toBe(120);
-  });
-
-  it('should toggle enabled checkbox', async () => {
-    render(<Settings onClose={mockOnClose} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Settings')).toBeInTheDocument();
-    });
-
-    const enabledSwitch = screen.getByRole('switch', {
-      name: 'Auto-grouping Enabled',
-    });
-
-    expect(enabledSwitch).toBeChecked();
-
-    fireEvent.click(enabledSwitch);
-
-    expect(enabledSwitch).not.toBeChecked();
-  });
-
-  it('should save settings when Save button is clicked', async () => {
-    mockStorage['clusteringSettings'] = {
-      enabled: true,
-      threshold: 0.4,
-      intervalSeconds: 60,
-      autogroupingPaused: true,
-    };
-
-    render(<Settings onClose={mockOnClose} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Settings')).toBeInTheDocument();
-    });
-
-    const thresholdSlider = getThresholdInput();
-    const intervalInput = screen.getByLabelText(
-      'Clustering Interval (seconds)'
-    ) as HTMLInputElement;
-    const saveButton = screen.getByText('Save Settings');
-
-    fireEvent.change(thresholdSlider, { target: { value: '0.5' } });
-    fireEvent.change(intervalInput, { target: { value: '90' } });
-    fireEvent.click(saveButton);
-
-    await waitFor(() => {
-      expect(chrome.storage.local.set).toHaveBeenCalledWith({
-        clusteringSettings: {
-          enabled: true,
-          threshold: 0.5,
-          intervalSeconds: 90,
-          autogroupingPaused: true,
-        },
-      });
-    });
-
-    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
-      action: 'reloadSettings',
-    });
-
-    // Wait for success message to appear
-    await waitFor(() => {
-      expect(
-        screen.getByText('Settings saved successfully!')
-      ).toBeInTheDocument();
-    });
-  });
-
-  it('should validate threshold when saving (clamp to 0.3-0.6)', async () => {
-    render(<Settings onClose={mockOnClose} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Settings')).toBeInTheDocument();
-    });
-
-    const thresholdSlider = getThresholdInput();
-    const saveButton = screen.getByText('Save Settings');
-
-    // Manually set value outside range (simulating edge case)
-    Object.defineProperty(thresholdSlider, 'value', {
-      value: '0.8',
-      writable: true,
-    });
-    fireEvent.change(thresholdSlider, { target: { value: '0.8' } });
-    fireEvent.click(saveButton);
-
-    await waitFor(() => {
-      expect(chrome.storage.local.set).toHaveBeenCalled();
-    });
-
-    const savedSettings = (chrome.storage.local.set as jest.Mock).mock
-      .calls[0][0].clusteringSettings;
-    expect(savedSettings.threshold).toBe(0.6); // Clamped to max
-  });
-
-  it('should validate interval when saving (clamp to 30-300)', async () => {
-    render(<Settings onClose={mockOnClose} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Settings')).toBeInTheDocument();
-    });
-
-    const intervalInput = screen.getByLabelText(
-      'Clustering Interval (seconds)'
-    ) as HTMLInputElement;
-    const saveButton = screen.getByText('Save Settings');
-
-    fireEvent.change(intervalInput, { target: { value: '500' } });
-    fireEvent.click(saveButton);
-
-    await waitFor(() => {
-      expect(chrome.storage.local.set).toHaveBeenCalled();
-    });
-
-    const savedSettings = (chrome.storage.local.set as jest.Mock).mock
-      .calls[0][0].clusteringSettings;
-    expect(savedSettings.intervalSeconds).toBe(300); // Clamped to max
-  });
-
-  it('should reset to default values when Reset button is clicked', async () => {
-    mockStorage['clusteringSettings'] = {
-      enabled: false,
-      threshold: 0.5,
-      intervalSeconds: 90,
-      autogroupingPaused: false,
-    };
-
-    render(<Settings onClose={mockOnClose} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Settings')).toBeInTheDocument();
-    });
-
-    const resetButton = screen.getByText('Reset');
-    fireEvent.click(resetButton);
-
-    const enabledSwitch = screen.getByRole('switch', {
-      name: 'Auto-grouping Enabled',
-    });
-    const thresholdSlider = getThresholdInput();
-    const intervalInput = screen.getByLabelText(
-      'Clustering Interval (seconds)'
-    ) as HTMLInputElement;
-
-    expect(enabledSwitch).toBeChecked();
-    expect(parseFloat(thresholdSlider.value)).toBe(0.4);
-    expect(parseInt(intervalInput.value, 10)).toBe(60);
-  });
-
-  it('should close modal when close button is clicked', async () => {
-    render(<Settings onClose={mockOnClose} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Settings')).toBeInTheDocument();
-    });
-
-    const closeButton = screen.getByRole('button', { name: 'Close' });
-    fireEvent.click(closeButton);
-
-    expect(mockOnClose).toHaveBeenCalled();
-  });
-
-  it('should show error message on save failure', async () => {
-    (chrome.storage.local.set as jest.Mock).mockRejectedValueOnce(
-      new Error('Storage error')
-    );
-
-    render(<Settings onClose={mockOnClose} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Settings')).toBeInTheDocument();
-    });
-
-    const saveButton = screen.getByText('Save Settings');
-    fireEvent.click(saveButton);
-
-    await waitFor(() => {
-      expect(screen.getByText('Failed to save settings')).toBeInTheDocument();
-    });
-  });
-
-  it('should disable buttons while saving', async () => {
-    render(<Settings onClose={mockOnClose} />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Settings')).toBeInTheDocument();
-    });
-
-    const saveButton = screen.getByText('Save Settings');
-    const resetButton = screen.getByText('Reset');
-
-    fireEvent.click(saveButton);
-
-    // Buttons should be disabled while saving
-    expect(saveButton).toBeDisabled();
-    expect(resetButton).toBeDisabled();
-
-    await waitFor(() => {
-      expect(
-        screen.getByText('Settings saved successfully!')
-      ).toBeInTheDocument();
-    });
-
-    // Buttons should be enabled after saving
-    expect(saveButton).not.toBeDisabled();
-    expect(resetButton).not.toBeDisabled();
+    expect(onClose).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });
