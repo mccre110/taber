@@ -58,4 +58,5 @@ public/ort/
 # Local Cursor plans
 .cursor/plans/
 
-
+# Extension.js local session state
+.extension-js
