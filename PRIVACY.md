@@ -1,6 +1,6 @@
 # Taber privacy policy
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 Taber is a browser extension that groups open tabs into named tasks and replaces the new tab page. This policy describes what the extension reads, what it stores, and where that data stays.
 
@@ -26,7 +26,7 @@ Taber also uses:
 - `search` so the new tab page can send a query to the browser's default search engine
 - `sessions` to list recently closed tabs and windows on the new tab page
 - `topSites` to list most visited sites on the new tab page
-- `favicon` to show site icons on the new tab page
+- `favicon` to show site icons in the popup and on the new tab page
 
 Taber does not request host permissions. It does not inject scripts into web pages, and it does not read page contents beyond the title, URL, and favicon the browser already exposes for each tab.
 
