@@ -250,6 +250,7 @@ describe('cycle fingerprinting', () => {
     embedTabs.mockRejectedValueOnce(new Error('embed fail'));
     await alarm();
     expect(embedTabs).toHaveBeenCalledTimes(1);
+    expect(sessionState()?.lastCycleFingerprint).toBeUndefined();
 
     tabs[0].title = original;
     await alarm();

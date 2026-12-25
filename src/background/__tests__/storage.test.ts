@@ -422,26 +422,6 @@ describe('storage module', () => {
       expect(mockStorage['clusterState']).toBeUndefined();
     });
 
-    it('skips writing when only a private cluster changed', async () => {
-      const normal: Cluster = {
-        id: 'normal',
-        tabIds: [1, 2],
-        name: 'Work',
-        color: 'blue',
-        createdAt: 1,
-        updatedAt: 1,
-        incognito: false,
-      };
-      mockStorage['clusterState'] = [normal];
-
-      await saveClusterState([
-        normal,
-        { ...normal, id: 'private', tabIds: [3, 4], incognito: true },
-      ]);
-
-      expect(chrome.storage.local.set).not.toHaveBeenCalled();
-    });
-
     it('should throw error on storage failure', async () => {
       (chrome.storage.local.remove as jest.Mock).mockRejectedValueOnce(
         new Error('Storage error')

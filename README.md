@@ -48,11 +48,11 @@ Taber also replaces the new tab page with search, most visited sites, open group
 
 Each pair of tabs gets a weighted score:
 
-| Signal    | Weight | What it measures                                            |
-| --------- | ------ | ----------------------------------------------------------- |
-| Title     | 0.70   | MiniLM cosine similarity of the English title plus hostname |
-| Site      | 0.20   | Same host, shared URL path, or related subdomains           |
-| Switching | 0.10   | How often you flip between the two tabs                     |
+| Signal | Weight | What it measures |
+| --- | --- | --- |
+| Title | 0.70 | MiniLM cosine similarity of the English title plus hostname |
+| Site | 0.20 | Same host, shared URL path, or related subdomains |
+| Switching | 0.10 | How often you flip between the two tabs |
 
 Title vectors come from MiniLM L6 (`Xenova/all-MiniLM-L6-v2`), which runs in a hidden extension page on your device (Chrome `offscreen`, Firefox background iframe). The model reads **English titles**. Taber keeps one vector per title and hostname for the browser session, and drops a vector when no open tab still uses it. If the model cannot load, grouping falls back to keyword overlap.
 
