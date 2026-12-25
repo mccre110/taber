@@ -1,24 +1,18 @@
 // Playwright E2E tests for clustering engine (cross-browser)
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import {
   wait,
   createTab,
   activateTab,
   removeTab,
   clearExtensionState,
+  sendMessageToExtension,
 } from './setup';
 
 test.describe('Clustering Engine E2E', () => {
   test.beforeEach(async ({ page }) => {
     // Clean up tabs and clear state before each test
     await clearExtensionState(page);
-    await page.evaluate(() => {
-      const obs = (globalThis as any).observer;
-      if (obs) {
-        obs.clear();
-      }
-      (globalThis as any).clusters = [];
-    });
     await wait(500);
   });
 
@@ -80,15 +74,14 @@ test.describe('Clustering Engine E2E', () => {
     await wait(100);
 
     // Trigger clustering
-    await page.evaluate(() => {
-      return (globalThis as any).runClustering();
-    });
+    await sendMessageToExtension(page, { action: 'runClustering' });
     await wait(500);
 
     // Get clusters
-    const clusters = await page.evaluate(() => {
-      return (globalThis as any).clusters || [];
+    const clustersResult = await sendMessageToExtension(page, {
+      action: 'getClusters',
     });
+    const clusters = clustersResult.clusters || [];
 
     // Should have at least 2 clusters (GitHub and AWS)
     expect(clusters.length).toBeGreaterThanOrEqual(2);
@@ -160,14 +153,13 @@ test.describe('Clustering Engine E2E', () => {
     await wait(500);
 
     // Trigger clustering
-    await page.evaluate(() => {
-      return (globalThis as any).runClustering();
-    });
+    await sendMessageToExtension(page, { action: 'runClustering' });
     await wait(500);
 
-    const clusters = await page.evaluate(() => {
-      return (globalThis as any).clusters || [];
+    const clustersResult = await sendMessageToExtension(page, {
+      action: 'getClusters',
     });
+    const clusters = clustersResult.clusters || [];
 
     // Should have at least one cluster
     expect(clusters.length).toBeGreaterThan(0);
@@ -220,14 +212,13 @@ test.describe('Clustering Engine E2E', () => {
     await wait(500);
 
     // Trigger clustering
-    await page.evaluate(() => {
-      return (globalThis as any).runClustering();
-    });
+    await sendMessageToExtension(page, { action: 'runClustering' });
     await wait(500);
 
-    const clusters = await page.evaluate(() => {
-      return (globalThis as any).clusters || [];
+    const clustersResult = await sendMessageToExtension(page, {
+      action: 'getClusters',
     });
+    const clusters = clustersResult.clusters || [];
 
     if (clusters.length >= 2) {
       // Verify colors are from valid palette
@@ -281,14 +272,13 @@ test.describe('Clustering Engine E2E', () => {
     await wait(500);
 
     // Trigger clustering with default threshold (0.4)
-    await page.evaluate(() => {
-      return (globalThis as any).runClustering();
-    });
+    await sendMessageToExtension(page, { action: 'runClustering' });
     await wait(500);
 
-    const clusters = await page.evaluate(() => {
-      return (globalThis as any).clusters || [];
+    const clustersResult = await sendMessageToExtension(page, {
+      action: 'getClusters',
     });
+    const clusters = clustersResult.clusters || [];
 
     // With moderate threshold, these might or might not cluster together
     // Just verify that clustering runs and produces valid results
@@ -336,14 +326,13 @@ test.describe('Clustering Engine E2E', () => {
     await wait(500);
 
     // Trigger clustering
-    await page.evaluate(() => {
-      return (globalThis as any).runClustering();
-    });
+    await sendMessageToExtension(page, { action: 'runClustering' });
     await wait(500);
 
-    const clusters = await page.evaluate(() => {
-      return (globalThis as any).clusters || [];
+    const clustersResult = await sendMessageToExtension(page, {
+      action: 'getClusters',
     });
+    const clusters = clustersResult.clusters || [];
 
     // Should cluster together due to temporal proximity + same domain + switches
     const mainCluster = clusters.find(
@@ -387,14 +376,13 @@ test.describe('Clustering Engine E2E', () => {
     await wait(500);
 
     // Trigger clustering
-    await page.evaluate(() => {
-      return (globalThis as any).runClustering();
-    });
+    await sendMessageToExtension(page, { action: 'runClustering' });
     await wait(500);
 
-    const clusters = await page.evaluate(() => {
-      return (globalThis as any).clusters || [];
+    const clustersResult = await sendMessageToExtension(page, {
+      action: 'getClusters',
     });
+    const clusters = clustersResult.clusters || [];
 
     // Should create separate clusters (possibly singletons)
     expect(clusters.length).toBeGreaterThanOrEqual(1);
@@ -422,14 +410,13 @@ test.describe('Clustering Engine E2E', () => {
     await wait(500);
 
     // Trigger clustering
-    await page.evaluate(() => {
-      return (globalThis as any).runClustering();
-    });
+    await sendMessageToExtension(page, { action: 'runClustering' });
     await wait(500);
 
-    const clusters = await page.evaluate(() => {
-      return (globalThis as any).clusters || [];
+    const clustersResult = await sendMessageToExtension(page, {
+      action: 'getClusters',
     });
+    const clusters = clustersResult.clusters || [];
 
     // Should create one cluster with one tab
     expect(clusters.length).toBeGreaterThanOrEqual(1);
@@ -467,14 +454,13 @@ test.describe('Clustering Engine E2E', () => {
     await wait(500);
 
     // Initial clustering
-    await page.evaluate(() => {
-      return (globalThis as any).runClustering();
-    });
+    await sendMessageToExtension(page, { action: 'runClustering' });
     await wait(500);
 
-    const initialClusters = await page.evaluate(() => {
-      return (globalThis as any).clusters || [];
+    const initialClustersResult = await sendMessageToExtension(page, {
+      action: 'getClusters',
     });
+    const initialClusters = initialClustersResult.clusters || [];
 
     const initialCluster = initialClusters.find(
       (c: any) => c.tabIds.includes(tab1) && c.tabIds.includes(tab2)
@@ -499,14 +485,13 @@ test.describe('Clustering Engine E2E', () => {
     await wait(500);
 
     // Re-cluster
-    await page.evaluate(() => {
-      return (globalThis as any).runClustering();
-    });
+    await sendMessageToExtension(page, { action: 'runClustering' });
     await wait(500);
 
-    const updatedClusters = await page.evaluate(() => {
-      return (globalThis as any).clusters || [];
+    const updatedClustersResult = await sendMessageToExtension(page, {
+      action: 'getClusters',
     });
+    const updatedClusters = updatedClustersResult.clusters || [];
 
     // Find cluster containing the new tab
     const updatedCluster = updatedClusters.find((c: any) =>
@@ -552,14 +537,13 @@ test.describe('Clustering Engine E2E', () => {
     await wait(500);
 
     // Initial clustering
-    await page.evaluate(() => {
-      return (globalThis as any).runClustering();
-    });
+    await sendMessageToExtension(page, { action: 'runClustering' });
     await wait(500);
 
-    const initialClusters = await page.evaluate(() => {
-      return (globalThis as any).clusters || [];
+    const initialClustersResult = await sendMessageToExtension(page, {
+      action: 'getClusters',
     });
+    const initialClusters = initialClustersResult.clusters || [];
 
     const initialCluster = initialClusters.find((c: any) =>
       c.tabIds.includes(tab1)
@@ -575,14 +559,13 @@ test.describe('Clustering Engine E2E', () => {
     await wait(500);
 
     // Re-cluster
-    await page.evaluate(() => {
-      return (globalThis as any).runClustering();
-    });
+    await sendMessageToExtension(page, { action: 'runClustering' });
     await wait(500);
 
-    const updatedClusters = await page.evaluate(() => {
-      return (globalThis as any).clusters || [];
+    const updatedClustersResult = await sendMessageToExtension(page, {
+      action: 'getClusters',
     });
+    const updatedClusters = updatedClustersResult.clusters || [];
 
     // Removed tab should not be in any cluster
     for (const cluster of updatedClusters) {

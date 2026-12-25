@@ -1,0 +1,125 @@
+import { Builder, WebDriver } from 'selenium-webdriver';
+import firefox from 'selenium-webdriver/firefox.js';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+export interface FirefoxSession {
+  driver: WebDriver;
+  page: SeleniumPage;
+  profileDir: string;
+  extensionId: string;
+}
+
+export class SeleniumPage {
+  constructor(private readonly driver: WebDriver) {}
+
+  async waitForSelector(selector: string): Promise<void> {
+    const start = Date.now();
+    while (Date.now() - start < 15000) {
+      const found = await this.driver.executeScript(
+        'return Boolean(document.querySelector(arguments[0]))',
+        selector
+      );
+      if (found) {
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    throw new Error(`Selector ${selector} not found`);
+  }
+
+  async evaluate<T, A = undefined>(
+    fn: ((arg: A) => T | Promise<T>) | (() => T | Promise<T>),
+    arg?: A
+  ): Promise<T> {
+    const result = await this.driver.executeAsyncScript(
+      `
+      const fn = (${fn.toString()});
+      const arg = arguments[0];
+      const hasArg = arguments[1];
+      const done = arguments[2];
+      Promise.resolve()
+        .then(() => (hasArg ? fn(arg) : fn()))
+        .then((value) => done({ ok: true, value }))
+        .catch((error) => done({ ok: false, error: String(error && error.message ? error.message : error) }));
+      `,
+      arg,
+      arg !== undefined
+    );
+
+    const payload = result as { ok: boolean; value: T; error?: string };
+    if (!payload?.ok) {
+      throw new Error(payload?.error || 'Firefox evaluate failed');
+    }
+    return payload.value;
+  }
+}
+
+function firefoxBinary(): string {
+  const playwrightFirefox = path.join(
+    os.homedir(),
+    '.cache/ms-playwright'
+  );
+  if (fs.existsSync(playwrightFirefox)) {
+    const match = fs
+      .readdirSync(playwrightFirefox)
+      .find((entry) => entry.startsWith('firefox-'));
+    if (match) {
+      const binary = path.join(playwrightFirefox, match, 'firefox', 'firefox');
+      if (fs.existsSync(binary)) {
+        return binary;
+      }
+    }
+  }
+  return 'firefox';
+}
+
+function readAddonUuid(profileDir: string, geckoId: string): string {
+  const prefs = fs.readFileSync(path.join(profileDir, 'prefs.js'), 'utf8');
+  const escaped = geckoId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = prefs.match(new RegExp(`${escaped}\\\\":\\\\"([0-9a-f-]{36})`));
+  if (!match) {
+    throw new Error(`Could not find Firefox UUID for ${geckoId}`);
+  }
+  return match[1];
+}
+
+export async function launchFirefoxSession(): Promise<FirefoxSession> {
+  const extensionDir = path.join(process.cwd(), 'dist/firefox');
+  if (!fs.existsSync(path.join(extensionDir, 'manifest.json'))) {
+    throw new Error('dist/firefox is missing. Run npm run build:firefox first.');
+  }
+
+  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taber-firefox-'));
+  const options = new firefox.Options();
+  options.setBinary(firefoxBinary());
+  options.addArguments('-profile', profileDir);
+  options.setPreference('xpinstall.signatures.required', false);
+  options.setPreference('extensions.autoDisableScopes', 0);
+
+  const driver = await new Builder()
+    .forBrowser('firefox')
+    .setFirefoxOptions(options)
+    .build();
+
+  await driver.installAddon(extensionDir, true);
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+
+  const extensionId = readAddonUuid(profileDir, 'taber@mccre110.github.io');
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(extensionDir, 'manifest.json'), 'utf8')
+  ) as { action?: { default_popup?: string } };
+  const popupFile = manifest.action?.default_popup || 'popup.html';
+  await driver.get(`moz-extension://${extensionId}/${popupFile}`);
+
+  const page = new SeleniumPage(driver);
+  await page.waitForSelector('#root');
+
+  return { driver, page, profileDir, extensionId };
+}
+
+export async function closeFirefoxSession(session: FirefoxSession): Promise<void> {
+  await session.driver.quit();
+  fs.rmSync(session.profileDir, { recursive: true, force: true });
+}

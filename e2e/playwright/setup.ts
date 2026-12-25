@@ -1,165 +1,111 @@
-// Playwright setup utilities for cross-browser extension testing
-import { chromium, firefox, BrowserContext, Page } from '@playwright/test';
-import path from 'path';
+// Playwright setup utilities for extension E2E testing
+import { BrowserContext, Page } from '@playwright/test';
+import fs from 'fs';
+import type { SeleniumPage } from './selenium-page';
 
-export interface ExtensionTestContext {
-  context: BrowserContext;
-  page: Page;
-  extensionId?: string;
-}
+type ExtensionPage = Page | SeleniumPage;
 
-/**
- * Setup Chromium browser with extension loaded
- */
-export async function setupChromium(): Promise<ExtensionTestContext> {
-  const pathToExtension = path.join(process.cwd(), 'dist/chrome');
-
-  const context = await chromium.launchPersistentContext('', {
-    headless: false,
-    args: [
-      `--disable-extensions-except=${pathToExtension}`,
-      `--load-extension=${pathToExtension}`,
-      '--no-sandbox',
-    ],
-  });
-
-  // Wait for extension to load
-  await new Promise((resolve) => setTimeout(resolve, 2000));
-
-  // Get extension ID from service worker
-  let extensionId: string | undefined;
-  const serviceWorker = context.serviceWorkers()[0];
-  if (serviceWorker) {
-    const url = serviceWorker.url();
-    const match = url.match(/chrome-extension:\/\/([a-z]{32})/);
-    if (match) {
-      extensionId = match[1];
-    }
-  }
-
-  const page = context.pages()[0] || (await context.newPage());
-
-  return { context, page, extensionId };
-}
-
-/**
- * Setup Firefox browser with extension loaded
- */
-export async function setupFirefox(): Promise<ExtensionTestContext> {
-  const pathToExtension = path.join(process.cwd(), '.extension/firefox-mv2');
-
-  const context = await firefox.launchPersistentContext('', {
-    headless: false,
-    args: [
-      // Firefox specific args if needed
-    ],
-    firefoxUserPrefs: {
-      // Allow extension installation
-      'xpinstall.signatures.required': false,
-      'extensions.experiments.enabled': true,
-    },
-  });
-
-  // Load the extension manually
-  // Note: Firefox extension loading in Playwright requires the extension to be zipped
-  // For now, we'll rely on the extension CLI to build for Firefox
-
-  await new Promise((resolve) => setTimeout(resolve, 2000));
-
-  const page = context.pages()[0] || (await context.newPage());
-
-  return { context, page };
-}
-
-/**
- * Close browser context
- */
-export async function closeBrowser(context: BrowserContext): Promise<void> {
-  await context.close();
-}
-
-/**
- * Wait utility
- */
 export async function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/**
- * Send message to extension background script
- */
-export async function sendMessageToExtension(
-  page: Page,
-  message: any
-): Promise<any> {
-  return await page.evaluate((msg) => {
-    return new Promise((resolve) => {
-      chrome.runtime.sendMessage(msg, (response) => {
-        resolve(response);
-      });
-    });
-  }, message);
+export function builtPopupPath(browser: 'chrome' | 'firefox'): string {
+  const manifestPath =
+    browser === 'firefox' ? 'dist/firefox/manifest.json' : 'dist/chrome/manifest.json';
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
+    action?: { default_popup?: string };
+  };
+  return manifest.action?.default_popup || 'popup.html';
 }
 
-/**
- * Create a new tab via Chrome API
- */
+export async function sendMessageToExtension(
+  page: ExtensionPage,
+  message: Record<string, unknown>
+): Promise<any> {
+  return page.evaluate((msg) => chrome.runtime.sendMessage(msg), message);
+}
+
 export async function createTab(
-  page: Page,
+  page: ExtensionPage,
   url: string,
   active: boolean = true
 ): Promise<number> {
-  return await page.evaluate(
-    ({ url, active }) => {
-      return new Promise<number>((resolve) => {
+  const tabId = await page.evaluate(
+    ({ url, active }) =>
+      new Promise<number>((resolve, reject) => {
         chrome.tabs.create({ url, active }, (tab) => {
-          resolve(tab.id!);
+          if (chrome.runtime.lastError || tab.id === undefined) {
+            reject(new Error(chrome.runtime.lastError?.message || 'tab create failed'));
+            return;
+          }
+          resolve(tab.id);
         });
-      });
-    },
+      }),
     { url, active }
   );
+
+  await page.evaluate(async (id) => {
+    const start = Date.now();
+    while (Date.now() - start < 15000) {
+      const tab = await chrome.tabs.get(id);
+      if (tab.status === 'complete') {
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }, tabId);
+
+  return tabId;
 }
 
-/**
- * Activate a tab
- */
-export async function activateTab(page: Page, tabId: number): Promise<void> {
-  await page.evaluate((id) => {
-    return new Promise<void>((resolve) => {
-      chrome.tabs.update(id, { active: true }, () => resolve());
-    });
+export async function activateTab(
+  page: ExtensionPage,
+  tabId: number
+): Promise<void> {
+  await page.evaluate((id) => chrome.tabs.update(id, { active: true }), tabId);
+}
+
+export async function removeTab(
+  page: ExtensionPage,
+  tabId: number
+): Promise<void> {
+  await page.evaluate(async (id) => {
+    try {
+      await chrome.tabs.remove(id);
+    } catch {
+      // Tab may already be closed.
+    }
   }, tabId);
 }
 
-/**
- * Remove a tab
- */
-export async function removeTab(page: Page, tabId: number): Promise<void> {
-  await page.evaluate((id) => {
-    return new Promise<void>((resolve) => {
-      chrome.tabs.remove(id, () => resolve());
-    });
-  }, tabId);
+export async function getTabGroups(
+  page: ExtensionPage
+): Promise<chrome.tabGroups.TabGroup[]> {
+  return page.evaluate(() => chrome.tabGroups.query({}));
 }
 
-/**
- * Get all tab groups
- */
-export async function getTabGroups(page: Page): Promise<any[]> {
-  return await page.evaluate(() => {
-    return new Promise<any[]>((resolve) => {
-      chrome.tabGroups.query({}, (groups) => {
-        resolve(groups);
-      });
-    });
+export async function closeExtraTabs(page: ExtensionPage): Promise<void> {
+  await page.evaluate(async () => {
+    const current = await chrome.tabs.getCurrent();
+    const tabs = await chrome.tabs.query({});
+    const extras = tabs
+      .map((tab) => tab.id)
+      .filter((id): id is number => id !== undefined && id !== current?.id);
+    if (extras.length > 0) {
+      await chrome.tabs.remove(extras);
+    }
   });
 }
 
-/**
- * Clear extension state (for test cleanup)
- */
-export async function clearExtensionState(page: Page): Promise<void> {
+export async function clearExtensionState(page: ExtensionPage): Promise<void> {
+  await sendMessageToExtension(page, { action: 'unpause' });
+  await sendMessageToExtension(page, { action: 'ungroupAll' });
   await sendMessageToExtension(page, { action: 'clear' });
+  await page.evaluate(() => chrome.storage.local.clear());
+  await closeExtraTabs(page);
   await wait(200);
+}
+
+export async function closeBrowser(context: BrowserContext): Promise<void> {
+  await context.close();
 }

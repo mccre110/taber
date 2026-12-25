@@ -1,0 +1,84 @@
+# Taber privacy policy
+
+Last updated: 2026-12-24
+
+Taber is a browser extension that groups open tabs into named tasks and replaces the new tab page. This policy describes what the extension reads, what it stores, and where that data stays.
+
+## Summary
+
+Taber runs entirely in your browser. It has no account, no analytics, and no Taber server. Tab titles, URLs, and grouping state are used on the device to decide which tabs belong together. They are not sold, shared, or uploaded by Taber.
+
+## What Taber reads
+
+To group tabs, Taber uses the `tabs` permission to read, for open tabs:
+
+- Tab id, window id, and pinned state
+- Page title
+- Page URL
+- When a tab is created, activated, updated, or closed
+
+Taber also uses:
+
+- `tabGroups` to create, rename, color, and remove Chrome or Firefox tab groups
+- `storage` to keep settings, grouping state, and saved groups in the browser profile
+- `alarms` to run grouping on the interval you choose
+- `search` so the new tab page can send a query to the browser's default search engine
+- `sessions` to list recently closed tabs and windows on the new tab page
+- `topSites` to list most visited sites on the new tab page
+- `favicon` to show site icons on the new tab page
+
+Taber does not request host permissions. It does not inject scripts into web pages, and it does not read page contents beyond the title, URL, and favicon the browser already exposes for each tab.
+
+A search from the new tab page is handled by the browser's default search engine, under that engine's own policy.
+
+## What Taber stores
+
+All stored data stays in the local browser profile.
+
+### `chrome.storage.local` (kept until you clear it or uninstall)
+
+- **Settings** (`clusteringSettings`): whether auto-grouping is on, the similarity threshold, the grouping interval, and whether grouping is paused.
+- **Cluster state** (`clusterState`): the current groups Taber is managing. Each record includes a cluster id, the tab ids in the cluster, the group name (built from words in those tabs' titles), the group color, timestamps, the window id, and whether you renamed the group.
+- **Saved groups** (`savedGroups`): groups you minimized, and recently closed groups of two or more tabs. Each saved group stores the group title, color, and each tab's title and URL so the group can be reopened.
+
+Cluster state does not store a separate copy of every tab URL. Group names can contain words taken from tab titles. Saved groups do store tab titles and URLs.
+
+### `chrome.storage.session` (kept for the current browser session)
+
+- Tab creation times, keyed by tab id
+- Which Chrome group belongs to which cluster
+- The last group title and color Taber applied
+- Tabs you manually added to or removed from a group
+- Switch counts between pairs of tab ids, and the last active tab in each window
+- Open groups (`openGroups`): the current title, color, tab ids, titles, and URLs of groups that are open, so Taber can save a group if it is closed
+
+The in-memory event log can include tab titles and URLs while the background worker is running. That log is not written to `chrome.storage`. After a worker restart, Taber rebuilds grouping from live tabs plus the session and local records above.
+
+## What Taber does not do
+
+- It does not send tab titles, URLs, or grouping history to Taber or any other server
+- It does not use cookies, advertising, or third-party trackers
+- It does not require you to sign in
+- It does not sell or share personal data
+
+Network requests you see while using the browser are made by the pages you open, or by the browser search engine when you search from the new tab page, not by Taber collecting data.
+
+## How to delete the data
+
+- Use **Ungroup all** in the popup to remove Taber's groups
+- Reopen or delete a saved group from the new tab page
+- Change or reset settings in the popup
+- Remove the extension to delete its `chrome.storage` data from that browser profile
+- Closing the browser ends the session storage described above
+
+## Children
+
+Taber is a general-purpose browser tool. It does not knowingly collect personal information from children.
+
+## Changes
+
+If this policy changes, the updated text will be published in this repository and on the Taber landing page.
+
+## Contact
+
+Questions about this policy can be filed at [https://github.com/mccre110/taber/issues](https://github.com/mccre110/taber/issues).

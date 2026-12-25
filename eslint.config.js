@@ -66,4 +66,10 @@ export default [
       'no-undef': 'off', // TypeScript handles this
     },
   },
+  {
+    files: ['e2e/**/*.{ts,tsx}'],
+    rules: {
+      'react-hooks/rules-of-hooks': 'off',
+    },
+  },
 ];

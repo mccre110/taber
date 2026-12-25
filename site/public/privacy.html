@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Taber privacy policy</title>
+    <meta
+      name="description"
+      content="How the Taber browser extension reads tab titles and URLs and stores grouping data on your device."
+    />
+    <link rel="icon" type="image/png" href="./icon.png" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --fg: #171717;
+        --muted: #525252;
+        --border: #e5e5e5;
+        --link: #171717;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #171717;
+          --fg: #fafafa;
+          --muted: #a3a3a3;
+          --border: #404040;
+          --link: #fafafa;
+        }
+      }
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--fg);
+        line-height: 1.6;
+      }
+      main {
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 2.5rem 1.25rem 4rem;
+      }
+      a {
+        color: var(--link);
+      }
+      h1 {
+        font-size: 2rem;
+        letter-spacing: -0.03em;
+        margin: 0 0 0.5rem;
+      }
+      h2 {
+        font-size: 1.2rem;
+        margin: 2rem 0 0.5rem;
+      }
+      p,
+      li {
+        color: var(--muted);
+      }
+      strong {
+        color: var(--fg);
+      }
+      .meta {
+        color: var(--muted);
+        margin-bottom: 2rem;
+      }
+      nav {
+        margin-bottom: 2rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid var(--border);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav>
+        <a href="./">← Taber</a>
+      </nav>
+      <h1>Privacy policy</h1>
+      <p class="meta">Last updated: 2026-12-24</p>
+      <p>
+        Taber is a browser extension that groups open tabs into named tasks and
+        replaces the new tab page. This policy describes what the extension
+        reads, what it stores, and where that data stays.
+      </p>
+
+      <h2>Summary</h2>
+      <p>
+        Taber runs entirely in your browser. It has no account, no analytics,
+        and no Taber server. Tab titles, URLs, and grouping state are used on
+        the device to decide which tabs belong together. They are not sold,
+        shared, or uploaded by Taber.
+      </p>
+
+      <h2>What Taber reads</h2>
+      <p>To group tabs, Taber uses the <code>tabs</code> permission to read, for open tabs:</p>
+      <ul>
+        <li>Tab id, window id, and pinned state</li>
+        <li>Page title</li>
+        <li>Page URL</li>
+        <li>When a tab is created, activated, updated, or closed</li>
+      </ul>
+      <p>Taber also uses:</p>
+      <ul>
+        <li><code>tabGroups</code> to create, rename, color, and remove tab groups</li>
+        <li><code>storage</code> to keep settings, grouping state, and saved groups in the browser profile</li>
+        <li><code>alarms</code> to run grouping on the interval you choose</li>
+        <li><code>search</code> so the new tab page can send a query to the browser's default search engine</li>
+        <li><code>sessions</code> to list recently closed tabs and windows on the new tab page</li>
+        <li><code>topSites</code> to list most visited sites on the new tab page</li>
+        <li><code>favicon</code> to show site icons on the new tab page</li>
+      </ul>
+      <p>
+        Taber does not request host permissions. It does not inject scripts into
+        web pages, and it does not read page contents beyond the title, URL, and
+        favicon the browser already exposes for each tab.
+      </p>
+      <p>
+        A search from the new tab page is handled by the browser's default
+        search engine, under that engine's own policy.
+      </p>
+
+      <h2>What Taber stores</h2>
+      <p>All stored data stays in the local browser profile.</p>
+      <p>
+        <strong><code>chrome.storage.local</code></strong> (kept until you clear
+        it or uninstall):
+      </p>
+      <ul>
+        <li>
+          Settings: whether auto-grouping is on, the similarity threshold, the
+          grouping interval, and whether grouping is paused.
+        </li>
+        <li>
+          Cluster state: the current groups Taber is managing. Each record
+          includes a cluster id, the tab ids in the cluster, the group name
+          (built from words in those tabs' titles), the group color, timestamps,
+          the window id, and whether you renamed the group.
+        </li>
+        <li>
+          Saved groups: groups you minimized, and recently closed groups of two
+          or more tabs. Each saved group stores the group title, color, and each
+          tab's title and URL so the group can be reopened.
+        </li>
+      </ul>
+      <p>
+        Cluster state does not store a separate copy of every tab URL. Group
+        names can contain words taken from tab titles. Saved groups do store tab
+        titles and URLs.
+      </p>
+      <p>
+        <strong><code>chrome.storage.session</code></strong> (kept for the
+        current browser session): tab creation times, group mappings, the last
+        applied group title and color, tabs you manually added to or removed
+        from a group, switch counts between pairs of tab ids, the last active
+        tab in each window, and the titles and URLs of currently open groups so
+        Taber can save a group if it is closed.
+      </p>
+      <p>
+        The in-memory event log can include tab titles and URLs while the
+        background worker is running. That log is not written to
+        <code>chrome.storage</code>.
+      </p>
+
+      <h2>What Taber does not do</h2>
+      <ul>
+        <li>It does not send tab titles, URLs, or grouping history to a Taber server</li>
+        <li>It does not use cookies, advertising, or third-party trackers</li>
+        <li>It does not require you to sign in</li>
+        <li>It does not sell or share personal data</li>
+      </ul>
+
+      <h2>How to delete the data</h2>
+      <ul>
+        <li>Use <strong>Ungroup all</strong> in the popup to remove Taber's groups</li>
+        <li>Reopen or delete a saved group from the new tab page</li>
+        <li>Change or reset settings in the popup</li>
+        <li>Remove the extension to delete its stored data from that browser profile</li>
+        <li>Closing the browser ends the session storage described above</li>
+      </ul>
+
+      <h2>Children</h2>
+      <p>
+        Taber is a general-purpose browser tool. It does not knowingly collect
+        personal information from children.
+      </p>
+
+      <h2>Changes</h2>
+      <p>
+        If this policy changes, the updated text will be published in the
+        <a href="https://github.com/mccre110/taber">Taber repository</a>
+        and on this page.
+      </p>
+
+      <h2>Contact</h2>
+      <p>
+        Questions can be filed at
+        <a href="https://github.com/mccre110/taber/issues">github.com/mccre110/taber/issues</a>.
+      </p>
+    </main>
+  </body>
+</html>

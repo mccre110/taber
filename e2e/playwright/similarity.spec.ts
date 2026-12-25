@@ -1,5 +1,5 @@
 // Playwright E2E tests for similarity engine (cross-browser)
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import {
   wait,
   sendMessageToExtension,
@@ -58,8 +58,13 @@ test.describe('Similarity Engine E2E', () => {
       });
       const scores = result.scores || [];
 
-      // Verify GitHub tabs have high similarity (>0.65) with each other
-      const githubSimilarities = scores.filter((s: any) => s.score > 0.65);
+      const relatedIds = new Set([tab1, tab2, tab3]);
+      const githubSimilarities = scores.filter(
+        (s: any) =>
+          relatedIds.has(s.tab1Id) &&
+          relatedIds.has(s.tab2Id) &&
+          s.score >= 0.4
+      );
 
       expect(githubSimilarities.length).toBeGreaterThan(0);
 

@@ -2,7 +2,7 @@
 
 Taber is a Manifest V3 browser extension that groups open tabs into tasks. It watches tab titles, URLs, creation times, and switching patterns, then applies Chrome tab groups so related work stays together.
 
-The popup is titled **Taber**. The packaged extension name in `manifest.json` is still **Tab Manager for Chrome Dev Docs**.
+The packaged extension name, popup title, and npm package name are **Taber**.
 
 Grouping runs in the background. The popup lists the window's tabs by group, with search, and has the regroup, pause, ungroup, and settings controls.
 
@@ -24,14 +24,14 @@ Each pair gets a weighted score from four signals:
 
 | Signal | Default weight | What it measures |
 | --- | --- | --- |
-| Temporal | 0.30 | How close the tabs were created. Full credit inside a 3-minute window, then exponential decay. |
+| Temporal | 0.30 | How close the tabs were created. Score is `exp(-gap / window)` with a 3-minute window, so the score falls continuously as the gap grows. |
 | Domain | 0.25 | Same host, shared URL path, or related subdomains. |
 | Title | 0.25 | Jaccard overlap of keywords extracted from the titles. |
 | Switch | 0.20 | How often the user switches between the two tabs. Five or more switches scores 1.0. |
 
-Default clustering threshold is **0.4**. Lower values create more groups.
+Default clustering threshold is **0.4**. Higher values keep groups smaller and stricter.
 
-Group names come from the most common title keywords in the cluster (up to three words). Colors are chosen from Chrome’s tab-group palette.
+Group names use title keywords shared by every tab in the cluster (up to three words). If those tabs only share a site name, the group is named after the site. Colors are chosen from Chrome’s tab-group palette.
 
 ### Popup
 
@@ -65,7 +65,7 @@ Choosing an open or recently closed tab closes the new tab page you came from.
 
 ### Permissions and data
 
-The extension requests `tabs`, `tabGroups`, `storage`, and `alarms`. The new tab page adds `search`, `sessions` (recently closed tabs), `topSites` (most visited sites), and `favicon`. It also has host permission for `https://developer.chrome.com/*`. Grouping uses tab titles, URLs, and activation history. Settings, cluster state, and minimized groups stay in `chrome.storage.local` on the local browser profile.
+The extension requests `tabs`, `tabGroups`, `storage`, and `alarms`. The new tab page adds `search`, `sessions` (recently closed tabs), `topSites` (most visited sites), and `favicon`. It does not request host permissions. Grouping uses tab titles, URLs, and activation history. Settings, cluster state, and minimized groups stay in `chrome.storage.local` on the local browser profile. Session maps and switch counts stay in `chrome.storage.session`. See [PRIVACY.md](PRIVACY.md).
 
 ## Requirements
 
@@ -197,6 +197,10 @@ site/                      Landing page
 
 `milestone1.md` describes the original MVP. `milestone2.md` describes planned later work.
 
+## License and privacy
+
+Taber is licensed under the [Apache License 2.0](LICENSE). The privacy policy is in [PRIVACY.md](PRIVACY.md). After the landing page is published, the same policy is at `privacy.html` on the GitHub Pages site.
+
 ## Landing page
 
 `site` holds the landing page, a separate Vite app built with React, Tailwind, and shadcn/ui. Its live demo imports the grouping code from `src/background`.
@@ -207,7 +211,7 @@ npm ci
 npm run dev
 ```
 
-Links, the demo video, and screenshots are set in `site/src/site.ts`. Put media files in `site/public/media` and set their `src` to replace the placeholders.
+Links, the demo video, and screenshots are set in `site/src/site.ts`. Put media files in `site/public/media` and set their `src` to replace the placeholders. The privacy policy page is `site/public/privacy.html`.
 
 `.github/workflows/pages.yml` publishes the page when changes to it reach `main`. In the repository settings, set **Pages > Source** to **GitHub Actions** first.
 

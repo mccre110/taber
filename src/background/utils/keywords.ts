@@ -117,7 +117,7 @@ export function stripSiteSuffix(title: string): string {
 function splitTitleWords(normalized: string): string[] {
   // Segmenter is useful for scripts written without spaces. Latin titles keep
   // hyphenated tokens such as "ci-cd" by splitting on whitespace only.
-  const needsSegmenter = /[^\u0000-\u024F\s-]/.test(normalized);
+  const needsSegmenter = /[^\u0020-\u024F\s-]/.test(normalized);
   const Segmenter = (
     Intl as typeof Intl & {
       Segmenter?: new (

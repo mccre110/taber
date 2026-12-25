@@ -272,6 +272,29 @@ describe('calculateSimilarity', () => {
     expect(result.breakdown.switch).toBe(1.0);
   });
 
+  it('scores unrelated same-host tabs opened together above the default threshold', () => {
+    const tab1 = createTab(
+      1,
+      'https://github.com/microsoft/vscode',
+      'microsoft/vscode',
+      1000,
+      ['microsoft', 'vscode']
+    );
+    const tab2 = createTab(
+      2,
+      'https://github.com/facebook/react',
+      'facebook/react',
+      1000,
+      ['facebook', 'react']
+    );
+    const result = calculateSimilarity(tab1, tab2, createHistory());
+
+    // Domain 0.7 * 0.25 + temporal 1.0 * 0.30 = 0.475, even with title 0.
+    expect(result.breakdown.domain).toBeGreaterThanOrEqual(0.7);
+    expect(result.breakdown.title).toBe(0);
+    expect(result.score).toBeGreaterThanOrEqual(0.4);
+  });
+
   it('should calculate high similarity for related tabs within temporal window', () => {
     const tab1 = createTab(
       1,

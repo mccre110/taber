@@ -2,7 +2,6 @@ import React from 'react';
 import { X } from 'lucide-react';
 import { TabFavicon } from './TabFavicon';
 import { Button } from '@/components/ui/button';
-import { tabHost } from '@/lib/tabs';
 import { cn } from '@/lib/utils';
 
 interface TabRowProps {
@@ -25,14 +24,14 @@ export const TabRow: React.FC<TabRowProps> = ({ tab, onFocus, onClose }) => {
         type="button"
         className="focus-visible:ring-ring/50 flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1.5 pl-2 text-left outline-none focus-visible:ring-3"
         aria-current={tab.active ? 'true' : undefined}
-        title={title}
+        title={tab.url ? `${title}\n${tab.url}` : title}
         onClick={() => onFocus(tab)}
       >
         <TabFavicon tab={tab} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm">{title}</span>
           <span className="text-muted-foreground block truncate text-xs">
-            {tabHost(tab.url)}
+            {tab.url}
           </span>
         </span>
       </button>

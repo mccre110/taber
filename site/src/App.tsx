@@ -254,12 +254,20 @@ export function App() {
       <footer className="border-t">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-8 text-sm text-muted-foreground sm:px-6">
           <span>Taber</span>
-          <a
-            href={REPO_URL}
-            className="underline-offset-4 hover:text-foreground hover:underline"
-          >
-            Source on GitHub
-          </a>
+          <div className="flex items-center gap-4">
+            <a
+              href="./privacy.html"
+              className="underline-offset-4 hover:text-foreground hover:underline"
+            >
+              Privacy
+            </a>
+            <a
+              href={REPO_URL}
+              className="underline-offset-4 hover:text-foreground hover:underline"
+            >
+              Source on GitHub
+            </a>
+          </div>
         </div>
       </footer>
     </div>
