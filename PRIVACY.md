@@ -83,6 +83,12 @@ This version of Taber does not send the totals anywhere or use them to change gr
 
 Network requests you see while using the browser are made by the pages you open, or by the browser search engine when you search from the new tab page, not by Taber collecting data.
 
+## Limited Use
+
+Taber's use of information received from Google APIs, including Chrome's extension APIs, will adhere to the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/policies), including the [Limited Use requirements](https://developer.chrome.com/docs/webstore/program-policies/limited-use).
+
+Taber reads tab titles and URLs to group, show, and reopen your tabs. This happens on your device. Taber does not send them to its developer or to third parties, sell them, or use them for advertising.
+
 ## How to delete the data
 
 - Use **Ungroup all** in the popup to remove Taber's groups
