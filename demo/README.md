@@ -7,8 +7,8 @@ The landing page's demo video and screenshots. The video is a [Remotion](https:/
 Use this after you change captions, zooms, or styling. It needs Node.js 22 and nothing else, because the recording is committed.
 
 ```bash
+npm ci                 # repository root
 cd demo
-npm ci
 npm run studio   # preview while editing
 npm run render   # writes site/public/media/demo.mp4
 npm run poster   # writes site/public/media/demo-poster.jpg
@@ -24,7 +24,6 @@ Use this after the popup or the grouping changes. It needs Linux with `Xvfb`, `x
 ```bash
 npm ci && npm run build          # in the repository root
 cd demo
-npm ci
 npx playwright install chromium
 npm run record                   # writes public/take.mp4 and src/take.json
 npm run screenshots              # writes site/public/media/*.webp

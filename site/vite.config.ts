@@ -7,9 +7,9 @@ export default defineConfig({
   // Relative URLs, so the build works at /taber/, at a custom domain, or locally.
   base: "./",
   plugins: [react(), tailwindcss()],
-  // The demo imports the extension's own grouping code from ../src. That code
-  // needs tldts, which is resolved from this app so the root install is optional,
-  // and transformers.js, which is replaced because the demo never runs the model.
+  // The landing page imports the extension's grouping code from ../src. That
+  // code needs tldts, which resolves from the workspace install, and
+  // transformers.js, which is replaced because the page never runs the model.
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),
@@ -17,7 +17,6 @@ export default defineConfig({
         import.meta.dirname,
         "src/lib/transformers-stub.ts"
       ),
-      tldts: path.resolve(import.meta.dirname, "node_modules/tldts"),
     },
   },
   server: { fs: { allow: [".."] } },
