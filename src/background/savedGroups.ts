@@ -130,6 +130,9 @@ export function minimizeGroup(groupId: number): Promise<void> {
   return runAlone(async () => {
     const group = await chrome.tabGroups.get(groupId);
     const members = await chrome.tabs.query({ groupId });
+    if (members.some((tab) => tab.incognito)) {
+      throw new Error('Groups in private windows are not saved');
+    }
     const tabs = toSavedTabs(members);
     if (tabs.length === 0) throw new Error('The group has no tabs to save');
 

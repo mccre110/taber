@@ -10,6 +10,8 @@ import {
 } from './selenium-page';
 
 export interface ExtensionFixtures {
+  /** Runs the extension in private windows too, as a user can allow. */
+  allowPrivate: boolean;
   context: BrowserContext | null;
   extensionId: string;
   page: Page | SeleniumPage;
@@ -50,7 +52,33 @@ async function launchChromiumWithExtension(): Promise<{
   return { context, userDataDir };
 }
 
+async function allowChromePrivateWindows(
+  context: BrowserContext,
+  extensionId: string
+): Promise<void> {
+  const page = await context.newPage();
+  await page.goto('chrome://extensions');
+  await page.evaluate(async (id) => {
+    const { developerPrivate } = chrome as any;
+    // Granting access reloads the extension, and Chrome disables a reloaded
+    // unpacked extension outside developer mode.
+    await developerPrivate.updateProfileConfiguration({
+      inDeveloperMode: true,
+    });
+    await developerPrivate.updateExtensionConfiguration({
+      extensionId: id,
+      incognitoAccess: true,
+    });
+    while ((await developerPrivate.getExtensionInfo(id)).state !== 'ENABLED') {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }, extensionId);
+  await page.close();
+}
+
 export const test = base.extend<ExtensionFixtures>({
+  allowPrivate: [false, { option: true }],
+
   // Playwright requires the first fixture argument to be an object pattern.
   // eslint-disable-next-line no-empty-pattern
   context: async ({}, runTest, testInfo) => {
@@ -65,7 +93,7 @@ export const test = base.extend<ExtensionFixtures>({
     fs.rmSync(launched.userDataDir, { recursive: true, force: true });
   },
 
-  extensionId: async ({ context }, runTest, testInfo) => {
+  extensionId: async ({ context, allowPrivate }, runTest, testInfo) => {
     if (testInfo.project.name === 'firefox') {
       await runTest('firefox');
       return;
@@ -78,12 +106,15 @@ export const test = base.extend<ExtensionFixtures>({
     if (!id) {
       throw new Error(`Could not parse extension id from ${worker.url()}`);
     }
+    if (allowPrivate) {
+      await allowChromePrivateWindows(context, id);
+    }
     await runTest(id);
   },
 
-  page: async ({ context, extensionId }, runTest, testInfo) => {
+  page: async ({ context, extensionId, allowPrivate }, runTest, testInfo) => {
     if (testInfo.project.name === 'firefox') {
-      const session = await launchFirefoxSession();
+      const session = await launchFirefoxSession(allowPrivate);
       await runTest(session.page);
       await closeFirefoxSession(session);
       return;

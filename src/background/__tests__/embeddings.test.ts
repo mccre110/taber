@@ -84,6 +84,21 @@ describe('embedTabs cache', () => {
     expect(second.get(1)).toEqual(first.get(1));
   });
 
+  it('embeds private titles apart, even when a normal tab shares one', async () => {
+    const secret = { ...tab(2, 'Trip to Lisbon'), incognito: true };
+    await embedTabs([secret, tab(1, 'Work'), tab(3, 'Trip to Lisbon')]);
+    expect(embed.mock.calls.map(([texts]) => texts)).toEqual([
+      ['Work (example.com)', 'Trip to Lisbon (example.com)'],
+      ['Trip to Lisbon (example.com)'],
+    ]);
+
+    await clearEmbeddingCache();
+    await embedTabs([secret]);
+    embed.mockClear();
+    await embedTabs([secret, tab(3, 'Trip to Lisbon')]);
+    expect(embed).toHaveBeenCalledTimes(1);
+  });
+
   it('drops cached vectors when no open tab still uses that title', async () => {
     await embedTabs([tab(1, 'Keep me'), tab(2, 'Close me')]);
     await pruneEmbeddingCache([tab(1, 'Keep me')]);

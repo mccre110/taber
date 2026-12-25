@@ -115,6 +115,13 @@ describe('minimizing and reopening', () => {
     expect(tabs).toHaveLength(3);
   });
 
+  it('refuses a group in a private window and leaves it open', async () => {
+    tabs.forEach((tab) => (tab.incognito = true));
+    await expect(minimizeGroup(10)).rejects.toThrow('private');
+    expect(calls).toEqual([]);
+    expect(tabs).toHaveLength(3);
+  });
+
   it('reopens the group with its name, color and tabs', async () => {
     await minimizeGroup(10);
     groups = [];
@@ -159,6 +166,12 @@ describe('groups closed in Chrome', () => {
     await closeGroup(() => (tabs = []));
     expect(saved()).toMatchObject([{ title: 'Trip', auto: true }]);
     expect(saved()[0].tabs).toHaveLength(3);
+  });
+
+  it('ignores a group in a private window', async () => {
+    tabs.forEach((tab) => (tab.incognito = true));
+    await closeGroup(() => (tabs = []));
+    expect(saved()).toEqual([]);
   });
 
   it('ignores a group whose tabs were only ungrouped', async () => {

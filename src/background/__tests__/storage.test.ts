@@ -215,6 +215,7 @@ describe('storage module', () => {
           color: 'blue',
           createdAt: Date.now(),
           updatedAt: Date.now(),
+          incognito: false,
         },
         {
           id: 'cluster-2',
@@ -223,6 +224,7 @@ describe('storage module', () => {
           color: 'red',
           createdAt: Date.now(),
           updatedAt: Date.now(),
+          incognito: false,
         },
       ];
       mockStorage['clusterState'] = savedClusters;
@@ -241,6 +243,41 @@ describe('storage module', () => {
     });
   });
 
+  describe('clusters from private windows', () => {
+    const cluster = (id: string, incognito?: boolean): Cluster => ({
+      id,
+      tabIds: [1, 2],
+      name: id,
+      color: 'blue',
+      createdAt: 1,
+      updatedAt: 1,
+      incognito,
+    });
+
+    it('should never be saved', async () => {
+      await saveClusterState([
+        cluster('normal', false),
+        cluster('private', true),
+        cluster('unknown'),
+      ]);
+      expect(mockStorage['clusterState']).toEqual([cluster('normal', false)]);
+    });
+
+    it('should be deleted when an earlier version saved them', async () => {
+      const { incognito: _unmarked, ...old } = cluster('old');
+      mockStorage['clusterState'] = [old, cluster('normal', false)];
+
+      expect(await loadClusterState()).toEqual([cluster('normal', false)]);
+      expect(mockStorage['clusterState']).toEqual([cluster('normal', false)]);
+    });
+
+    it('should not rewrite storage when there are none', async () => {
+      mockStorage['clusterState'] = [cluster('normal', false)];
+      await loadClusterState();
+      expect(chrome.storage.local.set).not.toHaveBeenCalled();
+    });
+  });
+
   describe('saveClusterState', () => {
     it('should save cluster state to storage', async () => {
       const clusters: Cluster[] = [
@@ -251,6 +288,7 @@ describe('storage module', () => {
           color: 'blue',
           createdAt: Date.now(),
           updatedAt: Date.now(),
+          incognito: false,
         },
       ];
 

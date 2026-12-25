@@ -38,7 +38,7 @@ All stored data stays in the local browser profile.
 ### `chrome.storage.local` (kept until you clear it or uninstall)
 
 - **Settings** (`clusteringSettings`): whether auto-grouping is on, the similarity threshold, the grouping interval, and whether grouping is paused.
-- **Cluster state** (`clusterState`): the current groups Taber is managing. Each record includes a cluster id, the tab ids in the cluster, the group name (built from words in those tabs' titles), the group color, timestamps, the window id, and whether you renamed the group.
+- **Cluster state** (`clusterState`): the current groups Taber is managing, except those in private windows. Each record includes a cluster id, the tab ids in the cluster, the group name (built from words in those tabs' titles), the group color, timestamps, the window id, and whether you renamed the group.
 - **Saved groups** (`savedGroups`): groups you minimized, and recently closed groups of two or more tabs. Each saved group stores the group title, color, and each tab's title and URL so the group can be reopened.
 - **Usage totals** (`usageData`): kept only while **Count my corrections** is on. See [Usage data](#usage-data-off-by-default).
 

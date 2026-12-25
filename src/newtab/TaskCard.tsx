@@ -22,6 +22,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
   onMinimize,
 }) => {
   const [isBusy, setIsBusy] = useState(false);
+  const isPrivate = task.tabs.some((tab) => tab.incognito);
 
   return (
     <Card size="sm" className="gap-1.5 px-2">
@@ -56,8 +57,12 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           variant="ghost"
           size="icon-sm"
           aria-label={`Minimize ${task.title}`}
-          title="Minimize: close these tabs and keep the group here"
-          disabled={isBusy}
+          title={
+            isPrivate
+              ? "Groups in private windows can't be minimized"
+              : 'Minimize: close these tabs and keep the group here'
+          }
+          disabled={isBusy || isPrivate}
           onClick={async () => {
             setIsBusy(true);
             await onMinimize();

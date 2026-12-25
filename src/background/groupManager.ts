@@ -545,6 +545,38 @@ export function loadGroupMapping(records: GroupMappingRecord[]): void {
   groupMapping.load(records);
 }
 
+/**
+ * Rebuilds the clusters of private groups that are still open. They are never
+ * saved to disk, so a restarted worker has to read them from the browser.
+ */
+export async function readPrivateClusters(): Promise<Cluster[]> {
+  const mappings = groupMapping.getAllMappings();
+  if (mappings.length === 0) {
+    return [];
+  }
+  const privateTabs = (await chrome.tabs.query({})).filter(
+    (tab) => tab.incognito && tab.id !== undefined
+  );
+  const now = Date.now();
+  return mappings.flatMap(({ clusterId, groupId }) => {
+    const members = privateTabs.filter((tab) => tab.groupId === groupId);
+    if (members.length === 0) {
+      return [];
+    }
+    const style = lastAppliedStyles.get(groupId);
+    return {
+      id: clusterId,
+      tabIds: members.map((tab) => tab.id!),
+      name: style?.title ?? '',
+      color: style?.color ?? 'grey',
+      createdAt: now,
+      updatedAt: now,
+      windowId: members[0].windowId,
+      incognito: true,
+    };
+  });
+}
+
 export function getLastAppliedStyles(): Record<string, AppliedGroupStyle> {
   return Object.fromEntries(
     Array.from(lastAppliedStyles.entries()).map(([groupId, style]) => [

@@ -37,6 +37,12 @@ export function embeddingText(title: string, url: string): string {
   return host ? `${stripped} (${host})` : stripped;
 }
 
+/** Titles cannot contain a line break, so the two kinds of key never clash. */
+function cacheKey(tab: TabMetadata): string {
+  const text = embeddingText(tab.title, tab.url);
+  return tab.incognito ? `private\n${text}` : text;
+}
+
 export function cosineTitleScore(
   a: ArrayLike<number>,
   b: ArrayLike<number>,
@@ -175,6 +181,8 @@ async function loadExtractor(): Promise<EmbedFn> {
 /**
  * Returns one MiniLM vector per tab, keyed by tab id.
  * Vectors are cached by the embedding text (stripped title plus hostname).
+ * A vector shifts slightly with the other titles in its batch, so private tabs
+ * get their own batch and cache entries and cannot affect normal windows.
  */
 export async function embedTabs(tabs: TabMetadata[]): Promise<TitleEmbeddings> {
   const byTab: TitleEmbeddings = new Map();
@@ -185,28 +193,25 @@ export async function embedTabs(tabs: TabMetadata[]): Promise<TitleEmbeddings> {
 
   await loadCache();
 
-  const textByTab = new Map<number, string>();
-  const missing: string[] = [];
-  const seenMissing = new Set<string>();
-  for (const tab of tabs) {
-    const text = embeddingText(tab.title, tab.url);
-    textByTab.set(tab.id, text);
-    if (!memoryCache.has(text) && !seenMissing.has(text)) {
-      seenMissing.add(text);
-      missing.push(text);
+  for (const incognito of [false, true]) {
+    const missing = new Map<string, string>();
+    for (const tab of tabs) {
+      const key = cacheKey(tab);
+      if (Boolean(tab.incognito) === incognito && !memoryCache.has(key)) {
+        missing.set(key, embeddingText(tab.title, tab.url));
+      }
+    }
+    if (missing.size > 0) {
+      const embed = await loadExtractor();
+      const vectors = await embed([...missing.values()]);
+      [...missing.keys()].forEach((key, index) => {
+        memoryCache.set(key, vectors[index]);
+      });
     }
   }
 
-  if (missing.length > 0) {
-    const embed = await loadExtractor();
-    const vectors = await embed(missing);
-    missing.forEach((text, index) => {
-      memoryCache.set(text, vectors[index]);
-    });
-  }
-
   for (const tab of tabs) {
-    const vector = memoryCache.get(textByTab.get(tab.id)!);
+    const vector = memoryCache.get(cacheKey(tab));
     if (vector) {
       byTab.set(tab.id, vector);
     }
@@ -219,7 +224,7 @@ export async function embedTabs(tabs: TabMetadata[]): Promise<TitleEmbeddings> {
 
 export async function pruneEmbeddingCache(tabs: TabMetadata[]): Promise<void> {
   await loadCache();
-  const live = new Set(tabs.map((tab) => embeddingText(tab.title, tab.url)));
+  const live = new Set(tabs.map(cacheKey));
   let changed = false;
   for (const key of Array.from(memoryCache.keys())) {
     if (!live.has(key)) {

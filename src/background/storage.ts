@@ -117,6 +117,8 @@ export async function updateSetting<K extends keyof ClusteringSettings>(
   await saveSettings(currentSettings);
 }
 
+const isNormalCluster = (cluster: Cluster) => cluster.incognito === false;
+
 /**
  * Load cluster state from storage
  */
@@ -128,7 +130,13 @@ export async function loadClusterState(): Promise<Cluster[]> {
       return [];
     }
 
-    return result[CLUSTER_STATE_KEY] as Cluster[];
+    const stored = result[CLUSTER_STATE_KEY] as Cluster[];
+    const normal = stored.filter(isNormalCluster);
+    // Earlier versions saved private clusters too, and did not mark them.
+    if (normal.length < stored.length) {
+      await saveClusterState(normal);
+    }
+    return normal;
   } catch (error) {
     console.error('Failed to load cluster state:', error);
     return [];
@@ -136,12 +144,13 @@ export async function loadClusterState(): Promise<Cluster[]> {
 }
 
 /**
- * Save cluster state to storage
+ * Save cluster state to storage, leaving out clusters from private windows
  */
 export async function saveClusterState(clusters: Cluster[]): Promise<void> {
   try {
-    await chrome.storage.local.set({ [CLUSTER_STATE_KEY]: clusters });
-    console.log(`Saved ${clusters.length} clusters to storage`);
+    const normal = clusters.filter(isNormalCluster);
+    await chrome.storage.local.set({ [CLUSTER_STATE_KEY]: normal });
+    console.log(`Saved ${normal.length} clusters to storage`);
   } catch (error) {
     console.error('Failed to save cluster state:', error);
     throw error;

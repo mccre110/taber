@@ -153,6 +153,16 @@ describe('NewTab', () => {
     });
   });
 
+  it('does not offer to minimize a group in a private window', async () => {
+    api.tabs.query.mockResolvedValue(
+      TABS.map((tab) => ({ ...tab, incognito: true }))
+    );
+    render(<NewTab />);
+    expect(
+      await screen.findByRole('button', { name: 'Minimize Lisbon trip' })
+    ).toBeDisabled();
+  });
+
   it('reopens a saved group in this window, and says when it fails', async () => {
     const log = jest.spyOn(console, 'error').mockImplementation(() => {});
     api.storage.local.get.mockResolvedValue({
