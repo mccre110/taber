@@ -10,27 +10,30 @@ export interface Media {
   caption: string
 }
 
-/** Record at 16:9, 1920 x 1080. The poster is the still shown before play. */
+/** Rendered from demo/. The poster is the still shown before play. */
 export const DEMO_VIDEO: Media & { poster?: string } = {
-  src: null,
-  title: "Demo video",
-  caption: "A messy window sorting itself into groups.",
+  src: "media/demo.mp4",
+  poster: "media/demo-poster.jpg",
+  title: "See it work",
+  caption:
+    "A real window, start to finish: group the tabs, add a group of your own, regroup, and ungroup everything. Under a minute, no sound.",
 }
 
-/** Capture at 4:3, 1600 x 1200. */
+/** 4:3, captured from the built extension by demo/capture/screenshots.mjs. */
 export const SCREENSHOTS: Media[] = [
   {
-    src: null,
+    src: "media/tab-strip.webp",
     title: "Grouped tab strip",
     caption: "Related tabs sit together under a named, colored group.",
   },
   {
-    src: null,
+    src: "media/popup.webp",
     title: "Popup",
-    caption: "See active groups, regroup now, pause, or ungroup everything.",
+    caption:
+      "Search your tabs, group them now, turn auto-grouping off, or ungroup everything.",
   },
   {
-    src: null,
+    src: "media/settings.webp",
     title: "Settings",
     caption: "Set how alike tabs must be, and how often Taber checks.",
   },

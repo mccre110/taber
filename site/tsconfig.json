@@ -12,6 +12,7 @@
     "types": ["vite/client", "chrome", "node"],
     "paths": {
       "@/*": ["./src/*"],
+      "@huggingface/transformers": ["./src/lib/transformers-stub.ts"],
       "tldts": ["./node_modules/tldts"]
     }
   },

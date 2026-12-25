@@ -67,6 +67,10 @@ export default [
     },
   },
   {
+    files: ['demo/capture/*.mjs'],
+    languageOptions: { globals: { ...globals.node, chrome: 'readonly' } },
+  },
+  {
     files: ['e2e/**/*.{ts,tsx}'],
     rules: {
       'react-hooks/rules-of-hooks': 'off',

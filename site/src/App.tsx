@@ -12,29 +12,23 @@ import {
 } from "@/components/ui/card"
 import { DEMO_VIDEO, REPO_URL, SCREENSHOTS, STORE_URL } from "@/site"
 
-// Default weights from src/background/similarity.ts.
+// Default weights from src/background/embeddings.ts.
 const SIGNALS = [
   {
-    name: "Timing",
-    weight: 30,
+    name: "Title",
+    weight: 70,
     color: "var(--group-blue)",
-    text: "Tabs opened within a few minutes of each other.",
+    text: "Tabs whose titles mean similar things, even when they share no words. A small model inside the extension compares them. It reads English titles.",
   },
   {
     name: "Site",
-    weight: 25,
+    weight: 20,
     color: "var(--group-pink)",
     text: "Tabs on the same site, path, or a related subdomain.",
   },
   {
-    name: "Title",
-    weight: 25,
-    color: "var(--group-orange)",
-    text: "Tabs whose titles share keywords.",
-  },
-  {
     name: "Switching",
-    weight: 20,
+    weight: 10,
     color: "var(--group-green)",
     text: "Tabs you keep flipping between.",
   },
@@ -133,13 +127,13 @@ function Signals() {
       {SIGNALS.map((signal) => (
         <li
           key={signal.name}
-          className="min-w-0 sm:basis-0"
+          className="min-w-0 sm:min-w-36 sm:basis-0"
           style={{ flexGrow: signal.weight }}
         >
           <div
             className="h-3 rounded-full sm:!w-full"
             style={{
-              width: `${(signal.weight / 30) * 100}%`,
+              width: `${(signal.weight / SIGNALS[0].weight) * 100}%`,
               backgroundColor: signal.color,
             }}
           />
@@ -150,7 +144,9 @@ function Signals() {
                 {signal.weight}%
               </span>
             </h3>
-            <p className="mt-1 text-sm text-muted-foreground">{signal.text}</p>
+            <p className="mt-1 max-w-md text-sm text-muted-foreground">
+              {signal.text}
+            </p>
           </div>
         </li>
       ))}
@@ -186,7 +182,7 @@ export function App() {
 
         <Section
           id="how"
-          title="Four signals decide what goes together"
+          title="Three signals decide what goes together"
           intro="Taber scores every pair of open tabs, then builds groups whose tabs match well enough on average. Each group is named after words its titles share."
         >
           <Signals />
