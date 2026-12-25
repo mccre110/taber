@@ -14,11 +14,25 @@ Taber is a Manifest V3 extension for Chrome and Firefox. It watches open tabs, s
 
 Landing page: [mccre110.github.io/taber](https://mccre110.github.io/taber/)
 
-![Grouped tab strip](site/public/media/tab-strip.webp)
-
-![Taber popup](site/public/media/popup.webp)
-
-![Taber settings](site/public/media/settings.webp)
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <img src="site/public/media/tab-strip.webp" alt="Grouped tab strip">
+      <br>
+      <sub>Grouped tab strip</sub>
+    </td>
+    <td width="33%" valign="top">
+      <img src="site/public/media/popup.webp" alt="Taber popup">
+      <br>
+      <sub>Popup</sub>
+    </td>
+    <td width="33%" valign="top">
+      <img src="site/public/media/settings.webp" alt="Taber settings">
+      <br>
+      <sub>Settings</sub>
+    </td>
+  </tr>
+</table>
 
 ## What it does
 
