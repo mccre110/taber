@@ -6,9 +6,9 @@ import {
   buildSimilarityGraph,
   generateClusterName,
   updateClusters,
-  findClusterForTab,
 } from '../clustering';
 import { TabMetadata, TabActivationHistory, Cluster } from '../types';
+import { extractKeywords } from '../utils/keywords';
 
 describe('Clustering Engine', () => {
   // Helper to create test tab data
@@ -215,6 +215,68 @@ describe('Clustering Engine', () => {
       const name = generateClusterName([1], tabMap);
 
       expect(name).toBe('Github');
+    });
+
+    test('should not mash unrelated same-host titles into one topic', () => {
+      const tabs: TabMetadata[] = [
+        {
+          ...createTab(
+            1,
+            'microsoft/vscode: Code editing',
+            'https://github.com/microsoft/vscode'
+          ),
+          keywords: ['microsoft', 'vscode', 'github'],
+        },
+        {
+          ...createTab(
+            2,
+            'facebook/react: A JavaScript library',
+            'https://github.com/facebook/react'
+          ),
+          keywords: ['facebook', 'react', 'github'],
+        },
+        {
+          ...createTab(
+            3,
+            'nodejs/node: Node.js runtime',
+            'https://github.com/nodejs/node'
+          ),
+          keywords: ['nodejs', 'node', 'github'],
+        },
+      ];
+
+      const tabMap = new Map(tabs.map((t) => [t.id, t]));
+      const name = generateClusterName([1, 2, 3], tabMap);
+
+      expect(name.toLowerCase()).toBe('github');
+      expect(name.toLowerCase()).not.toContain('microsoft');
+      expect(name.toLowerCase()).not.toContain('facebook');
+    });
+
+    test('should name unrelated GitHub tabs from extracted titles as the site', () => {
+      const tabs: TabMetadata[] = [
+        createTab(
+          1,
+          'GitHub - microsoft/vscode: Visual Studio Code',
+          'https://github.com/microsoft/vscode'
+        ),
+        createTab(
+          2,
+          'GitHub - facebook/react: The library for web and native user interfaces',
+          'https://github.com/facebook/react'
+        ),
+        createTab(
+          3,
+          'GitHub - nodejs/node: Node.js JavaScript runtime',
+          'https://github.com/nodejs/node'
+        ),
+      ].map((tab) => ({ ...tab, keywords: extractKeywords(tab.title) }));
+
+      const tabMap = new Map(tabs.map((t) => [t.id, t]));
+      const name = generateClusterName([1, 2, 3], tabMap, tabs);
+
+      expect(name.toLowerCase()).toBe('github');
+      expect(name.toLowerCase()).not.toContain('microsoft');
     });
   });
 
@@ -522,135 +584,4 @@ describe('Clustering Engine', () => {
     });
   });
 
-  describe('findClusterForTab', () => {
-    test('should find best matching cluster for new tab', () => {
-      const now = Date.now();
-      const existingClusters: Cluster[] = [
-        {
-          id: 'cluster-github',
-          tabIds: [1, 2],
-          name: 'GitHub',
-          color: 'blue',
-          createdAt: now,
-          updatedAt: now,
-        },
-        {
-          id: 'cluster-aws',
-          tabIds: [3, 4],
-          name: 'AWS',
-          color: 'red',
-          createdAt: now,
-          updatedAt: now,
-        },
-      ];
-
-      const allTabs: TabMetadata[] = [
-        {
-          ...createTab(1, 'GitHub Actions', 'https://github.com/actions', now),
-          keywords: ['github', 'actions'],
-        },
-        {
-          ...createTab(2, 'GitHub CI', 'https://github.com/ci', now),
-          keywords: ['github', 'ci'],
-        },
-        {
-          ...createTab(3, 'AWS S3', 'https://aws.amazon.com/s3', now),
-          keywords: ['aws', 's3'],
-        },
-        {
-          ...createTab(4, 'AWS EC2', 'https://aws.amazon.com/ec2', now),
-          keywords: ['aws', 'ec2'],
-        },
-        {
-          ...createTab(5, 'GitHub Issues', 'https://github.com/issues', now),
-          keywords: ['github', 'issues'],
-        }, // New tab
-      ];
-
-      const history = createHistory();
-
-      const clusterId = findClusterForTab(
-        5,
-        existingClusters,
-        allTabs,
-        history,
-        { threshold: 0.4 }
-      );
-
-      expect(clusterId).toBe('cluster-github'); // Should match GitHub cluster
-    });
-
-    test('should return undefined if no good match', () => {
-      const now = Date.now();
-      const existingClusters: Cluster[] = [
-        {
-          id: 'cluster-github',
-          tabIds: [1, 2],
-          name: 'GitHub',
-          color: 'blue',
-          createdAt: now,
-          updatedAt: now,
-        },
-      ];
-
-      const allTabs: TabMetadata[] = [
-        {
-          ...createTab(1, 'GitHub', 'https://github.com/1', now),
-          keywords: ['github'],
-        },
-        {
-          ...createTab(2, 'GitHub', 'https://github.com/2', now),
-          keywords: ['github'],
-        },
-        {
-          ...createTab(3, 'Unrelated', 'https://totally-different.com', now),
-          keywords: ['unrelated'],
-        }, // New unrelated tab
-      ];
-
-      const history = createHistory();
-
-      const clusterId = findClusterForTab(
-        3,
-        existingClusters,
-        allTabs,
-        history,
-        { threshold: 0.6 }
-      );
-
-      expect(clusterId).toBeUndefined(); // No good match
-    });
-
-    test('should handle non-existent tab', () => {
-      const now = Date.now();
-      const existingClusters: Cluster[] = [
-        {
-          id: 'cluster-1',
-          tabIds: [1],
-          name: 'Test',
-          color: 'blue',
-          createdAt: now,
-          updatedAt: now,
-        },
-      ];
-
-      const allTabs: TabMetadata[] = [
-        {
-          ...createTab(1, 'Test', 'https://example.com', now),
-          keywords: ['test'],
-        },
-      ];
-
-      const history = createHistory();
-
-      const clusterId = findClusterForTab(
-        999,
-        existingClusters,
-        allTabs,
-        history
-      );
-
-      expect(clusterId).toBeUndefined();
-    });
-  });
 });

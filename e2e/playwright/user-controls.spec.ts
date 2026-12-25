@@ -1,5 +1,5 @@
 // Playwright E2E tests for user controls (cross-browser)
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import {
   wait,
   sendMessageToExtension,

@@ -75,7 +75,7 @@ describe('TabBrowser', () => {
       'Lisbon2 tabs',
       'Not grouped1 tab',
     ]);
-    expect(screen.getByText('react.dev')).toBeInTheDocument();
+    expect(screen.getByText('https://www.react.dev/learn')).toBeInTheDocument();
   });
 
   it('should focus a tab and its window when clicked', async () => {

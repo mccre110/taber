@@ -8,7 +8,6 @@ import {
   SimilarityScore,
 } from './types';
 import {
-  calculateSimilarity,
   calculateSimilarityMatrix,
   SimilarityConfig,
   pairKey,
@@ -82,9 +81,29 @@ function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+const SITE_NAME_KEYWORDS = new Set([
+  'github',
+  'gitlab',
+  'youtube',
+  'google',
+  'gmail',
+  'stackoverflow',
+  'reddit',
+  'twitter',
+  'facebook',
+  'linkedin',
+  'amazon',
+  'wikipedia',
+  'medium',
+  'notion',
+  'figma',
+  'slack',
+]);
+
 /**
- * Generates a cluster name from keywords that appear in at least half the tabs,
- * preferring words that are rare outside the cluster. Falls back to the site name.
+ * Generates a cluster name from keywords shared by every tab in the cluster,
+ * preferring words that are rare outside the cluster. Mixed same-host tabs
+ * fall back to the site name instead of a mashup of unrelated titles.
  */
 export function generateClusterName(
   tabIds: number[],
@@ -102,20 +121,21 @@ export function generateClusterName(
     }
   }
 
+  let namedTabs = 0;
   for (const tabId of tabIds) {
     const tab = tabMap.get(tabId);
     if (!tab) continue;
+    namedTabs += 1;
     const seen = new Set(tab.keywords);
     for (const keyword of seen) {
       keywordTabCount.set(keyword, (keywordTabCount.get(keyword) || 0) + 1);
     }
   }
 
-  const minTabs = Math.max(1, Math.ceil(tabIds.length / 2));
+  const requiredTabs = Math.max(1, namedTabs);
   const ranked = Array.from(keywordTabCount.entries())
-    .filter(([, count]) => count >= minTabs)
+    .filter(([, count]) => count >= requiredTabs)
     .sort((a, b) => {
-      if (b[1] !== a[1]) return b[1] - a[1];
       const rarityA = 1 / (globalTabCount.get(a[0]) || 1);
       const rarityB = 1 / (globalTabCount.get(b[0]) || 1);
       if (rarityB !== rarityA) return rarityB - rarityA;
@@ -123,7 +143,10 @@ export function generateClusterName(
     })
     .map(([keyword]) => keyword);
 
-  const topKeywords = ranked.slice(0, 3);
+  const distinctive = ranked.filter(
+    (keyword) => !SITE_NAME_KEYWORDS.has(keyword)
+  );
+  const topKeywords = (distinctive.length > 0 ? distinctive : ranked).slice(0, 3);
   if (topKeywords.length > 0) {
     return topKeywords.map(capitalize).join(' ');
   }
@@ -401,53 +424,3 @@ export function updateClusters(
   return updatedClusters;
 }
 
-/**
- * Finds the best cluster for a new tab by averaging similarity to every tab
- * in the cluster, including pairs below the threshold.
- */
-export function findClusterForTab(
-  tabId: number,
-  clusters: Cluster[],
-  allTabs: TabMetadata[],
-  history: TabActivationHistory,
-  config: Partial<ClusteringConfig> = {}
-): string | undefined {
-  const cfg = { ...DEFAULT_CONFIG, ...config };
-
-  const newTab = allTabs.find((t) => t.id === tabId);
-  if (!newTab) return undefined;
-
-  let bestClusterId: string | undefined;
-  let bestScore = cfg.threshold;
-
-  for (const cluster of clusters) {
-    let totalScore = 0;
-    let count = 0;
-
-    for (const existingTabId of cluster.tabIds) {
-      const existingTab = allTabs.find((t) => t.id === existingTabId);
-      if (!existingTab) continue;
-      if (existingTab.windowId !== newTab.windowId) continue;
-
-      const similarity = calculateSimilarity(
-        newTab,
-        existingTab,
-        history,
-        cfg.similarityConfig
-      );
-
-      totalScore += similarity.score;
-      count++;
-    }
-
-    if (count > 0) {
-      const avgScore = totalScore / count;
-      if (avgScore > bestScore) {
-        bestScore = avgScore;
-        bestClusterId = cluster.id;
-      }
-    }
-  }
-
-  return bestClusterId;
-}

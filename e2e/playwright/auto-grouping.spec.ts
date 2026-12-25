@@ -1,5 +1,5 @@
 // Playwright E2E tests for automatic grouping (cross-browser)
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import {
   wait,
   sendMessageToExtension,
@@ -23,19 +23,19 @@ test.describe('Automatic Grouping E2E', () => {
     // Create related GitHub tabs
     const tab1 = await createTab(
       page,
-      'https://github.com/user/repo1',
+      'https://github.com/microsoft/vscode',
       false
     );
     await wait(100);
     const tab2 = await createTab(
       page,
-      'https://github.com/user/repo2',
+      'https://github.com/microsoft/TypeScript',
       false
     );
     await wait(100);
     const tab3 = await createTab(
       page,
-      'https://github.com/user/repo3',
+      'https://github.com/microsoft/playwright',
       false
     );
     await wait(100);
@@ -67,27 +67,29 @@ test.describe('Automatic Grouping E2E', () => {
     const groups = await getTabGroups(page);
     expect(groups.length).toBeGreaterThan(0);
 
-    // Find the GitHub group
-    const githubGroup = groups.find(
-      (g: any) => g.title && g.title.toLowerCase().includes('github')
+    const groupedCluster = clusters.find(
+      (cluster: any) =>
+        cluster.tabIds.includes(tab1) &&
+        cluster.tabIds.includes(tab2) &&
+        cluster.tabIds.includes(tab3)
     );
+    expect(groupedCluster).toBeDefined();
+
+    const githubGroup = groups[0];
     expect(githubGroup).toBeDefined();
 
-    // Verify tabs are in the group
-    if (githubGroup) {
-      const tabsInGroup = await page.evaluate((groupId: number) => {
-        return new Promise<any[]>((resolve) => {
-          chrome.tabs.query({ groupId }, (tabs: any[]) => {
-            resolve(tabs);
-          });
+    const tabsInGroup = await page.evaluate((groupId: number) => {
+      return new Promise<any[]>((resolve) => {
+        chrome.tabs.query({ groupId }, (tabs: any[]) => {
+          resolve(tabs);
         });
-      }, githubGroup.id);
+      });
+    }, githubGroup.id);
 
-      const tabIds = tabsInGroup.map((t: any) => t.id);
-      expect(tabIds).toContain(tab1);
-      expect(tabIds).toContain(tab2);
-      expect(tabIds).toContain(tab3);
-    }
+    const tabIds = tabsInGroup.map((t: any) => t.id);
+    expect(tabIds).toContain(tab1);
+    expect(tabIds).toContain(tab2);
+    expect(tabIds).toContain(tab3);
 
     // Clean up
     await removeTab(page, tab1);
@@ -101,13 +103,13 @@ test.describe('Automatic Grouping E2E', () => {
     // Create GitHub tabs
     const githubTab1 = await createTab(
       page,
-      'https://github.com/user/repo1',
+      'https://github.com/microsoft/vscode',
       false
     );
     await wait(100);
     const githubTab2 = await createTab(
       page,
-      'https://github.com/user/repo2',
+      'https://github.com/microsoft/TypeScript',
       false
     );
     await wait(100);
@@ -146,20 +148,18 @@ test.describe('Automatic Grouping E2E', () => {
     const groups = await getTabGroups(page);
     expect(groups.length).toBeGreaterThanOrEqual(2);
 
-    // Check for GitHub group
-    const githubGroup = groups.find(
-      (g: any) => g.title && g.title.toLowerCase().includes('github')
+    const groupedTabs = await page.evaluate(() => chrome.tabs.query({}));
+    const githubTabs = groupedTabs.filter((tab) =>
+      [githubTab1, githubTab2].includes(tab.id!)
     );
-    expect(githubGroup).toBeDefined();
-
-    // Check for AWS group
-    const awsGroup = groups.find(
-      (g: any) =>
-        g.title &&
-        (g.title.toLowerCase().includes('aws') ||
-          g.title.toLowerCase().includes('amazon'))
+    const awsTabs = groupedTabs.filter((tab) =>
+      [awsTab1, awsTab2].includes(tab.id!)
     );
-    expect(awsGroup).toBeDefined();
+    expect(githubTabs[0].groupId).toBe(githubTabs[1].groupId);
+    expect(githubTabs[0].groupId).not.toBe(-1);
+    expect(awsTabs[0].groupId).toBe(awsTabs[1].groupId);
+    expect(awsTabs[0].groupId).not.toBe(-1);
+    expect(githubTabs[0].groupId).not.toBe(awsTabs[0].groupId);
 
     // Clean up
     await removeTab(page, githubTab1);
