@@ -3,6 +3,7 @@
 
 import {
   applyGroups,
+  groupInWindow,
   ungroupAll,
   getGroupMapping,
   clearGroupMapping,
@@ -356,6 +357,37 @@ describe('Group Manager', () => {
           [{ tabIds: [4], groupId }],
         ]);
         expect(mockTabs.get(3)!.windowId).toBe(1);
+      });
+
+      it("should name the group's window when the browser checks the focused one", async () => {
+        await applyGroups([createCluster('c', [1, 2], 'GitHub', 'blue')]);
+        const [{ groupId }] = getGroupMapping();
+        const group = chrome.tabs.group as jest.Mock;
+        const original = group.getMockImplementation()!;
+        group.mockClear();
+        group.mockImplementation(async (options) => {
+          if (options.createProperties?.windowId !== 2) {
+            throw new Error('Cannot move private tabs to non-private window');
+          }
+          return original(options);
+        });
+
+        await applyGroups([createCluster('c', [1, 2, 3], 'GitHub', 'blue')]);
+        expect(mockTabs.get(3)).toMatchObject({ groupId, windowId: 2 });
+        expect(group.mock.calls).toEqual([
+          [{ tabIds: [3], groupId }],
+          [{ tabIds: [3], groupId, createProperties: { windowId: 2 } }],
+        ]);
+      });
+
+      it('should report the first error when naming the window fails too', async () => {
+        const group = chrome.tabs.group as jest.Mock;
+        group
+          .mockRejectedValueOnce(new Error('Tabs cannot be edited right now'))
+          .mockRejectedValueOnce(new Error('Cannot specify both options'));
+        await expect(groupInWindow([1], 2, 10)).rejects.toThrow(
+          'Tabs cannot be edited right now'
+        );
       });
 
       it('should not pull a tab after a group that changed windows', async () => {

@@ -17,23 +17,31 @@ const PRIVATE_DATA = /quokka|zanzibar/i;
 const storedOnDisk = (page: Page) =>
   page.evaluate(() => chrome.storage.local.get());
 
-const openPrivateWindow = (page: Page, urls: string[]) =>
-  page.evaluate(async (urls: string[]) => {
-    const created = await chrome.windows.create({ incognito: true });
-    const windowId = created!.id!;
-    const tabs = [];
-    for (const url of urls) {
-      tabs.push(await chrome.tabs.create({ windowId, url }));
-    }
-    // Firefox can report a tab as complete while its title is still the URL.
-    for (const [index, { id }] of tabs.entries()) {
-      const title = decodeURIComponent(new URL(urls[index]).pathname.slice(1));
-      while ((await chrome.tabs.get(id!)).title !== title) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
+const openWindow = (page: Page, urls: string[], incognito: boolean) =>
+  page.evaluate(
+    async ({ urls, incognito }: { urls: string[]; incognito: boolean }) => {
+      const created = await chrome.windows.create({ incognito });
+      const windowId = created!.id!;
+      const tabs = [];
+      for (const url of urls) {
+        tabs.push(await chrome.tabs.create({ windowId, url }));
       }
-    }
-    return { windowId, tabIds: tabs.map((tab) => tab.id!) };
-  }, urls);
+      // Firefox can report a tab as complete while its title is still the URL.
+      for (const [index, { id }] of tabs.entries()) {
+        const title = decodeURIComponent(
+          new URL(urls[index]).pathname.slice(1)
+        );
+        while ((await chrome.tabs.get(id!)).title !== title) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+      }
+      return { windowId, tabIds: tabs.map((tab) => tab.id!) };
+    },
+    { urls, incognito }
+  );
+
+const openPrivateWindow = (page: Page, urls: string[]) =>
+  openWindow(page, urls, true);
 
 const groupsIn = (page: Page, windowId: number) =>
   page.evaluate(
@@ -90,6 +98,68 @@ test.describe('Private windows E2E', () => {
       expect(storedTabIds).not.toContain(tabId);
     }
   });
+
+  for (const [kind, incognito] of [
+    ['private', true],
+    ['normal', false],
+  ] as const) {
+    const other = incognito ? 'normal' : 'private';
+
+    test(`should add a ${kind} tab to its group while a ${other} window is in front`, async ({
+      page,
+    }) => {
+      const titles = [
+        'Quokka Clinic Zanzibar',
+        'Quokka Clinic Zanzibar Prices',
+      ];
+      const urls = titles.map(
+        (title) => `${site}/${encodeURIComponent(title)}`
+      );
+      const { windowId, tabIds } = await openWindow(page, urls, incognito);
+      await sendMessageToExtension(page, { action: 'regroup' });
+      const [group] = await groupsIn(page, windowId);
+      expect(group).toBeDefined();
+
+      // The new window opens in front.
+      const inFront = await openWindow(page, [], !incognito);
+      const newTabId = await page.evaluate(
+        async ({ windowId, url }: { windowId: number; url: string }) => {
+          const { id } = await chrome.tabs.create({
+            windowId,
+            url,
+            active: false,
+          });
+          while (!(await chrome.tabs.get(id!)).title?.startsWith('Quokka')) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+          }
+          return id!;
+        },
+        {
+          windowId,
+          url: `${site}/${encodeURIComponent('Quokka Clinic Zanzibar Hours')}`,
+        }
+      );
+      const focused = await page.evaluate(
+        async (id: number) => (await chrome.windows.get(id)).focused,
+        inFront.windowId
+      );
+      expect(focused).toBe(true);
+      await sendMessageToExtension(page, { action: 'regroup' });
+
+      const tabs = await page.evaluate(
+        async (ids: number[]) =>
+          (await Promise.all(ids.map((id) => chrome.tabs.get(id)))).map(
+            ({ groupId, windowId }) => ({ groupId, windowId })
+          ),
+        [...tabIds, newTabId]
+      );
+      expect(tabs).toEqual(tabs.map(() => ({ groupId: group.id, windowId })));
+      if (incognito) {
+        const stored = await storedOnDisk(page);
+        expect(JSON.stringify(stored)).not.toMatch(PRIVATE_DATA);
+      }
+    });
+  }
 
   test('should not save a private group', async ({ page }) => {
     const opened = await openPrivateWindow(page, [
