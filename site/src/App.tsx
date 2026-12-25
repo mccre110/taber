@@ -107,7 +107,7 @@ function Header() {
     <header className="sticky top-0 z-10 border-b bg-background">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
         <a href="#top" className="flex items-center gap-2.5 font-semibold">
-          <img src="./icon.png" alt="" className="size-7 rounded-md" />
+          <img src="./icon.svg" alt="" className="size-7" />
           Taber
         </a>
         <nav className="ml-auto flex items-center gap-1">

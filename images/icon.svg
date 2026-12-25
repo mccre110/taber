@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- A T drawn as a browser tab hanging from the tab strip. Straight edges sit on multiples of 8 so the 16px icon stays sharp. -->
+  <rect width="128" height="128" rx="28" fill="#0a0a0a" />
+  <path fill="#fff" d="M32 24H96a8 8 0 0 1 8 8v8a8 8 0 0 1-8 8h-2a14 14 0 0 0-14 14V96a8 8 0 0 1-8 8H56a8 8 0 0 1-8-8V62a14 14 0 0 0-14-14h-2a8 8 0 0 1-8-8v-8a8 8 0 0 1 8-8Z" />
+</svg>
