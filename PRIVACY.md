@@ -6,7 +6,7 @@ Taber is a browser extension that groups open tabs into named tasks and replaces
 
 ## Summary
 
-Taber runs entirely in your browser. It has no account, no analytics, and no Taber server. Tab titles, URLs, and grouping state are used on the device to decide which tabs belong together. They are not sold, shared, or uploaded by Taber.
+Taber runs entirely in your browser. It has no account, no analytics, and no Taber server. Taber groups open tabs using titles, sites, and how you switch between them. Tab titles, URLs, and grouping state are used on the device. They are not sold, shared, or uploaded by Taber.
 
 ## What Taber reads
 
@@ -51,12 +51,15 @@ Cluster state does not store a separate copy of every tab URL. Group names can c
 - Tabs you manually added to or removed from a group
 - Switch counts between pairs of tab ids, and the last active tab in each window
 - Open groups (`openGroups`): the current title, color, tab ids, titles, and URLs of groups that are open, so Taber can save a group if it is closed
+- Title vectors (`taberTitleEmbeddings`): one MiniLM vector per distinct English title and hostname, used to group tabs
+
+Taber computes title vectors locally for grouping. Those vectors are kept for the browser session. A vector is dropped when no open tab still uses that title and hostname. They are cleared when the session ends. They stay on the device and are not transmitted.
 
 The in-memory event log can include tab titles and URLs while the background worker is running. That log is not written to `chrome.storage`. After a worker restart, Taber rebuilds grouping from live tabs plus the session and local records above.
 
 ## What Taber does not do
 
-- It does not send tab titles, URLs, or grouping history to Taber or any other server
+- It does not send tab titles, URLs, title vectors, or grouping history to Taber or any other server
 - It does not use cookies, advertising, or third-party trackers
 - It does not require you to sign in
 - It does not sell or share personal data

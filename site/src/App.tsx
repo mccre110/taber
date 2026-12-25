@@ -190,8 +190,8 @@ export function App() {
               Your tabs, grouped by task
             </h1>
             <p className="mt-5 text-lg text-balance text-muted-foreground">
-              Taber is a Chrome extension that notices which tabs belong
-              together and sorts them into named tab groups while you work.
+              Taber groups open tabs into named tasks using titles, sites, and
+              how you switch between them.
             </p>
             <div className="mt-8 flex justify-center gap-3">
               <InstallButton size="lg" />

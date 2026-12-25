@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Taber",
   "version": "1.0.0",
-  "description": "Groups open tabs into named tasks using titles, sites, timing, and switching.",
+  "description": "Groups open tabs into named tasks using titles, sites, and how you switch between them.",
   "icons": {
     "16": "images/icon-16.png",
     "32": "images/icon-32.png",
