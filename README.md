@@ -49,9 +49,23 @@ The popup follows the system's light or dark theme.
 
 Defaults: auto-grouping on, threshold `0.4`, interval `60` seconds.
 
+### New tab page
+
+Taber replaces Chrome's new tab page with one that shows:
+
+- A search box for the web (using the browser's default search engine) and open tabs. Press `/` to focus it once the page has focus.
+- Your most visited sites
+- Tab groups and other open tabs from every window, most recently used first
+- Minimized groups, which stay saved until you reopen or delete them
+- Recently closed tabs and windows
+
+Each open group has two controls. The arrow collapses it, both here and in the tab strip. The minus button minimizes it: its tabs close and Taber keeps the group so you can reopen it later. A group of two or more tabs that you close in Chrome is kept too, up to the 20 most recent. Chrome's own saved groups can't be read by extensions, so groups closed before Taber was watching don't appear. Reopening loads each page again, so unsaved input is lost.
+
+Choosing an open or recently closed tab closes the new tab page you came from.
+
 ### Permissions and data
 
-The extension requests `tabs`, `tabGroups`, and `storage`, plus host permission for `https://developer.chrome.com/*`. Grouping uses tab titles, URLs, and activation history. Settings and cluster state stay in `chrome.storage.local` on the local browser profile.
+The extension requests `tabs`, `tabGroups`, `storage`, and `alarms`. The new tab page adds `search`, `sessions` (recently closed tabs), `topSites` (most visited sites), and `favicon`. It also has host permission for `https://developer.chrome.com/*`. Grouping uses tab titles, URLs, and activation history. Settings, cluster state, and minimized groups stay in `chrome.storage.local` on the local browser profile.
 
 ## Requirements
 
@@ -165,6 +179,9 @@ manifest.json              Extension manifest
 popup.html                 Popup document
 src/popup.tsx              React popup entry
 src/App.tsx                Popup UI
+newtab.html                New tab document
+src/newtab.tsx             New tab entry
+src/newtab/                New tab UI
 src/components/            Controls, settings, tab list
 src/components/ui/         shadcn/ui components
 globals.css                shadcn/ui theme shared by extension pages

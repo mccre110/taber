@@ -11,12 +11,24 @@
   "action": {
     "default_popup": "popup.html"
   },
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
   "background": {
     "service_worker": "src/background/index.ts",
     "type": "module"
   },
   "host_permissions": ["https://developer.chrome.com/*"],
-  "permissions": ["tabGroups", "tabs", "storage", "alarms"],
+  "permissions": [
+    "tabGroups",
+    "tabs",
+    "storage",
+    "alarms",
+    "search",
+    "sessions",
+    "topSites",
+    "favicon"
+  ],
   "browser_specific_settings": {
     "gecko": {
       "id": "tab-manager@example.com"
