@@ -1,49 +1,47 @@
 import { clusterTabs } from "../../../src/background/clustering"
+import {
+  embeddingText,
+  MINILM_SIMILARITY_CONFIG,
+} from "../../../src/background/embeddings"
 import type {
   TabActivationHistory,
   TabMetadata,
 } from "../../../src/background/types"
 import { extractKeywords } from "../../../src/background/utils/keywords"
-
-// [title, url, minutes since the first tab was opened]
-const SAMPLE: [string, string, number][] = [
-  ["Lisbon flights in May", "https://flights.example/lisbon", 0],
-  ["useEffect cleanup guide", "https://react.example/learn/effects", 41],
-  ["Sourdough starter recipe", "https://bread.example/recipes/starter", 90],
-  ["Lisbon hotels near Alfama", "https://stays.example/lisbon", 0.5],
-  ["Inbox", "https://mail.example/", 200],
-  ["useEffect runs twice", "https://answers.example/q/useeffect", 41.5],
-  ["Lisbon tram 28 map", "https://maps.example/tram-28", 1.5],
-  ["Sourdough hydration calculator", "https://bread.example/tools/water", 90.5],
-  ["Fix useEffect race", "https://code.example/app/pull/12", 42.5],
-]
+import SAMPLE_TABS from "./sample-tabs.json"
+import SAMPLE_VECTORS from "./sample-vectors.json"
 
 export interface DemoTab extends TabMetadata {
   host: string
 }
 
-export const DEMO_TABS: DemoTab[] = SAMPLE.map(([title, url, minute], i) => ({
+export const DEMO_TABS: DemoTab[] = SAMPLE_TABS.map(({ title, url }, i) => ({
   id: i + 1,
   title,
   url,
   host: new URL(url).hostname,
   windowId: 1,
-  createdAt: minute * 60_000,
+  createdAt: 0,
   keywords: extractKeywords(title),
 }))
 
-// How often the sample user flipped between two tabs, keyed by tab id.
+/**
+ * What the extension's MiniLM model returned for each sample tab. After you
+ * change the tabs, run `npm run screenshots` in demo/ to capture them again.
+ */
+const TITLE_EMBEDDINGS = new Map(
+  DEMO_TABS.map(({ id, title, url }) => {
+    const text = embeddingText(title, url)
+    const vector = (SAMPLE_VECTORS as Record<string, number[]>)[text]
+    if (!vector) throw new Error(`No saved title vector for "${text}".`)
+    return [id, Float32Array.from(vector)]
+  })
+)
+
+// The sample user has not switched between tabs yet.
 const HISTORY: TabActivationHistory = {
   activations: new Map(),
-  switchCounts: new Map([
-    ["1-4", 5],
-    ["1-7", 4],
-    ["4-7", 4],
-    ["2-6", 4],
-    ["2-9", 4],
-    ["6-9", 5],
-    ["3-8", 2],
-  ]),
+  switchCounts: new Map(),
 }
 
 export interface DemoGroup {
@@ -65,7 +63,14 @@ const COLORS: Record<number, string> = {
 export function groupDemoTabs(threshold: number) {
   const groups: DemoGroup[] = []
   const loose: DemoTab[] = []
-  for (const cluster of clusterTabs(DEMO_TABS, HISTORY, { threshold })) {
+  const clusters = clusterTabs(DEMO_TABS, HISTORY, {
+    threshold,
+    similarityConfig: {
+      ...MINILM_SIMILARITY_CONFIG,
+      titleEmbeddings: TITLE_EMBEDDINGS,
+    },
+  })
+  for (const cluster of clusters) {
     const tabs = DEMO_TABS.filter((tab) => cluster.tabIds.includes(tab.id))
     if (tabs.length < 2) loose.push(...tabs)
     else

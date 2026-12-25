@@ -1,0 +1,26 @@
+{
+  "name": "taber-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "record": "node capture/record.mjs",
+    "screenshots": "node capture/screenshots.mjs",
+    "studio": "remotion studio",
+    "typecheck": "tsc --noEmit",
+    "render": "remotion render Demo ../site/public/media/demo.mp4 --crf=26 --x264-preset=slow",
+    "poster": "remotion still Demo ../site/public/media/demo-poster.jpg --frame=285"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@remotion/cli": "4.0.551",
+    "@remotion/media": "4.0.551",
+    "playwright": "1.57.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.551"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "typescript": "^5.9.3"
+  }
+}

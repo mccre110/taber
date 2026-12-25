@@ -92,7 +92,7 @@ function Group({ group }: { group: DemoGroup }) {
 
 export function TabDemo() {
   const [grouping, setGrouping] = useState(true)
-  const [threshold, setThreshold] = useState(0.4)
+  const [threshold, setThreshold] = useState(0.325)
   const { groups, loose } = useMemo(
     () =>
       grouping ? groupDemoTabs(threshold) : { groups: [], loose: DEMO_TABS },
@@ -120,13 +120,13 @@ export function TabDemo() {
             className="min-w-24 flex-1 sm:w-44"
             min={0.3}
             max={0.6}
-            step={0.05}
+            step={0.025}
             value={[threshold]}
             disabled={!grouping}
             onValueChange={([value]) => setThreshold(value)}
           />
-          <output className="w-9 text-right font-mono tabular-nums">
-            {threshold.toFixed(2)}
+          <output className="w-12 text-right font-mono tabular-nums">
+            {threshold.toFixed(3)}
           </output>
         </div>
       </div>
@@ -149,8 +149,9 @@ export function TabDemo() {
       </div>
 
       <p className="border-t px-4 py-3 text-sm text-muted-foreground sm:px-5">
-        Sample tabs, sorted by the same code the extension runs. Raise the
-        threshold and only the closest matches stay together.
+        Sample tabs, sorted by the same code the extension runs, using title
+        scores saved from its model. Raise the threshold and only the closest
+        matches stay together.
       </p>
     </div>
   )

@@ -1,0 +1,11 @@
+[
+  { "title": "Flights to Lisbon", "url": "https://flights.example/lisbon" },
+  { "title": "useEffect cleanup guide", "url": "https://react.example/learn/effects" },
+  { "title": "How to bake bread at home", "url": "https://bread.example/home" },
+  { "title": "Hotels in Lisbon", "url": "https://hotels.example/lisbon" },
+  { "title": "Inbox", "url": "https://mail.example/" },
+  { "title": "useEffect runs twice", "url": "https://answers.example/q/useeffect" },
+  { "title": "Lisbon travel guide", "url": "https://travel.example/lisbon" },
+  { "title": "Sourdough loaf recipe", "url": "https://baking.example/sourdough" },
+  { "title": "Fix useEffect race", "url": "https://code.example/app/pull/12" }
+]

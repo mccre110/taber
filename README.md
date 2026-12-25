@@ -195,6 +195,7 @@ src/background/groupManager.ts
 src/background/storage.ts
 e2e/                       End-to-end tests
 site/                      Landing page
+demo/                      Demo video and screenshot capture
 ```
 
 `milestone1.md` describes the original MVP. `milestone2.md` describes planned later work.
@@ -205,7 +206,7 @@ Taber is licensed under the [Apache License 2.0](LICENSE). The privacy policy is
 
 ## Landing page
 
-`site` holds the landing page, a separate Vite app built with React, Tailwind, and shadcn/ui. Its live demo imports the grouping code from `src/background`.
+`site` holds the landing page, a separate Vite app built with React, Tailwind, and shadcn/ui. Its live demo imports the grouping code from `src/background` and scores titles with vectors saved from the extension, so the page never loads the model.
 
 ```bash
 cd site
@@ -213,7 +214,7 @@ npm ci
 npm run dev
 ```
 
-Links, the demo video, and screenshots are set in `site/src/site.ts`. Put media files in `site/public/media` and set their `src` to replace the placeholders. The privacy policy page is `site/public/privacy.html`.
+Links, the demo video, and screenshots are set in `site/src/site.ts`, and the media files are in `site/public/media`. [`demo/README.md`](demo/README.md) explains how to render the video and capture the screenshots again. The privacy policy page is `site/public/privacy.html`.
 
 `.github/workflows/pages.yml` publishes the page when changes to it reach `main`. In the repository settings, set **Pages > Source** to **GitHub Actions** first.
 
