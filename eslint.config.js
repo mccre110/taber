@@ -1,10 +1,14 @@
 import js from '@eslint/js';
+import { fixupPluginRules } from '@eslint/compat';
 import typescript from '@typescript-eslint/eslint-plugin';
 import typescriptParser from '@typescript-eslint/parser';
-import react from 'eslint-plugin-react';
+import reactPlugin from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
+
+// eslint-plugin-react 7.37.5 still calls ESLint 9 rule APIs removed in ESLint 10.
+const react = fixupPluginRules(reactPlugin);
 
 export default [
   {
@@ -18,6 +22,15 @@ export default [
     ],
   },
   js.configs.recommended,
+  {
+    // ESLint 10 added these to eslint:recommended. Leave them off so the
+    // previous error/warning set stays the same.
+    rules: {
+      'no-unassigned-vars': 'off',
+      'no-useless-assignment': 'off',
+      'preserve-caught-error': 'off',
+    },
+  },
   {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {
