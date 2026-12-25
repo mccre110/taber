@@ -6,6 +6,7 @@
 @source not './site';
 /* Development only. */
 @source not './bench';
+@source not './tuning';
 
 /* Extension pages follow the system theme. */
 @custom-variant dark (@media (prefers-color-scheme: dark));
