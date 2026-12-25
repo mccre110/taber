@@ -25,8 +25,10 @@ const openPrivateWindow = (page: Page, urls: string[]) =>
     for (const url of urls) {
       tabs.push(await chrome.tabs.create({ windowId, url }));
     }
-    for (const { id } of tabs) {
-      while ((await chrome.tabs.get(id!)).status !== 'complete') {
+    // Firefox can report a tab as complete while its title is still the URL.
+    for (const [index, { id }] of tabs.entries()) {
+      const title = decodeURIComponent(new URL(urls[index]).pathname.slice(1));
+      while ((await chrome.tabs.get(id!)).title !== title) {
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
     }
