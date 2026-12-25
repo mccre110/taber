@@ -1,5 +1,6 @@
 // Counts how often the user corrects Taber's groups. Off unless the user turns
 // it on, and then the totals stay in this browser: this file never sends them.
+import { reportError } from './developerLog';
 import {
   buildReport,
   groupsBucket,
@@ -171,7 +172,7 @@ async function settle(): Promise<void> {
 function scheduleSettle(): void {
   clearTimeout(settleTimer);
   settleTimer = setTimeout(() => {
-    settle().catch((error) => console.error('Failed to count usage:', error));
+    settle().catch((error) => reportError('Failed to count usage', error));
   }, SETTLE_MS);
 }
 
@@ -212,7 +213,7 @@ export async function loadUsageData(): Promise<void> {
     session = stored[USAGE_SESSION_KEY] ?? session;
     if (totals && currentTotals() !== local[USAGE_DATA_KEY]) await save();
   } catch (error) {
-    console.error('Failed to load usage data:', error);
+    reportError('Failed to load usage data', error);
   } finally {
     isLoaded = true;
     markLoaded();
@@ -268,7 +269,7 @@ export async function countUsage(
     if (counter === 'ungroupAll') session.members = {};
     await save();
   } catch (error) {
-    console.error('Failed to save usage:', error);
+    reportError('Failed to save usage', error);
   }
 }
 
@@ -279,7 +280,7 @@ export async function groupsBeforeRun(): Promise<Map<number, number> | null> {
     const tabs = await countableTabs();
     return new Map(tabs.map((tab) => [tab.id!, tab.groupId]));
   } catch (error) {
-    console.error('Failed to read groups for usage data:', error);
+    reportError('Failed to read groups for usage data', error);
     return null;
   }
 }
@@ -333,6 +334,6 @@ export async function countRun(run: GroupingRun): Promise<void> {
     session.members = members;
     await save();
   } catch (error) {
-    console.error('Failed to count a grouping run:', error);
+    reportError('Failed to count a grouping run', error);
   }
 }

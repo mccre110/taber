@@ -7,6 +7,7 @@ import {
   type SavedTab,
 } from '../lib/saved-groups';
 import { isNewTabUrl } from '../lib/tabs';
+import { errorText, log, reportError } from './developerLog';
 import { groupInWindow } from './groupManager';
 
 const OPEN_GROUPS_KEY = 'openGroups';
@@ -203,6 +204,11 @@ export function restoreGroup(id: string, windowId?: number): Promise<void> {
         windowId ??= created.windowId;
       } catch (error) {
         console.error('Failed to reopen tab:', tab.url, error);
+        log(
+          'browser',
+          () => `Failed to reopen a saved tab: ${errorText(error)}`,
+          'error'
+        );
         failed.push(tab);
       }
     }
@@ -239,7 +245,7 @@ export function watchOpenGroups(): void {
   const refresh = () => {
     timer = undefined;
     runAlone(refreshOpenGroups).catch((error) =>
-      console.error('Failed to record open groups:', error)
+      reportError('Failed to record open groups', error)
     );
   };
   const schedule = () => {
@@ -260,7 +266,7 @@ export function watchOpenGroups(): void {
   chrome.tabGroups.onUpdated?.addListener(schedule);
   chrome.tabGroups.onRemoved?.addListener((group) => {
     runAlone(() => captureClosedGroup(group.id)).catch((error) =>
-      console.error('Failed to save closed group:', error)
+      reportError('Failed to save closed group', error)
     );
   });
   schedule();

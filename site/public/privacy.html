@@ -86,10 +86,12 @@
       <p>
         Taber runs entirely in your browser. It has no account and no Taber
         server. An optional setting, off by default, counts how often you
-        correct Taber's groups. Those totals stay on your device. Taber groups
-        open tabs using titles, sites, and how you switch between them. Tab
-        titles, URLs, and grouping state are used on the device. They are not
-        sold, shared, or uploaded by Taber.
+        correct Taber's groups. Those totals stay on your device. Developer
+        mode, also off by default, keeps a log of what Taber does, so you can
+        see why tabs were or were not grouped. The log stays on your device.
+        Taber groups open tabs using titles, sites, and how you switch between
+        them. Tab titles, URLs, and grouping state are used on the device. They
+        are not sold, shared, or uploaded by Taber.
       </p>
 
       <h2>What Taber reads</h2>
@@ -103,7 +105,7 @@
       <p>Taber also uses:</p>
       <ul>
         <li><code>tabGroups</code> to create, rename, color, and remove tab groups</li>
-        <li><code>storage</code> to keep settings, grouping state, saved groups, and optional usage totals in the browser profile</li>
+        <li><code>storage</code> to keep settings, grouping state, saved groups, optional usage totals, and the optional developer log in the browser profile</li>
         <li><code>alarms</code> to run grouping on the interval you choose</li>
         <li>
           <code>offscreen</code> (Chrome) to run the local MiniLM title model in
@@ -152,6 +154,11 @@
           Usage totals: kept only while <strong>Count my corrections</strong> is
           on. See <a href="#usage-data">Usage data</a>.
         </li>
+        <li>
+          <strong>Developer mode</strong>: kept only while
+          <strong>Developer mode</strong> is on. See
+          <a href="#developer-mode">Developer mode</a>.
+        </li>
       </ul>
       <p>
         Cluster state does not store a separate copy of every tab URL. Group
@@ -170,7 +177,8 @@
         with the current one so it can skip grouping when nothing changed. The
         code does not contain titles or addresses. While
         <strong>Count my corrections</strong> is on, it also holds the Taber
-        group id of each tab and the ids of groups you renamed.
+        group id of each tab and the ids of groups you renamed. While
+        <strong>Developer mode</strong> is on, it also holds the developer log.
       </p>
       <p>
         Taber computes title vectors locally for grouping. Those vectors are
@@ -181,7 +189,7 @@
       <p>
         The in-memory event log can include tab titles and URLs while the
         background worker is running. That log is not written to
-        <code>chrome.storage</code>.
+        <code>chrome.storage</code>. It is separate from the developer log.
       </p>
 
       <h2 id="usage-data">Usage data (off by default)</h2>
@@ -213,6 +221,29 @@
         resets them. Turning the setting off deletes the totals and the ids.
       </p>
 
+      <h2 id="developer-mode">Developer mode (off by default)</h2>
+      <p>
+        If you turn on <strong>Developer mode</strong> in Settings, Taber logs
+        what it does and why: when it starts, each time it groups tabs, which
+        tabs it considered or skipped, the groups it changed, title matching,
+        and errors. The log can include tab titles, addresses, group names, and
+        tab, window, and group ids. Addresses are logged without anything after
+        <code>?</code> or <code>#</code>.
+      </p>
+      <p>
+        For private windows, the log has only ids, counts, and tab states such
+        as pinned or suspended. It never has their tab titles, addresses, or
+        group names.
+      </p>
+      <p>
+        The log holds at most the newest 1,000 entries, in
+        <code>chrome.storage.session</code>. Turning Developer mode off,
+        choosing <strong>Clear</strong>, or closing the browser deletes it.
+        Taber does not send it anywhere. It leaves Taber only if you copy it,
+        and a copy leaves out titles, addresses, and group names unless you
+        choose to include them.
+      </p>
+
       <h2>What Taber does not do</h2>
       <ul>
         <li>It does not send tab titles, URLs, title vectors, or grouping history to a Taber server</li>
@@ -241,6 +272,7 @@
         <li>Reopen or delete a saved group from the new tab page</li>
         <li>Change or reset settings in the popup</li>
         <li>Turn off <strong>Count my corrections</strong> in Settings to delete usage totals, or use <strong>Clear totals</strong> to reset them</li>
+        <li>Turn off <strong>Developer mode</strong> in Settings to delete the developer log, or use <strong>Clear</strong> in the developer menu</li>
         <li>Remove the extension to delete its stored data from that browser profile</li>
         <li>Closing the browser ends the session storage described above</li>
       </ul>

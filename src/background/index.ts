@@ -62,6 +62,27 @@ import {
   setUsageData,
   watchUsageData,
 } from './usageData';
+import {
+  clearDeveloperLog,
+  errorText,
+  isDeveloperModeOn,
+  loadDeveloperLog,
+  log,
+  plural,
+  reportError,
+  setDeveloperMode,
+  setTaberMovingCheck,
+} from './developerLog';
+import {
+  compareTabs,
+  describeRun,
+  describeState,
+  logConsideredTabs,
+  logMatches,
+  managedGroupIds,
+  skipReason,
+  type PlannedRun,
+} from './developerTools';
 
 console.log('Background service worker started');
 
@@ -79,10 +100,14 @@ let applyingGroupsCount = 0;
 let currentSettings: ClusteringSettings = { ...DEFAULT_SETTINGS };
 
 let cycleRunning = false;
-let pendingCycle: { force: boolean } | null = null;
+let pendingCycle: { force: boolean; triggers: string[] } | null = null;
 let cycleWaiters: Array<() => void> = [];
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let debounceFirstScheduledAt: number | null = null;
+/** Tab events since the last scheduled cycle, by type, for the log. */
+const debouncedEvents = new Map<string, number>();
+/** The first event this worker got, which is what woke it. */
+let wokenBy: string | undefined;
 const ALARM_NAME = 'taber-clustering';
 const DEBOUNCE_MS = 3000;
 const DEBOUNCE_MAX_MS = 15000;
@@ -156,6 +181,7 @@ function fingerprintContext() {
 
 function handleObserverEvent(event: TabEvent): void {
   console.log('Tab event:', event.type, 'tabId:', event.tabId);
+  debouncedEvents.set(event.type, (debouncedEvents.get(event.type) ?? 0) + 1);
 
   if (event.type === 'created' && event.tabId) {
     tabCreationTimes.set(event.tabId, event.timestamp);
@@ -204,6 +230,7 @@ function flushBufferedEvents(): void {
 }
 
 observer.addEventListener((event: TabEvent) => {
+  wokenBy ??= `a tab event (${event.type})`;
   if (!stateRestoredDone) {
     observerEventBuffer.push(event);
     return;
@@ -247,6 +274,11 @@ function handleTabUpdated(
         console.log(
           `Manual addition detected: tab ${tabId} added to group ${groupId}`
         );
+        log(
+          'groups',
+          () =>
+            `Tab ${tabId} was moved into group ${groupId}, not by Taber, so Taber leaves it there`
+        );
         manualGroupAdditions.set(tabId, groupId);
         manualGroupRemovals.delete(tabId);
         persistSessionState().catch(console.error);
@@ -257,6 +289,11 @@ function handleTabUpdated(
         cluster && getGroupMapping().some((m) => m.clusterId === cluster.id);
       if (wasGrouped || clustersIncludeMove) {
         console.log(`Manual removal detected: tab ${tabId}`);
+        log(
+          'groups',
+          () =>
+            `Tab ${tabId} was taken out of its group, not by Taber, so Taber leaves it out`
+        );
         manualGroupRemovals.add(tabId);
       }
       manualGroupAdditions.delete(tabId);
@@ -271,6 +308,7 @@ chrome.tabs.onUpdated.addListener(
     changeInfo: chrome.tabs.TabChangeInfo,
     tab: chrome.tabs.Tab
   ) => {
+    wokenBy ??= 'a tab change';
     const applyingGroupsAtEvent = isApplyingGroups();
     if (!stateRestoredDone) {
       tabUpdateBuffer.push({
@@ -285,20 +323,13 @@ chrome.tabs.onUpdated.addListener(
   }
 );
 
-async function getTabMetadata(): Promise<TabMetadata[]> {
+async function getTabMetadata(isRun = false): Promise<TabMetadata[]> {
   const tabs = await chrome.tabs.query({});
-  const managed = new Set(getGroupMapping().map((mapping) => mapping.groupId));
+  const managed = managedGroupIds();
+  if (isRun && isDeveloperModeOn()) logConsideredTabs(tabs, managed);
 
   return tabs
-    .filter((tab) => tab.id !== undefined && tab.url && tab.title)
-    .filter((tab) => !tab.pinned)
-    .filter((tab) => {
-      const groupId = tab.groupId ?? chrome.tabGroups.TAB_GROUP_ID_NONE;
-      if (groupId === chrome.tabGroups.TAB_GROUP_ID_NONE) {
-        return true;
-      }
-      return managed.has(groupId);
-    })
+    .filter((tab) => skipReason(tab, managed) === undefined)
     .map((tab) => {
       const knownTime = tabCreationTimes.get(tab.id!);
       return {
@@ -320,6 +351,7 @@ interface SimilaritySnapshot {
   tabMetadata: TabMetadata[];
   history: ReturnType<typeof observer.getActivationHistory>;
   matrix: TabSimilarityStore;
+  similarityConfig: Partial<SimilarityConfig>;
   usedTitleModel: boolean;
   titleMs: number;
   scoringMs: number;
@@ -340,12 +372,20 @@ async function similarityConfigForTabs(
       'MiniLM title embedding failed, falling back to keyword titles:',
       error
     );
+    log(
+      'titles',
+      () =>
+        `The title model failed, so this run compares the words in titles instead: ${errorText(error)}`,
+      'error'
+    );
     return {};
   }
 }
 
-async function computeSimilaritySnapshot(): Promise<SimilaritySnapshot> {
-  const tabMetadata = await getTabMetadata();
+async function computeSimilaritySnapshot(
+  isRun = false
+): Promise<SimilaritySnapshot> {
+  const tabMetadata = await getTabMetadata(isRun);
   const history = observer.getActivationHistory();
   const startedAt = performance.now();
   const similarityConfig = await similarityConfigForTabs(tabMetadata);
@@ -357,14 +397,12 @@ async function computeSimilaritySnapshot(): Promise<SimilaritySnapshot> {
   );
   const scoringMs = performance.now() - titlesDoneAt;
 
-  lastSimilarityMatrix = matrix;
-  (globalThis as any).similarityScores = similarityScores;
-
   console.log(`Calculated ${matrix.size} same-window similarity pairs`);
   return {
     tabMetadata,
     history,
     matrix,
+    similarityConfig,
     usedTitleModel: similarityConfig.titleEmbeddings !== undefined,
     titleMs: titlesDoneAt - startedAt,
     scoringMs,
@@ -374,10 +412,11 @@ async function computeSimilaritySnapshot(): Promise<SimilaritySnapshot> {
 async function calculateSimilarities(): Promise<void> {
   try {
     const snapshot = await computeSimilaritySnapshot();
+    lastSimilarityMatrix = snapshot.matrix;
     similarityScores = similarityScoresFromMatrix(snapshot.matrix);
     (globalThis as any).similarityScores = similarityScores;
   } catch (error) {
-    console.error('Error calculating similarities:', error);
+    reportError('Error calculating similarities', error);
     throw error;
   }
 }
@@ -399,6 +438,40 @@ function cannotLinkPairs(): Set<string> {
   return pairs;
 }
 
+/** Works out the clusters of a run without changing any state. */
+function nextClusters(
+  tabMetadata: TabMetadata[],
+  history: SimilaritySnapshot['history'],
+  config: {
+    threshold: number;
+    cannotLink: Set<string>;
+    similarityMatrix?: TabSimilarityStore;
+    similarityConfig?: Partial<SimilarityConfig>;
+  }
+): Cluster[] {
+  const clusteringConfig = {
+    ...config,
+    groupedClusterIds: new Set(
+      getGroupMapping().map((mapping) => mapping.clusterId)
+    ),
+  };
+  // Names and colors depend on every tab in a pass, so private tabs get their
+  // own and cannot shape what is saved for normal windows.
+  return [false, true].flatMap((incognito) => {
+    const tabs = tabMetadata.filter(
+      (tab) => Boolean(tab.incognito) === incognito
+    );
+    const existing = clusters.filter(
+      (cluster) => Boolean(cluster.incognito) === incognito
+    );
+    const next =
+      existing.length === 0
+        ? clusterTabs(tabs, history, clusteringConfig)
+        : updateClusters(existing, tabs, history, clusteringConfig);
+    return next.map((cluster) => ({ ...cluster, incognito }));
+  });
+}
+
 async function runClustering(
   force: boolean = false,
   snapshot?: SimilaritySnapshot
@@ -417,38 +490,22 @@ async function runClustering(
 
   if (tabMetadata.length === 0) {
     console.log('No tabs to cluster');
+    log('run', () => 'No tab can be grouped, so groups stay as they are');
     return;
   }
 
   const history = snapshot?.history ?? observer.getActivationHistory();
   const threshold = currentSettings.threshold;
-  const groupedClusterIds = new Set(
-    getGroupMapping().map((mapping) => mapping.clusterId)
-  );
-  const clusteringConfig = {
-    threshold,
-    groupedClusterIds,
-    cannotLink: cannotLinkPairs(),
-    ...(snapshot
-      ? { similarityMatrix: snapshot.matrix }
-      : { similarityConfig: await similarityConfigForTabs(tabMetadata) }),
-  };
+  const cannotLink = cannotLinkPairs();
+  const similarity = snapshot
+    ? { similarityMatrix: snapshot.matrix }
+    : { similarityConfig: await similarityConfigForTabs(tabMetadata) };
 
   const clusteringStartedAt = performance.now();
-  // Names and colors depend on every tab in a pass, so private tabs get their
-  // own and cannot shape what is saved for normal windows.
-  clusters = [false, true].flatMap((incognito) => {
-    const tabs = tabMetadata.filter(
-      (tab) => Boolean(tab.incognito) === incognito
-    );
-    const existing = clusters.filter(
-      (cluster) => Boolean(cluster.incognito) === incognito
-    );
-    const next =
-      existing.length === 0
-        ? clusterTabs(tabs, history, clusteringConfig)
-        : updateClusters(existing, tabs, history, clusteringConfig);
-    return next.map((cluster) => ({ ...cluster, incognito }));
+  clusters = nextClusters(tabMetadata, history, {
+    threshold,
+    cannotLink,
+    ...similarity,
   });
   const clusteringMs = performance.now() - clusteringStartedAt;
 
@@ -461,13 +518,23 @@ async function runClustering(
     console.log(`  - ${cluster.name}: ${cluster.tabIds.length} tabs`);
   }
 
+  if (snapshot && isDeveloperModeOn()) {
+    logMatches(tabMetadata, clusters, snapshot.matrix, threshold, cannotLink);
+  }
+
   const groupsBefore = await groupsBeforeRun();
+  const applyStartedAt = performance.now();
   applyingGroupsCount++;
   try {
     await applyGroups(clusters, manualGroupAdditions, manualGroupRemovals);
   } finally {
     applyingGroupsCount = Math.max(0, applyingGroupsCount - 1);
   }
+
+  log('run', () => {
+    const ms = (value = 0) => `${Math.round(value)} ms`;
+    return `Timing: titles ${ms(snapshot?.titleMs)}, scoring ${ms(snapshot?.scoringMs)}, matching ${ms(clusteringMs)}, changing groups ${ms(performance.now() - applyStartedAt)}`;
+  });
 
   await saveClusterState(clusters);
 
@@ -483,8 +550,16 @@ async function runClustering(
   }
 }
 
-async function runBackgroundCycle(force: boolean = false): Promise<void> {
+async function runBackgroundCycle(
+  force: boolean,
+  triggers: string[]
+): Promise<void> {
+  const trigger = () => [...new Set(triggers)].join(' and ');
   if (!force && (isPaused || !currentSettings.enabled)) {
+    log(
+      'run',
+      () => `Skipped a run: auto-grouping is paused. Trigger: ${trigger()}`
+    );
     return;
   }
 
@@ -502,22 +577,31 @@ async function runBackgroundCycle(force: boolean = false): Promise<void> {
           fingerprint === lastCycleFingerprint
         ) {
           console.log('Skipping clustering cycle; inputs unchanged');
+          log(
+            'run',
+            () =>
+              `Skipped a run: nothing changed since the last one. Trigger: ${trigger()}`
+          );
           return;
         }
       } catch (error) {
-        console.error('Cycle fingerprint check failed:', error);
+        reportError('Cycle fingerprint check failed', error);
       }
     }
   }
+
+  const startedAt = performance.now();
+  log('run', () => `Started a run. Trigger: ${trigger()}`);
 
   const ctx = fingerprintContext();
   const outsideBefore = await buildCycleOutsideFingerprint(ctx);
 
   let snapshot: SimilaritySnapshot | undefined;
   try {
-    snapshot = await computeSimilaritySnapshot();
+    snapshot = await computeSimilaritySnapshot(true);
+    lastSimilarityMatrix = snapshot.matrix;
   } catch (error) {
-    console.error('Error calculating similarities:', error);
+    reportError('Error calculating similarities', error);
     throw error;
   }
   try {
@@ -530,30 +614,49 @@ async function runBackgroundCycle(force: boolean = false): Promise<void> {
     } else {
       lastCycleFingerprint = undefined;
     }
+    log('run', () => {
+      const ms = Math.round(performance.now() - startedAt);
+      const again = snapshot?.usedTitleModel
+        ? 'Tabs or settings changed meanwhile, so the next check runs again'
+        : 'The title model was not used, so the next check runs again';
+      return `Finished the run in ${ms} ms${lastCycleFingerprint === undefined ? `. ${again}` : ''}`;
+    });
     await persistSessionState();
   } catch (error) {
-    console.error('Clustering cycle failed:', error);
+    reportError('Clustering cycle failed', error);
     throw error;
   }
 }
 
-async function enqueueCycle(force: boolean = false): Promise<void> {
+/** Resolves once no cycle is running. */
+async function whenIdle(): Promise<void> {
+  if (!cycleRunning) return;
+  await new Promise<void>((resolve) => {
+    cycleWaiters.push(resolve);
+  });
+}
+
+async function enqueueCycle(force: boolean, trigger: string): Promise<void> {
   if (cycleRunning) {
-    pendingCycle = { force: Boolean(pendingCycle?.force || force) };
-    await new Promise<void>((resolve) => {
-      cycleWaiters.push(resolve);
-    });
+    pendingCycle = {
+      force: Boolean(pendingCycle?.force || force),
+      triggers: [...(pendingCycle?.triggers ?? []), trigger],
+    };
+    log(
+      'run',
+      () => `A run is still going, so another follows it. Trigger: ${trigger}`
+    );
+    await whenIdle();
     return;
   }
 
   cycleRunning = true;
   try {
-    let nextForce = force;
+    let next = { force, triggers: [trigger] };
     do {
       pendingCycle = null;
-      await runBackgroundCycle(nextForce);
-      const queued = pendingCycle as { force: boolean } | null;
-      nextForce = queued?.force ?? false;
+      await runBackgroundCycle(next.force, next.triggers);
+      next = pendingCycle ?? next;
     } while (pendingCycle);
   } finally {
     cycleRunning = false;
@@ -563,8 +666,25 @@ async function enqueueCycle(force: boolean = false): Promise<void> {
   }
 }
 
+const EVENT_NAMES: Record<string, string> = {
+  created: 'opened',
+  activated: 'switched to',
+  removed: 'closed',
+  updated: 'changed title or address',
+};
+
+function debounceTrigger(): string {
+  const events = [...debouncedEvents].map(
+    ([type, count]) => `${count} ${EVENT_NAMES[type] ?? type}`
+  );
+  return events.length > 0
+    ? `tab events (${events.join(', ')})`
+    : 'Taber waking up';
+}
+
 function scheduleDebouncedCycle(): void {
   if (isPaused || !currentSettings.enabled) {
+    debouncedEvents.clear();
     return;
   }
   const now = Date.now();
@@ -582,8 +702,10 @@ function scheduleDebouncedCycle(): void {
   debounceTimer = setTimeout(() => {
     debounceTimer = null;
     debounceFirstScheduledAt = null;
-    enqueueCycle().catch((error) => {
-      console.error('Debounced clustering failed:', error);
+    const trigger = debounceTrigger();
+    debouncedEvents.clear();
+    enqueueCycle(false, trigger).catch((error) => {
+      reportError('Debounced clustering failed', error);
     });
   }, delay);
 }
@@ -622,20 +744,28 @@ if (chrome.alarms?.onAlarm) {
     if (alarm.name !== ALARM_NAME) {
       return;
     }
+    wokenBy ??= 'the timer';
     void stateRestored.then(() => {
       if (isPaused || !currentSettings.enabled) {
+        log('run', () => 'The timer fired, but auto-grouping is paused');
         return;
       }
-      enqueueCycle().catch((error) => {
-        console.error('Alarm clustering failed:', error);
+      enqueueCycle(false, 'the timer').catch((error) => {
+        reportError('Alarm clustering failed', error);
       });
     });
   });
 }
 
+const describeSettings = () =>
+  `Auto-grouping is ${isPaused || !currentSettings.enabled ? 'paused' : 'on'}, every ${currentSettings.intervalSeconds} seconds, match threshold ${currentSettings.threshold}`;
+
 async function initializeAutoGrouping(): Promise<void> {
   try {
-    const sessionState = await loadSessionState();
+    const [sessionState, hadLog] = await Promise.all([
+      loadSessionState(),
+      loadDeveloperLog(),
+    ]);
     const hadPersistedSession = sessionHadPersistedState(sessionState);
     await restoreSessionState(sessionState);
     await loadUsageData();
@@ -666,6 +796,21 @@ async function initializeAutoGrouping(): Promise<void> {
     isPaused = currentSettings.autogroupingPaused ?? false;
     console.log('Auto-grouping paused:', isPaused);
 
+    log(
+      'start',
+      () =>
+        `${
+          hadPersistedSession || hadLog
+            ? 'Taber woke up'
+            : 'Taber started for the first time since the browser opened, or since Taber was installed, updated or reloaded'
+        }. Cause: ${wokenBy ?? 'the browser started it'}`
+    );
+    log(
+      'start',
+      () =>
+        `Restored ${plural(clusters.length, 'set')} of related tabs and ${plural(getGroupMapping().length, 'group')}. ${describeSettings()}`
+    );
+
     if (!isPaused && currentSettings.enabled) {
       await ensureClusteringAlarm();
     } else {
@@ -680,11 +825,11 @@ async function initializeAutoGrouping(): Promise<void> {
       if (hadPersistedSession) {
         scheduleDebouncedCycle();
       } else {
-        await enqueueCycle();
+        await enqueueCycle(false, 'Taber starting');
       }
     }
   } catch (error) {
-    console.error('Failed to initialize auto-grouping:', error);
+    reportError('Failed to initialize auto-grouping', error);
     if (!stateRestoredDone) {
       stateRestoredDone = true;
       resolveStateRestored();
@@ -699,28 +844,70 @@ async function reloadSettings(): Promise<void> {
     currentSettings = await loadSettings();
     isPaused = currentSettings.autogroupingPaused ?? false;
     console.log('Reloaded settings:', currentSettings);
+    log('start', () => `Settings were saved. ${describeSettings()}`);
 
     if (!isPaused && currentSettings.enabled) {
       await ensureClusteringAlarm();
-      await enqueueCycle();
+      await enqueueCycle(false, 'settings being saved');
     }
   } catch (error) {
-    console.error('Failed to reload settings:', error);
+    reportError('Failed to reload settings', error);
     throw error;
   }
 }
 
 watchOpenGroups();
 watchUsageData(isApplyingGroups);
+setTaberMovingCheck(isApplyingGroups);
+
+/** What a run would do now. */
+async function planRun(): Promise<PlannedRun> {
+  await whenIdle();
+  const { tabMetadata, history, matrix, similarityConfig } =
+    await computeSimilaritySnapshot();
+  const threshold = currentSettings.threshold;
+  return {
+    tabs: tabMetadata,
+    history,
+    similarityConfig,
+    clusters: nextClusters(tabMetadata, history, {
+      threshold,
+      cannotLink: cannotLinkPairs(),
+      similarityMatrix: matrix,
+    }),
+    threshold,
+    manualAdditions: manualGroupAdditions,
+    manualRemovals: manualGroupRemovals,
+  };
+}
+
+/** Forgets everything Taber learned in this browser session. */
+async function forgetSession(): Promise<void> {
+  observer.clear();
+  similarityScores = [];
+  lastSimilarityMatrix = null;
+  clusters = [];
+  tabCreationTimes.clear();
+  manualGroupAdditions.clear();
+  manualGroupRemovals.clear();
+  clearGroupMapping();
+  lastCycleFingerprint = undefined;
+  lastCycleCompletedAt = undefined;
+  await clearSessionState();
+  await clearEmbeddingCache();
+  (globalThis as any).similarityScores = similarityScores;
+  (globalThis as any).clusters = clusters;
+}
 
 void initializeAutoGrouping();
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  wokenBy ??= `a Taber page (${message.action})`;
   const respond = (work: () => Promise<void> | void) => {
     stateRestored
       .then(() => work())
       .catch((error) => {
-        console.error('Message handler failed:', error);
+        reportError(`Message ${message.action} failed`, error);
         sendResponse({
           success: false,
           error: error instanceof Error ? error.message : String(error),
@@ -766,20 +953,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   if (message.action === 'clear') {
     return respond(async () => {
-      observer.clear();
-      similarityScores = [];
-      clusters = [];
-      tabCreationTimes.clear();
-      manualGroupAdditions.clear();
-      manualGroupRemovals.clear();
-      clearGroupMapping();
-      lastCycleFingerprint = undefined;
-      lastCycleCompletedAt = undefined;
-      await clearSessionState();
+      await forgetSession();
       await clearUsageData();
-      await clearEmbeddingCache();
-      (globalThis as any).similarityScores = similarityScores;
-      (globalThis as any).clusters = clusters;
       sendResponse({ success: true });
     });
   }
@@ -793,7 +968,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.action === 'runClustering') {
     return respond(async () => {
       lastCycleFingerprint = undefined;
-      await enqueueCycle();
+      await enqueueCycle(false, 'a runClustering message');
       sendResponse({ success: true, clusters });
     });
   }
@@ -837,6 +1012,74 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     });
   }
 
+  if (message.action === 'setDeveloperMode') {
+    return respond(async () => {
+      await setDeveloperMode(message.enabled === true);
+      log('start', describeSettings);
+      sendResponse({ success: true });
+    });
+  }
+
+  if (message.action === 'clearDeveloperLog') {
+    return respond(async () => {
+      await clearDeveloperLog();
+      sendResponse({ success: true });
+    });
+  }
+
+  if (message.action === 'getDiagnostics') {
+    return respond(async () => {
+      const result = await describeState({
+        settings: currentSettings,
+        isPaused,
+        alarmName: ALARM_NAME,
+        lastRunAt: lastCycleCompletedAt,
+        tabsMovedIn: manualGroupAdditions.size,
+        tabsMovedOut: manualGroupRemovals.size,
+      });
+      sendResponse({ success: true, result });
+    });
+  }
+
+  if (message.action === 'previewGrouping') {
+    return respond(async () => {
+      sendResponse({
+        success: true,
+        result: await describeRun(await planRun()),
+      });
+    });
+  }
+
+  if (message.action === 'runGroupingNow') {
+    return respond(async () => {
+      await enqueueCycle(true, 'Run now in the developer menu');
+      sendResponse({ success: true });
+    });
+  }
+
+  if (message.action === 'compareTabs') {
+    return respond(async () => {
+      sendResponse({
+        success: true,
+        result: await compareTabs(await planRun(), message.tabIds),
+      });
+    });
+  }
+
+  if (message.action === 'resetSession') {
+    return respond(async () => {
+      await whenIdle();
+      await forgetSession();
+      await saveClusterState([]);
+      log(
+        'start',
+        () =>
+          'Session data was reset. Taber no longer manages the groups that are open'
+      );
+      sendResponse({ success: true });
+    });
+  }
+
   // Moves Taber makes itself must not count as the user regrouping tabs.
   const respondWhileMoving = (work: () => Promise<void>) =>
     respond(async () => {
@@ -874,7 +1117,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return respond(async () => {
       manualGroupRemovals.clear();
       await countUsage('regroups');
-      await enqueueCycle(true);
+      await enqueueCycle(true, 'Group tabs now');
       sendResponse({ success: true, clusters });
     });
   }
@@ -886,6 +1129,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       currentSettings.autogroupingPaused = true;
       await saveSettings(currentSettings);
       console.log('Auto-grouping paused');
+      log('start', () => 'Auto-grouping was paused');
       sendResponse({ success: true });
     });
   }
@@ -898,6 +1142,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       await saveSettings(currentSettings);
       await ensureClusteringAlarm();
       console.log('Auto-grouping resumed');
+      log('start', () => 'Auto-grouping was turned on');
       sendResponse({ success: true });
     });
   }
@@ -924,6 +1169,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   return false;
 });
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
+  wokenBy = `Taber or the browser being installed or updated (${details?.reason})`;
   console.log('Extension installed/updated');
 });

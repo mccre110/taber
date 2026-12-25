@@ -1,4 +1,5 @@
 import { base64ToFloat32Array } from '../shared/vectorBase64';
+import { errorText, log } from './developerLog';
 
 const TARGET_OFFSCREEN = 'taber-offscreen';
 const OFFSCREEN_URL = 'pages/offscreen.html';
@@ -24,6 +25,7 @@ function isUndeliverableMessage(message: string): boolean {
 function embedMessage(texts: string[]): Promise<{
   vectors?: string[];
   error?: string;
+  loadMs?: number;
 }> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -38,7 +40,7 @@ function embedMessage(texts: string[]): Promise<{
           reject(new Error(err.message));
           return;
         }
-        resolve((response ?? {}) as { vectors?: string[]; error?: string });
+        resolve(response ?? {});
       }
     );
   });
@@ -108,6 +110,12 @@ export async function embedTextsOffscreen(
     if (!response.vectors || response.vectors.length !== texts.length) {
       throw new Error('Embedding page returned an invalid response');
     }
+    if (response.loadMs !== undefined) {
+      log(
+        'titles',
+        () => `Loaded the title model in ${Math.round(response.loadMs!)} ms`
+      );
+    }
     return response.vectors.map((entry) => base64ToFloat32Array(entry));
   };
 
@@ -119,6 +127,12 @@ export async function embedTextsOffscreen(
     if (!isUndeliverableMessage(message)) {
       throw firstError;
     }
+    log(
+      'titles',
+      () =>
+        `The title model page did not answer, so Taber opens it again: ${errorText(firstError)}`,
+      'warning'
+    );
     try {
       if (canUseOffscreenDocument()) {
         const hasDoc = await chrome.offscreen.hasDocument?.();

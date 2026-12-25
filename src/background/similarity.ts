@@ -284,6 +284,40 @@ export function calculateSimilarity(
   };
 }
 
+/** The score of a pair, split into signals whose weights add up to 1. */
+export function explainSimilarity(
+  tab1: TabMetadata,
+  tab2: TabMetadata,
+  history: TabActivationHistory,
+  config: Partial<SimilarityConfig> = {}
+): {
+  score: number;
+  signals: Array<{ name: string; value: number; weight: number }>;
+} {
+  const cfg = { ...DEFAULT_CONFIG, ...config };
+  const { score, breakdown } = calculateSimilarity(tab1, tab2, history, cfg);
+  const usesTime =
+    calculateTemporalScore(tab1, tab2, cfg.temporalWindow) !== null;
+  const signals = [
+    { name: 'Title', value: breakdown.title, weight: cfg.titleWeight },
+    { name: 'Site', value: breakdown.domain, weight: cfg.domainWeight },
+    { name: 'Switching', value: breakdown.switch, weight: cfg.switchWeight },
+    {
+      name: 'Opened together',
+      value: breakdown.temporal,
+      weight: usesTime ? cfg.temporalWeight : 0,
+    },
+  ].filter(({ weight }) => weight > 0);
+  const total = signals.reduce((sum, { weight }) => sum + weight, 0);
+  return {
+    score,
+    signals: signals.map((signal) => ({
+      ...signal,
+      weight: signal.weight / total,
+    })),
+  };
+}
+
 /** Compact same-window similarity scores keyed by tab index pairs. */
 export class TabSimilarityStore {
   readonly size: number;

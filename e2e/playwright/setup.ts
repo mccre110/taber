@@ -1,6 +1,8 @@
 // Playwright setup utilities for extension E2E testing
 import { BrowserContext, Page } from '@playwright/test';
 import fs from 'fs';
+import http from 'http';
+import type { AddressInfo } from 'net';
 import type { SeleniumPage } from './selenium-page';
 
 type ExtensionPage = Page | SeleniumPage;
@@ -63,6 +65,49 @@ export async function createTab(
 
   return tabId;
 }
+
+/** Serves a page for every path, with the path as its title. */
+export async function startTitleServer(): Promise<{
+  site: string;
+  close: () => void;
+}> {
+  const server = http.createServer((request, response) => {
+    const { pathname } = new URL(request.url!, 'http://localhost');
+    response.setHeader('Content-Type', 'text/html');
+    response.end(`<title>${decodeURIComponent(pathname.slice(1))}</title>`);
+  });
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const { port } = server.address() as AddressInfo;
+  return { site: `http://localhost:${port}`, close: () => server.close() };
+}
+
+/** Opens a window, and waits until each page has the title in its path. */
+export const openWindow = (
+  page: ExtensionPage,
+  urls: string[],
+  incognito: boolean
+) =>
+  page.evaluate(
+    async ({ urls, incognito }: { urls: string[]; incognito: boolean }) => {
+      const created = await chrome.windows.create({ incognito });
+      const windowId = created!.id!;
+      const tabs = [];
+      for (const url of urls) {
+        tabs.push(await chrome.tabs.create({ windowId, url }));
+      }
+      // Firefox can report a tab as complete while its title is still the URL.
+      for (const [index, { id }] of tabs.entries()) {
+        const title = decodeURIComponent(
+          new URL(urls[index]).pathname.slice(1)
+        );
+        while ((await chrome.tabs.get(id!)).title !== title) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+      }
+      return { windowId, tabIds: tabs.map((tab) => tab.id!) };
+    },
+    { urls, incognito }
+  );
 
 export async function activateTab(
   page: ExtensionPage,
