@@ -206,7 +206,11 @@ export async function embedTabs(tabs: TabMetadata[]): Promise<TitleEmbeddings> {
     }
     const embed = await loadExtractor();
     // Similar lengths together, because a batch is padded to its longest title.
-    const entries = [...missing].sort((a, b) => a[1].length - b[1].length);
+    // A vector shifts slightly with its batch, so ties need a fixed order for
+    // the groups not to depend on the order of the tabs.
+    const entries = [...missing].sort(
+      ([, a], [, b]) => a.length - b.length || (a < b ? -1 : 1)
+    );
     for (let start = 0; start < entries.length; start += EMBED_BATCH_SIZE) {
       const batch = entries.slice(start, start + EMBED_BATCH_SIZE);
       const vectors = await embed(batch.map(([, text]) => text));

@@ -142,6 +142,20 @@ describe('embedTabs cache', () => {
     expect(embed.mock.calls[1][0].length).toBe(4);
   });
 
+  it('makes the same batches whatever order the tabs are in', async () => {
+    // Equal lengths, so that length alone does not settle the order.
+    const tabs = Array.from({ length: 20 }, (_, i) =>
+      tab(i + 1, `Title ${String.fromCharCode(97 + i)}`)
+    );
+    await embedTabs(tabs);
+    const batches = embed.mock.calls.map(([texts]) => texts);
+
+    await clearEmbeddingCache();
+    embed.mockClear();
+    await embedTabs([...tabs].reverse());
+    expect(embed.mock.calls.map(([texts]) => texts)).toEqual(batches);
+  });
+
   it('drops cached vectors when no open tab still uses that title', async () => {
     await embedTabs([tab(1, 'Keep me'), tab(2, 'Close me')]);
     await pruneEmbeddingCache([tab(1, 'Keep me')]);
