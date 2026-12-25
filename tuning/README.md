@@ -179,7 +179,7 @@ Do not add automatic merging.
 ## Limits
 
 - **The rule favors tighter groups.** A lower threshold nearly always puts a few more tabs in wrong groups, so it rarely passes, even if people ask for it.
-- **The two benchmark sets disagree about the threshold.** The tuning sets prefer 0.325 to 0.3, the held-out sets slightly prefer 0.3. Small threshold changes are unlikely to pass both until there are more sessions.
+- **The held-out sets hardly tell nearby thresholds apart.** The tuning sets clearly prefer 0.325 to 0.3, the held-out sets do not. Small threshold changes are unlikely to pass both until there are more sessions.
 - **The held-out sets wear out.** Each time one decides a proposal, it says less about the next. Add new sessions now and then.
 - **Slow poisoning is not detected.** The benchmarks and the reviewer have to stop it.
 - **Few corrections do not mean good groups.** Many people ignore a bad group, and people who share data may differ from those who do not.
