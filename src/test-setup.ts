@@ -133,6 +133,7 @@ global.chrome = {
     },
   },
   runtime: {
+    getURL: jest.fn((path: string) => `chrome-extension://taber/${path}`),
     sendMessage: jest.fn(),
     onMessage: {
       addListener: jest.fn(),

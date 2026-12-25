@@ -3,8 +3,17 @@
 
 import { getObserver } from './observer';
 import { TabEvent, TabMetadata, SimilarityScore, Cluster } from './types';
-import { calculateSimilarityMatrix, pairKey } from './similarity';
+import {
+  calculateSimilarityMatrix,
+  pairKey,
+  SimilarityConfig,
+} from './similarity';
 import { extractKeywords } from './utils/keywords';
+import {
+  clearEmbeddingCache,
+  embedTabs,
+  MINILM_SIMILARITY_CONFIG,
+} from './embeddings';
 import { clusterTabs, updateClusters } from './clustering';
 import {
   applyGroups,
@@ -97,7 +106,9 @@ async function restoreSessionState(): Promise<void> {
   loadGroupMapping(state.groupMappings || []);
   loadLastAppliedStyles(state.lastAppliedStyles || {});
   manualGroupAdditions.clear();
-  for (const [id, groupId] of Object.entries(state.manualGroupAdditions || {})) {
+  for (const [id, groupId] of Object.entries(
+    state.manualGroupAdditions || {}
+  )) {
     manualGroupAdditions.set(Number(id), groupId);
   }
   manualGroupRemovals.clear();
@@ -211,10 +222,34 @@ interface SimilaritySnapshot {
   matrix: Map<string, SimilarityScore>;
 }
 
+async function similarityConfigForTabs(
+  tabMetadata: TabMetadata[]
+): Promise<Partial<SimilarityConfig>> {
+  if (tabMetadata.length === 0) {
+    await embedTabs(tabMetadata);
+    return {};
+  }
+  try {
+    const titleEmbeddings = await embedTabs(tabMetadata);
+    return { ...MINILM_SIMILARITY_CONFIG, titleEmbeddings };
+  } catch (error) {
+    console.error(
+      'MiniLM title embedding failed, falling back to keyword titles:',
+      error
+    );
+    return {};
+  }
+}
+
 async function computeSimilaritySnapshot(): Promise<SimilaritySnapshot> {
   const tabMetadata = await getTabMetadata();
   const history = observer.getActivationHistory();
-  const matrix = calculateSimilarityMatrix(tabMetadata, history);
+  const similarityConfig = await similarityConfigForTabs(tabMetadata);
+  const matrix = calculateSimilarityMatrix(
+    tabMetadata,
+    history,
+    similarityConfig
+  );
 
   similarityScores = Array.from(matrix.values());
   (globalThis as any).similarityScores = similarityScores;
@@ -279,18 +314,15 @@ async function runClustering(
     threshold,
     groupedClusterIds,
     cannotLink: cannotLinkPairs(),
-    ...(snapshot ? { similarityMatrix: snapshot.matrix } : {}),
+    ...(snapshot
+      ? { similarityMatrix: snapshot.matrix }
+      : { similarityConfig: await similarityConfigForTabs(tabMetadata) }),
   };
 
   if (clusters.length === 0) {
     clusters = clusterTabs(tabMetadata, history, clusteringConfig);
   } else {
-    clusters = updateClusters(
-      clusters,
-      tabMetadata,
-      history,
-      clusteringConfig
-    );
+    clusters = updateClusters(clusters, tabMetadata, history, clusteringConfig);
   }
 
   (globalThis as any).clusters = clusters;
@@ -508,6 +540,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       manualGroupRemovals.clear();
       clearGroupMapping();
       await clearSessionState();
+      await clearEmbeddingCache();
       (globalThis as any).similarityScores = similarityScores;
       (globalThis as any).clusters = clusters;
       sendResponse({ success: true });

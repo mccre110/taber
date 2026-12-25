@@ -40,7 +40,7 @@ describe('Settings component', () => {
   it('should show defaults when nothing is saved', async () => {
     await renderWith();
 
-    expect(threshold()).toHaveValue('0.4');
+    expect(threshold()).toHaveValue('0.325');
     expect(interval()).toHaveValue('60');
     expect(screen.getByText('1 minute')).toBeInTheDocument();
   });
@@ -50,7 +50,7 @@ describe('Settings component', () => {
 
     await waitFor(() => expect(threshold()).toHaveValue('0.5'));
     expect(interval()).toHaveValue('90');
-    expect(screen.getByText('0.50')).toBeInTheDocument();
+    expect(screen.getByText('0.500')).toBeInTheDocument();
     expect(screen.getByText('1.5 minutes')).toBeInTheDocument();
   });
 
@@ -71,7 +71,7 @@ describe('Settings component', () => {
 
   it('should clamp out-of-range saved values when saving', async () => {
     await renderWith({ ...saved, threshold: 0.9, intervalSeconds: 500 });
-    await screen.findByText('0.90');
+    await screen.findByText('0.900');
 
     save();
 
@@ -88,7 +88,7 @@ describe('Settings component', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
 
-    expect(threshold()).toHaveValue('0.4');
+    expect(threshold()).toHaveValue('0.325');
     expect(interval()).toHaveValue('60');
     expect(set).not.toHaveBeenCalled();
   });
