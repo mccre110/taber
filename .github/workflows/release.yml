@@ -68,7 +68,7 @@ jobs:
           test -f "release-assets/taber-firefox-${version}.xpi"
           unzip -l "release-assets/taber-chrome-${version}.zip" | grep -q 'manifest.json'
           unzip -l "release-assets/taber-firefox-${version}.xpi" | grep -q 'manifest.json'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: extension-packages
           path: release-assets/*
@@ -84,7 +84,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.release.tag_name || github.ref }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: extension-packages
           path: release-assets
