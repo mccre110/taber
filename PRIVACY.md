@@ -6,7 +6,7 @@ Taber is a browser extension that groups open tabs into named tasks and replaces
 
 ## Summary
 
-Taber runs entirely in your browser. It has no account, no analytics, and no Taber server. Tab titles, URLs, and grouping state are used on the device to decide which tabs belong together. They are not sold, shared, or uploaded by Taber.
+Taber runs entirely in your browser. It has no account, no analytics, and no Taber server. Taber groups open tabs using titles, sites, and how you switch between them. Tab titles, URLs, and grouping state are used on the device. They are not sold, shared, or uploaded by Taber.
 
 ## What Taber reads
 
