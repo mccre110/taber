@@ -16,6 +16,8 @@ let groups: Partial<chrome.tabGroups.TabGroup>[];
 let local: { savedGroups?: SavedGroup[] };
 let listeners: Record<string, Listener>;
 let calls: string[];
+let focusedWindow: number;
+let afterCreate: () => void;
 
 const event = (name: string) => ({
   addListener: (listener: Listener) => (listeners[name] = listener),
@@ -44,6 +46,8 @@ beforeEach(() => {
   const session = {};
   listeners = {};
   calls = [];
+  focusedWindow = 1;
+  afterCreate = () => {};
   let nextId = 100;
   Object.defineProperty(globalThis, 'crypto', {
     configurable: true,
@@ -54,8 +58,12 @@ beforeEach(() => {
     tabs: {
       onUpdated: event('tabUpdated'),
       onRemoved: event('tabRemoved'),
-      query: async ({ groupId }: { groupId?: number }) =>
-        tabs.filter((tab) => groupId === undefined || tab.groupId === groupId),
+      query: async ({ groupId, windowId }: chrome.tabs.QueryInfo) =>
+        tabs.filter(
+          (tab) =>
+            (groupId === undefined || tab.groupId === groupId) &&
+            (windowId === undefined || tab.windowId === windowId)
+        ),
       ungroup: async (ids: number[]) => {
         calls.push('ungroup');
         tabs.forEach((tab) => ids.includes(tab.id!) && (tab.groupId = -1));
@@ -66,8 +74,15 @@ beforeEach(() => {
       },
       create: async ({ url, windowId }: chrome.tabs.CreateProperties) => {
         if (url?.includes('blocked')) throw new Error('blocked');
-        const tab = { id: nextId++, url, title: url, windowId, groupId: -1 };
+        const tab = {
+          id: nextId++,
+          url,
+          title: url,
+          windowId: windowId ?? focusedWindow,
+          groupId: -1,
+        };
         tabs.push(tab);
+        afterCreate();
         return tab;
       },
       group: async ({ tabIds }: { tabIds: number[] }) => {
@@ -133,6 +148,22 @@ describe('minimizing and reopening', () => {
       ['https://c.com/', 7],
     ]);
     expect(saved()).toEqual([]);
+  });
+
+  it('reopens every tab in one window when the focus changes', async () => {
+    await minimizeGroup(10);
+    afterCreate = () => (focusedWindow += 1);
+    await restoreGroup(saved()[0].id);
+    expect(tabs.map(({ windowId }) => windowId)).toEqual([1, 1, 1]);
+  });
+
+  it('keeps the group saved when a reopened tab changes windows', async () => {
+    await minimizeGroup(10);
+    groups = [];
+    afterCreate = () => (tabs[0].windowId = 8);
+    await expect(restoreGroup(saved()[0].id, 7)).rejects.toThrow('window 7');
+    expect(groups).toEqual([]);
+    expect(saved()).toHaveLength(1);
   });
 
   it('keeps tabs saved that could not be reopened', async () => {

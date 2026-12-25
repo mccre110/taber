@@ -88,6 +88,7 @@ export type GroupOperation =
       type: 'create';
       clusterId: string;
       tabIds: number[];
+      windowId: number;
       title: string;
       color: chrome.tabGroups.ColorEnum;
     }
@@ -304,6 +305,7 @@ export function planGroupOperations(input: PlanInput): GroupOperation[] {
         type: 'create',
         clusterId: cluster.id,
         tabIds,
+        windowId: targetWindow!,
         title: desiredTitle,
         color: desiredColor,
       });
@@ -411,6 +413,30 @@ async function snapshotState(): Promise<{
   return { tabs, groups };
 }
 
+/**
+ * Groups tabs that are all still in the given window, and throws otherwise.
+ * The browser would move tabs to the group's window, and it puts a new group
+ * in the focused window unless told which one.
+ */
+export async function groupInWindow(
+  tabIds: number[],
+  windowId: number,
+  groupId?: number
+): Promise<number> {
+  const inWindow = new Set(
+    (await chrome.tabs.query({ windowId })).map((tab) => tab.id)
+  );
+  if (!tabIds.every((tabId) => inWindow.has(tabId))) {
+    throw new Error(`Not every tab is still in window ${windowId}`);
+  }
+  return chrome.tabs.group({
+    tabIds: tabIds as [number, ...number[]],
+    ...(groupId === undefined
+      ? { createProperties: { windowId } }
+      : { groupId }),
+  });
+}
+
 async function executeOperations(operations: GroupOperation[]): Promise<void> {
   for (const operation of operations) {
     try {
@@ -419,12 +445,13 @@ async function executeOperations(operations: GroupOperation[]): Promise<void> {
           await chrome.tabs.ungroup(operation.tabIds);
         }
       } else if (operation.type === 'add') {
-        await chrome.tabs.group({
-          groupId: operation.groupId,
-          tabIds: [operation.tabId],
-        });
+        const { windowId } = await chrome.tabGroups.get(operation.groupId);
+        await groupInWindow([operation.tabId], windowId, operation.groupId);
       } else if (operation.type === 'create') {
-        const groupId = await chrome.tabs.group({ tabIds: operation.tabIds });
+        const groupId = await groupInWindow(
+          operation.tabIds,
+          operation.windowId
+        );
         await chrome.tabGroups.update(groupId, {
           title: operation.title,
           color: operation.color,

@@ -7,6 +7,7 @@ import {
   type SavedTab,
 } from '../lib/saved-groups';
 import { isNewTabUrl } from '../lib/tabs';
+import { groupInWindow } from './groupManager';
 
 const OPEN_GROUPS_KEY = 'openGroups';
 const REFRESH_DELAY_MS = 500;
@@ -172,6 +173,8 @@ export function restoreGroup(id: string, windowId?: number): Promise<void> {
           active: false,
         });
         tabIds.push(created.id!);
+        // Without a given window, the rest follow the first tab, not the focus.
+        windowId ??= created.windowId;
       } catch (error) {
         console.error('Failed to reopen tab:', tab.url, error);
         failed.push(tab);
@@ -179,10 +182,7 @@ export function restoreGroup(id: string, windowId?: number): Promise<void> {
     }
     if (tabIds.length === 0) throw new Error('No tab could be reopened');
 
-    const groupId = await chrome.tabs.group({
-      tabIds: tabIds as [number, ...number[]],
-      ...(windowId !== undefined && { createProperties: { windowId } }),
-    });
+    const groupId = await groupInWindow(tabIds, windowId!);
     await chrome.tabGroups.update(groupId, {
       title: group.title,
       color: group.color,
