@@ -44,6 +44,7 @@ coverage/
 
 # Benchmark output
 bench/results/
+tuning/results/
 
 # Test artifacts
 playwright-report/

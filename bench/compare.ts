@@ -13,8 +13,8 @@ export interface StageChange extends SpeedChange {
 
 export const HEADLINE = ['bCubedF1', 'ari', 'nmi', 'pairF1'] as const;
 /** Smallest change of a mean score to call. Scores have no run-to-run noise. */
-const SCORE_TOLERANCE = 0.005;
-const STABILITY_TOLERANCE = 0.02;
+export const SCORE_TOLERANCE = 0.005;
+export const STABILITY_TOLERANCE = 0.02;
 
 type Group = { name: string; tabs: number[] };
 

@@ -34,11 +34,14 @@
     "bench:compare": "node --import ./bench/register.mjs bench/cli.ts compare",
     "bench:sweep": "node --import ./bench/register.mjs bench/cli.ts sweep",
     "bench:record": "bash scripts/fetch-minilm.sh && node --import ./bench/register.mjs bench/record.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p bench",
+    "tune": "node --import ./bench/register.mjs tuning/cli.ts run",
+    "tune:synthetic": "node --import ./bench/register.mjs tuning/cli.ts synthetic",
+    "tune:set": "node --import ./bench/register.mjs tuning/cli.ts set",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p bench && tsc --noEmit -p tuning",
     "lint": "eslint . --ext .ts,.tsx --report-unused-disable-directives",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",
-    "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json,css,md}\" \"e2e/**/*.{ts,tsx,js,jsx,json}\" \"bench/**/*.{ts,mjs,md}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,json,css,md}\" \"e2e/**/*.{ts,tsx,js,jsx,json}\" \"bench/**/*.{ts,mjs,md}\""
+    "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json,css,md}\" \"e2e/**/*.{ts,tsx,js,jsx,json}\" \"{bench,tuning}/**/*.{ts,mjs,md}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,json,css,md}\" \"e2e/**/*.{ts,tsx,js,jsx,json}\" \"{bench,tuning}/**/*.{ts,mjs,md}\""
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
