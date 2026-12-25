@@ -4,6 +4,8 @@
 @import '@fontsource-variable/geist';
 /* The landing page has its own build. */
 @source not './site';
+/* Development only. */
+@source not './bench';
 
 /* Extension pages follow the system theme. */
 @custom-variant dark (@media (prefers-color-scheme: dark));

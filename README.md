@@ -136,6 +136,8 @@ npm run format
 
 End-to-end tests need a display and Playwright's Chromium and Firefox builds. See `package.json` for `test:e2e`, `test:e2e:chrome`, `test:e2e:firefox`, and `test:all`.
 
+`npm run bench` measures the speed and quality of the grouping. [bench/README.md](bench/README.md) explains how to compare a change with `main` and tune parameters.
+
 ## Privacy
 
 Taber runs in your browser. It reads tab titles, URLs, and activation history so it can group tabs. Settings, cluster state, and minimized groups stay in `chrome.storage.local` on this browser profile. Session maps, switch counts, and title vectors stay in `chrome.storage.session`. An optional setting, off by default, counts how often you correct Taber's groups. Those totals stay on this browser profile too.
