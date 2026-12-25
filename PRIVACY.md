@@ -22,6 +22,7 @@ Taber also uses:
 - `tabGroups` to create, rename, color, and remove Chrome or Firefox tab groups
 - `storage` to keep settings, grouping state, saved groups, and optional usage totals in the browser profile
 - `alarms` to run grouping on the interval you choose
+- `offscreen` (Chrome) to run the local MiniLM title model in a hidden extension page. Nothing from that page is sent off the device; it only returns embedding vectors to Taber's own background script
 - `search` so the new tab page can send a query to the browser's default search engine
 - `sessions` to list recently closed tabs and windows on the new tab page
 - `topSites` to list most visited sites on the new tab page
@@ -53,6 +54,7 @@ Cluster state does not store a separate copy of every tab URL. Group names can c
 - Switch counts between pairs of tab ids, and the last active tab in each window
 - Open groups (`openGroups`): the current title, color, tab ids, titles, and URLs of groups that are open, so Taber can save a group if it is closed
 - Title vectors (`taberTitleEmbeddings`): one MiniLM vector per distinct English title and hostname, used to group tabs
+- When Taber last grouped your tabs, and a short code computed from the open tabs, groups and settings at that time. Taber compares the code with the current one so it can skip grouping when nothing changed. The code does not contain titles or addresses
 - Usage data ids (`usageDataSession`): the Taber group id of each tab, and the ids of groups you renamed. Kept only while **Count my corrections** is on.
 
 Taber computes title vectors locally for grouping. Those vectors are kept for the browser session. A vector is dropped when no open tab still uses that title and hostname. They are cleared when the session ends. They stay on the device and are not transmitted.

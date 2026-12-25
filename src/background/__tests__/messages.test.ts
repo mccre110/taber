@@ -39,6 +39,7 @@ const mockStorageSet = jest.fn();
     },
   },
   alarms: {
+    get: jest.fn().mockResolvedValue(undefined),
     create: jest.fn().mockResolvedValue(undefined),
     clear: jest.fn().mockResolvedValue(true),
     onAlarm: { addListener: jest.fn() },

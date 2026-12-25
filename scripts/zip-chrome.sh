@@ -10,6 +10,6 @@ fi
 rm -f "$DIST"/*.zip
 (
   cd "$DIST"
-  zip -qr taber-chrome.zip . -x '*.zip'
+  zip -qr taber-chrome.zip . -x '*.zip' '*.map'
 )
 echo "Wrote $DIST/taber-chrome.zip"

@@ -10,7 +10,11 @@ interface TabRowProps {
   onClose: (tab: chrome.tabs.Tab) => void;
 }
 
-export const TabRow: React.FC<TabRowProps> = ({ tab, onFocus, onClose }) => {
+export const TabRow: React.FC<TabRowProps> = React.memo(function TabRow({
+  tab,
+  onFocus,
+  onClose,
+}) {
   const title = tab.title || tab.url || 'Untitled tab';
 
   return (
@@ -47,4 +51,4 @@ export const TabRow: React.FC<TabRowProps> = ({ tab, onFocus, onClose }) => {
       </Button>
     </li>
   );
-};
+});

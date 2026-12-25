@@ -120,12 +120,20 @@ describe('TabBrowser', () => {
   });
 
   it('should update when a tab is removed', async () => {
-    query.mockResolvedValue(TABS.slice(1));
-    const [onRemoved] = (chrome.tabs.onRemoved.addListener as jest.Mock).mock
-      .calls[0];
+    jest.useFakeTimers();
+    try {
+      query.mockResolvedValue(TABS.slice(1));
+      const [onRemoved] = (chrome.tabs.onRemoved.addListener as jest.Mock).mock
+        .calls[0];
 
-    await act(async () => onRemoved());
+      await act(async () => {
+        onRemoved();
+        jest.advanceTimersByTime(80);
+      });
 
-    expect(screen.queryByText('Mail')).not.toBeInTheDocument();
+      expect(screen.queryByText('Mail')).not.toBeInTheDocument();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

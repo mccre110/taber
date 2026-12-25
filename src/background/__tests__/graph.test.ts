@@ -277,4 +277,138 @@ describe('WeightedGraph', () => {
       expect(components.length).toBeGreaterThan(0);
     });
   });
+
+  function referenceAverageLinkage(
+    graph: WeightedGraph,
+    threshold: number,
+    getScore: (a: number, b: number) => number,
+    canMerge?: (clusterA: number[], clusterB: number[]) => boolean
+  ): number[][] {
+    let clusters: number[][] = graph.getNodeIds().map((id) => [id]);
+
+    const meanScore = (a: number[], b: number[]): number => {
+      let total = 0;
+      let count = 0;
+      for (const idA of a) {
+        for (const idB of b) {
+          total += getScore(idA, idB);
+          count++;
+        }
+      }
+      return count === 0 ? 0 : total / count;
+    };
+
+    while (clusters.length > 1) {
+      let bestI = -1;
+      let bestJ = -1;
+      let bestMean = -1;
+
+      for (let i = 0; i < clusters.length; i++) {
+        for (let j = i + 1; j < clusters.length; j++) {
+          if (canMerge && !canMerge(clusters[i], clusters[j])) {
+            continue;
+          }
+          const mean = meanScore(clusters[i], clusters[j]);
+          if (mean > bestMean) {
+            bestMean = mean;
+            bestI = i;
+            bestJ = j;
+          }
+        }
+      }
+
+      if (bestI === -1 || bestMean < threshold) {
+        break;
+      }
+
+      const merged = [...clusters[bestI], ...clusters[bestJ]];
+      clusters = clusters.filter(
+        (_, index) => index !== bestI && index !== bestJ
+      );
+      clusters.push(merged);
+    }
+
+    return clusters;
+  }
+
+  function mulberry32(seed: number): () => number {
+    return () => {
+      let t = (seed += 0x6d2b79f5);
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  describe('findAverageLinkageClusters', () => {
+    test('matches reference on random graphs with blocked pairs', () => {
+      const rng = mulberry32(42);
+      for (let trial = 0; trial < 50; trial++) {
+        const g = new WeightedGraph();
+        const nodeCount = 3 + Math.floor(rng() * 12);
+        for (let i = 0; i < nodeCount; i++) {
+          g.addNode(i);
+        }
+        const scores = new Map<string, number>();
+        for (let i = 0; i < nodeCount; i++) {
+          for (let j = i + 1; j < nodeCount; j++) {
+            scores.set(`${i},${j}`, rng());
+          }
+        }
+        const getScore = (a: number, b: number) => {
+          const [x, y] = a < b ? [a, b] : [b, a];
+          return scores.get(`${x},${y}`) ?? 0;
+        };
+        const blockedPairs = new Set<string>();
+        for (let i = 0; i < nodeCount; i++) {
+          for (let j = i + 1; j < nodeCount; j++) {
+            if (rng() < 0.15) {
+              blockedPairs.add(`${i},${j}`);
+            }
+          }
+        }
+        const canMerge = (a: number[], b: number[]) => {
+          for (const idA of a) {
+            for (const idB of b) {
+              const [x, y] = idA < idB ? [idA, idB] : [idB, idA];
+              if (blockedPairs.has(`${x},${y}`)) {
+                return false;
+              }
+            }
+          }
+          return true;
+        };
+        const threshold = 0.2 + rng() * 0.5;
+        const ref = referenceAverageLinkage(g, threshold, getScore, canMerge);
+        const opt = g.findAverageLinkageClusters(threshold, getScore, canMerge);
+        expect(opt).toEqual(ref);
+      }
+    });
+
+    test('matches reference when scores tie at eighths', () => {
+      const rng = mulberry32(7);
+      for (let trial = 0; trial < 30; trial++) {
+        const g = new WeightedGraph();
+        const nodeCount = 4 + Math.floor(rng() * 10);
+        for (let i = 0; i < nodeCount; i++) {
+          g.addNode(i);
+        }
+        const scores = new Map<string, number>();
+        for (let i = 0; i < nodeCount; i++) {
+          for (let j = i + 1; j < nodeCount; j++) {
+            const eighth = Math.floor(rng() * 9);
+            scores.set(`${i},${j}`, eighth / 8);
+          }
+        }
+        const getScore = (a: number, b: number) => {
+          const [x, y] = a < b ? [a, b] : [b, a];
+          return scores.get(`${x},${y}`) ?? 0;
+        };
+        const threshold = Math.floor(rng() * 5) / 8;
+        const ref = referenceAverageLinkage(g, threshold, getScore);
+        const opt = g.findAverageLinkageClusters(threshold, getScore);
+        expect(opt).toEqual(ref);
+      }
+    });
+  });
 });

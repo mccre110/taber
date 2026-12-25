@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { Layers, Settings } from 'lucide-react';
-import { Settings as SettingsDialog } from '@/components/Settings';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -17,6 +16,12 @@ import { TaskCard } from './TaskCard';
 import { reopen } from './actions';
 import { useNewTabData } from './useNewTabData';
 
+const SettingsDialog = React.lazy(() =>
+  import('@/components/Settings').then((module) => ({
+    default: module.Settings,
+  }))
+);
+
 const SECTION_TITLE = 'mb-3 text-sm font-medium';
 
 export const NewTab: React.FC = () => {
@@ -24,6 +29,7 @@ export const NewTab: React.FC = () => {
     useNewTabData();
   const control = useGroupControl();
   const [showSettings, setShowSettings] = useState(false);
+  const [settingsMounted, setSettingsMounted] = useState(false);
   const [message, setMessage] = useState('');
 
   const run = async (action: () => Promise<unknown>, failure: string) => {
@@ -78,7 +84,10 @@ export const NewTab: React.FC = () => {
             variant="ghost"
             size="icon"
             aria-label="Settings"
-            onClick={() => setShowSettings(true)}
+            onClick={() => {
+              setSettingsMounted(true);
+              setShowSettings(true);
+            }}
           >
             <Settings />
           </Button>
@@ -241,10 +250,14 @@ export const NewTab: React.FC = () => {
         )}
       </main>
 
-      <SettingsDialog
-        open={showSettings}
-        onClose={() => setShowSettings(false)}
-      />
+      {settingsMounted ? (
+        <Suspense fallback={null}>
+          <SettingsDialog
+            open={showSettings}
+            onClose={() => setShowSettings(false)}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 };

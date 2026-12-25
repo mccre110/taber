@@ -1,0 +1,330 @@
+/** Worker-level tests for cycle fingerprinting, pause, and startup buffering. */
+
+/** Vectors that put both tabs in one group. */
+const mockSameTopic = () =>
+  new Map([
+    [1, new Float32Array([1, 0])],
+    [2, new Float32Array([1, 0])],
+  ]);
+
+jest.mock('../embeddings', () => ({
+  ...jest.requireActual('../embeddings'),
+  embedTabs: jest.fn(async () => mockSameTopic()),
+}));
+
+const NONE = -1;
+type Listener = (...args: unknown[]) => void;
+
+interface FakeTab {
+  id: number;
+  title: string;
+  url: string;
+  windowId: number;
+  groupId: number;
+  pinned: boolean;
+  incognito: boolean;
+}
+
+let tabs: FakeTab[];
+let groups: { id: number; title: string; color: string; windowId: number }[];
+let listeners: Record<string, Listener[]>;
+let local: Record<string, unknown>;
+let session: Record<string, unknown>;
+let nextId: number;
+
+const emit = (event: string, ...args: unknown[]) =>
+  (listeners[event] ?? []).forEach((listener) => listener(...args));
+const event = (name: string) => ({
+  addListener: (listener: Listener) => {
+    listeners[name] = [...(listeners[name] ?? []), listener];
+  },
+  removeListener: () => {},
+});
+
+function moveTabs(tabIds: number | number[], groupId: number) {
+  for (const tab of tabs.filter(({ id }) => [tabIds].flat().includes(id))) {
+    if (tab.groupId === groupId) continue;
+    tab.groupId = groupId;
+    emit('tabs.onUpdated', tab.id, { groupId }, tab);
+  }
+  groups = groups.filter(({ id }) => tabs.some((tab) => tab.groupId === id));
+}
+
+const area = (store: () => Record<string, unknown>) => ({
+  get: async (keys: string | string[]) =>
+    JSON.parse(
+      JSON.stringify(
+        Object.fromEntries(
+          [keys]
+            .flat()
+            .filter((key) => key in store())
+            .map((key) => [key, store()[key]])
+        )
+      )
+    ),
+  set: async (items: object) => {
+    Object.assign(store(), JSON.parse(JSON.stringify(items)));
+  },
+  remove: async (keys: string | string[]) => {
+    [keys].flat().forEach((key) => delete store()[key]);
+  },
+});
+
+const fakeChrome = () => ({
+  tabs: {
+    query: async () => tabs.map((tab) => ({ ...tab })),
+    get: async (id: number) => ({ ...tabs.find((tab) => tab.id === id) }),
+    group: async (options: { tabIds: number | number[]; groupId?: number }) => {
+      const groupId = options.groupId ?? nextId++;
+      if (options.groupId === undefined) {
+        groups.push({ id: groupId, title: '', color: 'grey', windowId: 1 });
+      }
+      moveTabs(options.tabIds, groupId);
+      return groupId;
+    },
+    ungroup: async (tabIds: number | number[]) => moveTabs(tabIds, NONE),
+    onCreated: event('tabs.onCreated'),
+    onActivated: event('tabs.onActivated'),
+    onRemoved: event('tabs.onRemoved'),
+    onUpdated: event('tabs.onUpdated'),
+    onMoved: event('tabs.onMoved'),
+    onAttached: event('tabs.onAttached'),
+    onDetached: event('tabs.onDetached'),
+  },
+  tabGroups: {
+    TAB_GROUP_ID_NONE: NONE,
+    query: async () => groups.map((group) => ({ ...group })),
+    update: async (id: number, change: object) => {
+      const group = groups.find((candidate) => candidate.id === id)!;
+      Object.assign(group, change);
+      emit('tabGroups.onUpdated', { ...group });
+      return { ...group };
+    },
+    onCreated: event('tabGroups.onCreated'),
+    onUpdated: event('tabGroups.onUpdated'),
+    onRemoved: event('tabGroups.onRemoved'),
+  },
+  storage: {
+    local: area(() => local),
+    session: area(() => session),
+    onChanged: event('storage.onChanged'),
+  },
+  alarms: {
+    create: async () => {},
+    clear: async () => true,
+    get: async () => undefined,
+    onAlarm: event('alarms.onAlarm'),
+  },
+  runtime: {
+    getURL: (path: string) => `chrome-extension://taber/${path}`,
+    getManifest: () => ({ version: '1.0.0' }),
+    onMessage: event('runtime.onMessage'),
+    onInstalled: event('runtime.onInstalled'),
+  },
+  windows: { getCurrent: async () => ({ id: 1 }) },
+  offscreen: undefined,
+});
+
+const wait = (ms = 2000) => jest.advanceTimersByTimeAsync(ms);
+
+async function startWorker() {
+  listeners = {};
+  jest.resetModules();
+  await import('../index');
+  await wait(100);
+}
+
+async function send(message: object) {
+  const sendResponse = jest.fn();
+  emit('runtime.onMessage', message, {}, sendResponse);
+  await wait(200);
+  return sendResponse.mock.calls.at(-1)?.[0];
+}
+
+async function embedTabsMock() {
+  const { embedTabs } = await import('../embeddings');
+  return embedTabs as jest.Mock;
+}
+
+const sessionState = () =>
+  session.taberSessionState as
+    | {
+        lastCycleFingerprint?: string;
+        tabCreationTimes?: Record<string, number>;
+        manualGroupAdditions?: Record<string, number>;
+        manualGroupRemovals?: number[];
+      }
+    | undefined;
+
+const alarm = async () => {
+  emit('alarms.onAlarm', { name: 'taber-clustering' });
+  await wait(6000);
+};
+
+const originalChrome = global.chrome;
+
+beforeEach(async () => {
+  jest.useFakeTimers();
+  jest.spyOn(console, 'log').mockImplementation(() => {});
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  tabs = [
+    {
+      id: 1,
+      title: 'Docs',
+      url: 'https://docs.example/a',
+      windowId: 1,
+      groupId: NONE,
+      pinned: false,
+      incognito: false,
+    },
+    {
+      id: 2,
+      title: 'Issues',
+      url: 'https://docs.example/b',
+      windowId: 1,
+      groupId: NONE,
+      pinned: false,
+      incognito: false,
+    },
+  ];
+  groups = [];
+  local = {
+    clusteringSettings: {
+      enabled: true,
+      threshold: 0.325,
+      intervalSeconds: 60,
+      autogroupingPaused: false,
+    },
+  };
+  session = {};
+  nextId = 10;
+  global.chrome = fakeChrome() as unknown as typeof chrome;
+  await startWorker();
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+  global.chrome = originalChrome;
+});
+
+describe('cycle fingerprinting', () => {
+  let embedTabs: jest.Mock;
+
+  beforeEach(async () => {
+    embedTabs = await embedTabsMock();
+    await wait(4000);
+    expect(groups).toHaveLength(1);
+    expect(sessionState()?.lastCycleFingerprint).toEqual(expect.any(String));
+    embedTabs.mockClear();
+  });
+
+  it('skips the cycle right after it created groups', async () => {
+    await alarm();
+    expect(embedTabs).not.toHaveBeenCalled();
+  });
+
+  it('runs when a tab changed since the last cycle', async () => {
+    tabs[0].title = 'New title';
+    await alarm();
+    expect(embedTabs).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs again after a tab changes during a cycle', async () => {
+    embedTabs.mockImplementationOnce(async () => {
+      tabs[0].title = 'Changed during embed';
+      return mockSameTopic();
+    });
+    await send({ action: 'runClustering' });
+    expect(embedTabs).toHaveBeenCalledTimes(1);
+
+    await alarm();
+    expect(embedTabs).toHaveBeenCalledTimes(2);
+    await alarm();
+    expect(embedTabs).toHaveBeenCalledTimes(2);
+  });
+
+  it('runs when tabs return to a state from before an unfinished cycle', async () => {
+    const original = tabs[0].title;
+    tabs[0].title = 'Temporary';
+    embedTabs.mockRejectedValueOnce(new Error('embed fail'));
+    await alarm();
+    expect(embedTabs).toHaveBeenCalledTimes(1);
+    expect(sessionState()?.lastCycleFingerprint).toBeUndefined();
+
+    tabs[0].title = original;
+    await alarm();
+    expect(embedTabs).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries embedding on the next cycle after a fallback', async () => {
+    embedTabs.mockRejectedValueOnce(new Error('embed fail'));
+    await send({ action: 'runClustering' });
+    await alarm();
+    expect(embedTabs).toHaveBeenCalledTimes(2);
+  });
+
+  it('always runs when asked to with a message', async () => {
+    await send({ action: 'runClustering' });
+    expect(embedTabs).toHaveBeenCalledTimes(1);
+  });
+
+  it('groups again on the next cycle after Ungroup all', async () => {
+    await send({ action: 'ungroupAll' });
+    expect(groups).toHaveLength(0);
+    await alarm();
+    expect(groups).toHaveLength(1);
+  });
+
+  it("does not record Taber's own grouping as the user's", () => {
+    expect(sessionState()?.manualGroupAdditions).toEqual({});
+    expect(sessionState()?.manualGroupRemovals).toEqual([]);
+  });
+});
+
+describe('pause and startup', () => {
+  it('does not score or store a fingerprint while paused', async () => {
+    const embedTabs = await embedTabsMock();
+    await wait(4000);
+    await send({ action: 'pause' });
+    embedTabs.mockClear();
+    tabs[0].title = 'Changed while paused';
+    const before = sessionState()?.lastCycleFingerprint;
+    await alarm();
+    expect(embedTabs).not.toHaveBeenCalled();
+    expect(sessionState()?.lastCycleFingerprint).toBe(before);
+
+    await send({ action: 'runClustering' });
+    expect(embedTabs).not.toHaveBeenCalled();
+  });
+
+  it('keeps both stored state and events that arrive before it is restored', async () => {
+    session = {
+      taberSessionState: {
+        ...(session.taberSessionState as object),
+        tabCreationTimes: { '1': 111 },
+      },
+    };
+    listeners = {};
+    jest.resetModules();
+    const arrivedAt = Date.now();
+    await import('../index');
+    emit('tabs.onCreated', { ...tabs[1] });
+    await wait(5000);
+    const times = sessionState()?.tabCreationTimes;
+    expect(times?.['1']).toBe(111);
+    expect(times?.['2']).toBeGreaterThanOrEqual(arrivedAt);
+  });
+
+  it('runs one cycle when an alarm wakes the worker', async () => {
+    await wait(4000);
+    tabs[0].title = 'Changed while asleep';
+    listeners = {};
+    jest.resetModules();
+    const embedTabs = await embedTabsMock();
+    await import('../index');
+    emit('alarms.onAlarm', { name: 'taber-clustering' });
+    await wait(20_000);
+    expect(embedTabs).toHaveBeenCalledTimes(1);
+  });
+});

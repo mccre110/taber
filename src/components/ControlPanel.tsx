@@ -1,17 +1,24 @@
 // Control panel for managing automatic tab grouping
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { Layers, Ungroup } from 'lucide-react';
-import { UngroupAllDialog } from './UngroupAllDialog';
 import { useGroupControl } from '../hooks/useGroupControl';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 
+const UngroupAllDialog = React.lazy(() =>
+  import('./UngroupAllDialog').then((module) => ({
+    default: module.UngroupAllDialog,
+  }))
+);
+
 export const ControlPanel: React.FC = () => {
   const { isReady, isPaused, isLoading, regroup, pause, unpause, ungroupAll } =
     useGroupControl();
   const [message, setMessage] = useState('');
+  const [ungroupDialogOpen, setUngroupDialogOpen] = useState(false);
+  const [ungroupDialogMounted, setUngroupDialogMounted] = useState(false);
 
   const run = async (action: () => Promise<void>, failure: string) => {
     setMessage('');
@@ -66,17 +73,30 @@ export const ControlPanel: React.FC = () => {
           <Layers />
           Group tabs now
         </Button>
-        <UngroupAllDialog
-          willRegroup={!isPaused}
-          onConfirm={() => run(ungroupAll, "Couldn't ungroup tabs")}
-          trigger={
-            <Button variant="outline" className="flex-1" disabled={isLoading}>
-              <Ungroup />
-              Ungroup all
-            </Button>
-          }
-        />
+        <Button
+          variant="outline"
+          className="flex-1"
+          disabled={isLoading}
+          onClick={() => {
+            setUngroupDialogMounted(true);
+            setUngroupDialogOpen(true);
+          }}
+        >
+          <Ungroup />
+          Ungroup all
+        </Button>
       </div>
+
+      {ungroupDialogMounted ? (
+        <Suspense fallback={null}>
+          <UngroupAllDialog
+            open={ungroupDialogOpen}
+            onOpenChange={setUngroupDialogOpen}
+            willRegroup={!isPaused}
+            onConfirm={() => run(ungroupAll, "Couldn't ungroup tabs")}
+          />
+        </Suspense>
+      ) : null}
 
       <p role="status" className="text-muted-foreground text-xs empty:hidden">
         {message}

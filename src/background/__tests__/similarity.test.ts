@@ -8,6 +8,7 @@ import {
   calculateTitleScore,
   calculateSwitchScore,
   calculateSimilarityMatrix,
+  scoreForTabPair,
 } from '../similarity';
 import { TabMetadata, TabActivationHistory } from '../types';
 
@@ -441,9 +442,9 @@ describe('calculateSimilarityMatrix', () => {
 
     // Should have 3 pairs: (1,2), (1,3), (2,3)
     expect(matrix.size).toBe(3);
-    expect(matrix.has('1-2')).toBe(true);
-    expect(matrix.has('1-3')).toBe(true);
-    expect(matrix.has('2-3')).toBe(true);
+    expect(matrix.getScore(1, 2)).toBeGreaterThan(0);
+    expect(matrix.getScore(1, 3)).toBeGreaterThanOrEqual(0);
+    expect(matrix.getScore(2, 3)).toBeGreaterThanOrEqual(0);
   });
 
   it('should calculate high similarity for related tabs', () => {
@@ -461,10 +462,7 @@ describe('calculateSimilarityMatrix', () => {
     history.switchCounts.set('1-2', 3);
 
     const matrix = calculateSimilarityMatrix(tabs, history);
-    const similarity = matrix.get('1-2');
-
-    expect(similarity).toBeDefined();
-    expect(similarity!.score).toBeGreaterThan(0.7);
+    expect(matrix.getScore(1, 2)).toBeGreaterThan(0.7);
   });
 
   it('should handle empty tab list', () => {
@@ -501,10 +499,46 @@ describe('calculateSimilarityMatrix', () => {
     };
 
     const matrix = calculateSimilarityMatrix(tabs, history, config);
-    const similarity = matrix.get('1-2');
 
     // Only temporal score should matter (1.0 * 1.0 = 1.0)
-    expect(similarity!.score).toBeCloseTo(1.0, 2);
+    expect(matrix.getScore(1, 2)).toBeCloseTo(1.0, 2);
+  });
+
+  it('scores only tabs in the same browser window', () => {
+    const tabs = [
+      {
+        ...createTab(1, 'https://github.com', 'GitHub', 1000, ['github']),
+        windowId: 1,
+      },
+      {
+        ...createTab(2, 'https://github.com', 'GitHub 2', 1000, ['github']),
+        windowId: 2,
+      },
+      createTab(3, 'https://aws.amazon.com', 'AWS', 1000, ['aws']),
+    ];
+    const history = createHistory();
+
+    const matrix = calculateSimilarityMatrix(tabs, history);
+
+    expect(matrix.size).toBe(1);
+    expect(matrix.getScore(1, 3)).toBeGreaterThan(0);
+    expect(matrix.getScore(1, 2)).toBe(0);
+  });
+
+  it('scores a pair the same before and after the user switches other tabs', () => {
+    const tabs = [
+      createTab(1, 'https://github.com/a', 'GitHub A', 1000, ['github', 'a']),
+      createTab(2, 'https://github.com/b', 'GitHub B', 1000, ['github', 'b']),
+      createTab(3, 'https://aws.amazon.com', 'AWS', 1000, ['aws']),
+    ].map((tab) => ({ ...tab, createdAtKnown: false }));
+    const switched = createHistory();
+    switched.switchCounts.set('1-3', 2);
+
+    const before = calculateSimilarityMatrix(tabs, createHistory());
+    const after = calculateSimilarityMatrix(tabs, switched);
+
+    expect(before.getScore(1, 2)).toBeGreaterThan(0);
+    expect(before.getScore(1, 2)).toBe(after.getScore(1, 2));
   });
 
   it('should match pairwise calculateSimilarity scores', () => {
@@ -530,14 +564,17 @@ describe('calculateSimilarityMatrix', () => {
 
     const matrix = calculateSimilarityMatrix(tabs, history);
 
-    expect(matrix.get('1-2')).toEqual(
-      calculateSimilarity(tabs[0], tabs[1], history)
+    expect(scoreForTabPair(matrix, 1, 2)).toBeCloseTo(
+      calculateSimilarity(tabs[0], tabs[1], history).score,
+      10
     );
-    expect(matrix.get('1-3')).toEqual(
-      calculateSimilarity(tabs[0], tabs[2], history)
+    expect(scoreForTabPair(matrix, 1, 3)).toBeCloseTo(
+      calculateSimilarity(tabs[0], tabs[2], history).score,
+      10
     );
-    expect(matrix.get('2-3')).toEqual(
-      calculateSimilarity(tabs[1], tabs[2], history)
+    expect(scoreForTabPair(matrix, 2, 3)).toBeCloseTo(
+      calculateSimilarity(tabs[1], tabs[2], history).score,
+      10
     );
   });
 

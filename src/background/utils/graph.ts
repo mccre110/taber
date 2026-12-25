@@ -229,51 +229,62 @@ export class WeightedGraph {
     getScore: (a: number, b: number) => number,
     canMerge?: (clusterA: number[], clusterB: number[]) => boolean
   ): number[][] {
-    let clusters: number[][] = this.getNodeIds().map((id) => [id]);
-
-    const meanScore = (a: number[], b: number[]): number => {
-      let total = 0;
-      let count = 0;
-      for (const idA of a) {
-        for (const idB of b) {
-          total += getScore(idA, idB);
-          count++;
-        }
-      }
-      return count === 0 ? 0 : total / count;
-    };
-
-    while (clusters.length > 1) {
-      let bestI = -1;
-      let bestJ = -1;
-      let bestMean = -1;
-
-      for (let i = 0; i < clusters.length; i++) {
-        for (let j = i + 1; j < clusters.length; j++) {
-          if (canMerge && !canMerge(clusters[i], clusters[j])) {
-            continue;
-          }
-          const mean = meanScore(clusters[i], clusters[j]);
-          if (mean > bestMean) {
-            bestMean = mean;
-            bestI = i;
-            bestJ = j;
-          }
-        }
-      }
-
-      if (bestI === -1 || bestMean < threshold) {
-        break;
-      }
-
-      const merged = [...clusters[bestI], ...clusters[bestJ]];
-      clusters = clusters.filter(
-        (_, index) => index !== bestI && index !== bestJ
-      );
-      clusters.push(merged);
+    const ids = this.getNodeIds();
+    const n = ids.length;
+    if (n === 0) {
+      return [];
     }
 
-    return clusters;
+    const sums = new Float64Array(n * n);
+    const blocked = new Uint8Array(n * n);
+    const members = ids.map((id) => [id]);
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        sums[i * n + j] = sums[j * n + i] = getScore(ids[i], ids[j]);
+        if (canMerge && !canMerge(members[i], members[j])) {
+          blocked[i * n + j] = blocked[j * n + i] = 1;
+        }
+      }
+    }
+    let active = ids.map((_, i) => i);
+    while (active.length > 1) {
+      let bestX = -1;
+      let bestY = -1;
+      let bestMean = -1;
+      for (let x = 0; x < active.length; x++) {
+        const i = active[x];
+        const sizeI = members[i].length;
+        for (let y = x + 1; y < active.length; y++) {
+          const j = active[y];
+          if (blocked[i * n + j]) {
+            continue;
+          }
+          const mean = sums[i * n + j] / (sizeI * members[j].length);
+          if (mean > bestMean) {
+            bestMean = mean;
+            bestX = x;
+            bestY = y;
+          }
+        }
+      }
+      if (bestX === -1 || bestMean < threshold) {
+        break;
+      }
+      const i = active[bestX];
+      const j = active[bestY];
+      members[i] = [...members[i], ...members[j]];
+      for (const k of active) {
+        if (k === i || k === j) {
+          continue;
+        }
+        sums[i * n + k] = sums[k * n + i] = sums[i * n + k] + sums[j * n + k];
+        blocked[i * n + k] = blocked[k * n + i] =
+          blocked[i * n + k] | blocked[j * n + k];
+      }
+      active = active.filter((_, x) => x !== bestX && x !== bestY);
+      active.push(i);
+    }
+    return active.map((i) => members[i]);
   }
 
   /**

@@ -44,6 +44,29 @@ async function writeOpenGroups(groups: OpenGroups): Promise<void> {
   await chrome.storage.session.set({ [OPEN_GROUPS_KEY]: groups });
 }
 
+function openGroupsEqual(a: OpenGroups, b: OpenGroups): boolean {
+  const keysA = Object.keys(a).sort();
+  const keysB = Object.keys(b).sort();
+  if (keysA.length !== keysB.length) {
+    return false;
+  }
+  return keysA.every((key, index) => {
+    if (key !== keysB[index]) {
+      return false;
+    }
+    const left = a[key];
+    const right = b[key];
+    return (
+      left.title === right.title &&
+      left.color === right.color &&
+      left.tabIds.length === right.tabIds.length &&
+      left.tabIds.every((id, i) => id === right.tabIds[i]) &&
+      sameTabs(left.tabs, right.tabs) &&
+      left.tabs.every((tab, i) => tab.title === right.tabs[i].title)
+    );
+  });
+}
+
 function toSavedTabs(tabs: chrome.tabs.Tab[]): SavedTab[] {
   return tabs
     .map((tab) => ({ url: tab.pendingUrl || tab.url || '', title: tab.title }))
@@ -87,7 +110,10 @@ async function refreshOpenGroups(): Promise<void> {
       tabs: toSavedTabs(members),
     };
   }
-  await writeOpenGroups(open);
+  const previousOpen = await readOpenGroups();
+  if (!openGroupsEqual(previousOpen, open)) {
+    await writeOpenGroups(open);
+  }
 
   const saved = await readSavedGroups();
   const stillClosed = saved.filter(

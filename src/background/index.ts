@@ -7,6 +7,8 @@ import {
   calculateSimilarityMatrix,
   pairKey,
   SimilarityConfig,
+  similarityScoresFromMatrix,
+  TabSimilarityStore,
 } from './similarity';
 import { extractKeywords } from './utils/keywords';
 import {
@@ -45,6 +47,12 @@ import {
   watchOpenGroups,
 } from './savedGroups';
 import {
+  buildCycleFingerprint,
+  buildCycleOutsideFingerprint,
+  CYCLE_FINGERPRINT_MAX_AGE_MS,
+  sessionHadPersistedState,
+} from './cycleFingerprint';
+import {
   clearUsageData,
   countRun,
   countUsage,
@@ -58,8 +66,10 @@ import {
 console.log('Background service worker started');
 
 const observer = getObserver();
+observer.start();
 
 let similarityScores: SimilarityScore[] = [];
+let lastSimilarityMatrix: TabSimilarityStore | null = null;
 let clusters: Cluster[] = [];
 const tabCreationTimes = new Map<number, number>();
 let isPaused = false;
@@ -72,8 +82,12 @@ let cycleRunning = false;
 let pendingCycle: { force: boolean } | null = null;
 let cycleWaiters: Array<() => void> = [];
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+let debounceFirstScheduledAt: number | null = null;
 const ALARM_NAME = 'taber-clustering';
 const DEBOUNCE_MS = 3000;
+const DEBOUNCE_MAX_MS = 15000;
+let lastCycleFingerprint: string | undefined;
+let lastCycleCompletedAt: number | undefined;
 
 (globalThis as any).observer = observer;
 (globalThis as any).similarityScores = similarityScores;
@@ -104,12 +118,13 @@ async function persistSessionState(): Promise<void> {
     ),
     manualGroupRemovals: Array.from(manualGroupRemovals),
     observer: observer.exportPersistState(),
+    lastCycleFingerprint,
+    lastCycleCompletedAt,
   };
   await saveSessionState(state);
 }
 
-async function restoreSessionState(): Promise<void> {
-  const state = await loadSessionState();
+async function restoreSessionState(state: SessionState): Promise<void> {
   tabCreationTimes.clear();
   for (const [id, time] of Object.entries(state.tabCreationTimes || {})) {
     tabCreationTimes.set(Number(id), time);
@@ -127,9 +142,19 @@ async function restoreSessionState(): Promise<void> {
     manualGroupRemovals.add(tabId);
   }
   observer.importPersistState(state.observer);
+  lastCycleFingerprint = state.lastCycleFingerprint;
+  lastCycleCompletedAt = state.lastCycleCompletedAt;
 }
 
-observer.addEventListener((event: TabEvent) => {
+function fingerprintContext() {
+  return {
+    settings: currentSettings,
+    manualGroupAdditions,
+    manualGroupRemovals,
+  };
+}
+
+function handleObserverEvent(event: TabEvent): void {
   console.log('Tab event:', event.type, 'tabId:', event.tabId);
 
   if (event.type === 'created' && event.tabId) {
@@ -145,7 +170,90 @@ observer.addEventListener((event: TabEvent) => {
   }
 
   scheduleDebouncedCycle();
+}
+
+const observerEventBuffer: TabEvent[] = [];
+const tabUpdateBuffer: Array<{
+  tabId: number;
+  changeInfo: chrome.tabs.TabChangeInfo;
+  applyingGroupsAtEvent: boolean;
+}> = [];
+let stateRestoredDone = false;
+let resolveStateRestored!: () => void;
+const stateRestored = new Promise<void>((resolve) => {
+  resolveStateRestored = resolve;
 });
+
+function flushBufferedEvents(): void {
+  for (const event of observerEventBuffer) {
+    handleObserverEvent(event);
+  }
+  observerEventBuffer.length = 0;
+  for (const update of tabUpdateBuffer) {
+    handleTabUpdated(
+      update.tabId,
+      update.changeInfo,
+      update.applyingGroupsAtEvent
+    );
+  }
+  tabUpdateBuffer.length = 0;
+}
+
+observer.addEventListener((event: TabEvent) => {
+  if (!stateRestoredDone) {
+    observerEventBuffer.push(event);
+    return;
+  }
+  handleObserverEvent(event);
+});
+
+function handleTabUpdated(
+  tabId: number,
+  changeInfo: chrome.tabs.TabChangeInfo,
+  applyingGroupsAtEvent: boolean
+): void {
+  if (changeInfo.groupId !== undefined && !applyingGroupsAtEvent) {
+    const groupId = changeInfo.groupId;
+
+    if (groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE) {
+      const expectedCluster = clusters.find((c) => c.tabIds.includes(tabId));
+      const mappings = getGroupMapping();
+
+      let isExpectedGroup = false;
+      if (expectedCluster && mappings) {
+        const mapping = mappings.find(
+          (m) => m.clusterId === expectedCluster.id
+        );
+        if (mapping && mapping.groupId === groupId) {
+          isExpectedGroup = true;
+        }
+      }
+
+      if (!isExpectedGroup) {
+        console.log(
+          `Manual addition detected: tab ${tabId} added to group ${groupId}`
+        );
+        manualGroupAdditions.set(tabId, groupId);
+        manualGroupRemovals.delete(tabId);
+        persistSessionState().catch(console.error);
+      }
+    } else {
+      const cluster = clusters.find((c) => c.tabIds.includes(tabId));
+      if (cluster) {
+        const mappings = getGroupMapping();
+        const mapping = mappings.find((m) => m.clusterId === cluster.id);
+        if (mapping) {
+          console.log(
+            `Manual removal detected: tab ${tabId} removed from cluster ${cluster.id}`
+          );
+          manualGroupRemovals.add(tabId);
+        }
+      }
+      manualGroupAdditions.delete(tabId);
+      persistSessionState().catch(console.error);
+    }
+  }
+}
 
 chrome.tabs.onUpdated.addListener(
   (
@@ -153,47 +261,12 @@ chrome.tabs.onUpdated.addListener(
     changeInfo: chrome.tabs.TabChangeInfo,
     _tab: chrome.tabs.Tab
   ) => {
-    if (changeInfo.groupId !== undefined && !isApplyingGroups()) {
-      const groupId = changeInfo.groupId;
-
-      if (groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE) {
-        const expectedCluster = clusters.find((c) => c.tabIds.includes(tabId));
-        const mappings = getGroupMapping();
-
-        let isExpectedGroup = false;
-        if (expectedCluster && mappings) {
-          const mapping = mappings.find(
-            (m) => m.clusterId === expectedCluster.id
-          );
-          if (mapping && mapping.groupId === groupId) {
-            isExpectedGroup = true;
-          }
-        }
-
-        if (!isExpectedGroup) {
-          console.log(
-            `Manual addition detected: tab ${tabId} added to group ${groupId}`
-          );
-          manualGroupAdditions.set(tabId, groupId);
-          manualGroupRemovals.delete(tabId);
-          persistSessionState().catch(console.error);
-        }
-      } else {
-        const cluster = clusters.find((c) => c.tabIds.includes(tabId));
-        if (cluster) {
-          const mappings = getGroupMapping();
-          const mapping = mappings.find((m) => m.clusterId === cluster.id);
-          if (mapping) {
-            console.log(
-              `Manual removal detected: tab ${tabId} removed from cluster ${cluster.id}`
-            );
-            manualGroupRemovals.add(tabId);
-          }
-        }
-        manualGroupAdditions.delete(tabId);
-        persistSessionState().catch(console.error);
-      }
+    const applyingGroupsAtEvent = isApplyingGroups();
+    if (!stateRestoredDone) {
+      tabUpdateBuffer.push({ tabId, changeInfo, applyingGroupsAtEvent });
+      return;
     }
+    handleTabUpdated(tabId, changeInfo, applyingGroupsAtEvent);
   }
 );
 
@@ -231,7 +304,7 @@ async function getTabMetadata(): Promise<TabMetadata[]> {
 interface SimilaritySnapshot {
   tabMetadata: TabMetadata[];
   history: ReturnType<typeof observer.getActivationHistory>;
-  matrix: Map<string, SimilarityScore>;
+  matrix: TabSimilarityStore;
   usedTitleModel: boolean;
   titleMs: number;
   scoringMs: number;
@@ -269,10 +342,10 @@ async function computeSimilaritySnapshot(): Promise<SimilaritySnapshot> {
   );
   const scoringMs = performance.now() - titlesDoneAt;
 
-  similarityScores = Array.from(matrix.values());
+  lastSimilarityMatrix = matrix;
   (globalThis as any).similarityScores = similarityScores;
 
-  console.log(`Calculated ${similarityScores.length} similarity scores`);
+  console.log(`Calculated ${matrix.size} same-window similarity pairs`);
   return {
     tabMetadata,
     history,
@@ -285,7 +358,9 @@ async function computeSimilaritySnapshot(): Promise<SimilaritySnapshot> {
 
 async function calculateSimilarities(): Promise<void> {
   try {
-    await computeSimilaritySnapshot();
+    const snapshot = await computeSimilaritySnapshot();
+    similarityScores = similarityScoresFromMatrix(snapshot.matrix);
+    (globalThis as any).similarityScores = similarityScores;
   } catch (error) {
     console.error('Error calculating similarities:', error);
     throw error;
@@ -380,7 +455,6 @@ async function runClustering(
   }
 
   await saveClusterState(clusters);
-  await persistSessionState();
 
   if (snapshot) {
     await countRun({
@@ -395,13 +469,57 @@ async function runClustering(
 }
 
 async function runBackgroundCycle(force: boolean = false): Promise<void> {
+  if (!force && (isPaused || !currentSettings.enabled)) {
+    return;
+  }
+
+  if (!force) {
+    const age =
+      lastCycleCompletedAt === undefined
+        ? Number.POSITIVE_INFINITY
+        : Date.now() - lastCycleCompletedAt;
+    if (age <= CYCLE_FINGERPRINT_MAX_AGE_MS) {
+      try {
+        // Includes Taber's own groups, so Ungroup all leads to a new cycle.
+        const fingerprint = await buildCycleFingerprint(fingerprintContext());
+        if (
+          lastCycleFingerprint !== undefined &&
+          fingerprint === lastCycleFingerprint
+        ) {
+          console.log('Skipping clustering cycle; inputs unchanged');
+          return;
+        }
+      } catch (error) {
+        console.error('Cycle fingerprint check failed:', error);
+      }
+    }
+  }
+
+  const ctx = fingerprintContext();
+  const outsideBefore = await buildCycleOutsideFingerprint(ctx);
+
   let snapshot: SimilaritySnapshot | undefined;
   try {
     snapshot = await computeSimilaritySnapshot();
   } catch (error) {
     console.error('Error calculating similarities:', error);
+    throw error;
   }
-  await runClustering(force, snapshot);
+  try {
+    await runClustering(force, snapshot);
+    const afterCtx = fingerprintContext();
+    const outsideAfter = await buildCycleOutsideFingerprint(afterCtx);
+    if (snapshot.usedTitleModel && outsideBefore === outsideAfter) {
+      lastCycleFingerprint = await buildCycleFingerprint(afterCtx);
+      lastCycleCompletedAt = Date.now();
+    } else {
+      lastCycleFingerprint = undefined;
+    }
+    await persistSessionState();
+  } catch (error) {
+    console.error('Clustering cycle failed:', error);
+    throw error;
+  }
 }
 
 async function enqueueCycle(force: boolean = false): Promise<void> {
@@ -434,22 +552,43 @@ function scheduleDebouncedCycle(): void {
   if (isPaused || !currentSettings.enabled) {
     return;
   }
+  const now = Date.now();
+  if (debounceFirstScheduledAt === null) {
+    debounceFirstScheduledAt = now;
+  }
+  const elapsed = now - debounceFirstScheduledAt;
+  const delay =
+    elapsed >= DEBOUNCE_MAX_MS
+      ? 0
+      : Math.min(DEBOUNCE_MS, DEBOUNCE_MAX_MS - elapsed);
   if (debounceTimer) {
     clearTimeout(debounceTimer);
   }
   debounceTimer = setTimeout(() => {
     debounceTimer = null;
+    debounceFirstScheduledAt = null;
     enqueueCycle().catch((error) => {
       console.error('Debounced clustering failed:', error);
     });
-  }, DEBOUNCE_MS);
+  }, delay);
 }
 
-async function startClusteringAlarm(): Promise<void> {
+async function ensureClusteringAlarm(): Promise<void> {
   if (!chrome.alarms) {
     return;
   }
   const periodInMinutes = Math.max(0.5, currentSettings.intervalSeconds / 60);
+  const existing =
+    typeof chrome.alarms.get === 'function'
+      ? await chrome.alarms.get(ALARM_NAME)
+      : undefined;
+  if (
+    existing &&
+    existing.periodInMinutes !== undefined &&
+    Math.abs(existing.periodInMinutes - periodInMinutes) < 1e-6
+  ) {
+    return;
+  }
   await chrome.alarms.create(ALARM_NAME, { periodInMinutes });
   console.log(
     `Started clustering alarm (${currentSettings.intervalSeconds}s interval)`
@@ -465,19 +604,26 @@ async function stopClusteringAlarm(): Promise<void> {
 
 if (chrome.alarms?.onAlarm) {
   chrome.alarms.onAlarm.addListener((alarm) => {
-    if (alarm.name === ALARM_NAME) {
+    if (alarm.name !== ALARM_NAME) {
+      return;
+    }
+    void stateRestored.then(() => {
+      if (isPaused || !currentSettings.enabled) {
+        return;
+      }
       enqueueCycle().catch((error) => {
         console.error('Alarm clustering failed:', error);
       });
-    }
+    });
   });
 }
 
 async function initializeAutoGrouping(): Promise<void> {
   try {
-    await restoreSessionState();
+    const sessionState = await loadSessionState();
+    const hadPersistedSession = sessionHadPersistedState(sessionState);
+    await restoreSessionState(sessionState);
     await loadUsageData();
-    observer.start();
 
     currentSettings = await loadSettings();
     console.log('Loaded settings:', currentSettings);
@@ -506,13 +652,29 @@ async function initializeAutoGrouping(): Promise<void> {
     console.log('Auto-grouping paused:', isPaused);
 
     if (!isPaused && currentSettings.enabled) {
-      await enqueueCycle();
-      await startClusteringAlarm();
+      await ensureClusteringAlarm();
     } else {
       console.log('Auto-grouping is paused or disabled, not starting alarm');
     }
+
+    stateRestoredDone = true;
+    resolveStateRestored();
+    flushBufferedEvents();
+
+    if (!isPaused && currentSettings.enabled) {
+      if (hadPersistedSession) {
+        scheduleDebouncedCycle();
+      } else {
+        await enqueueCycle();
+      }
+    }
   } catch (error) {
     console.error('Failed to initialize auto-grouping:', error);
+    if (!stateRestoredDone) {
+      stateRestoredDone = true;
+      resolveStateRestored();
+      flushBufferedEvents();
+    }
   }
 }
 
@@ -524,7 +686,7 @@ async function reloadSettings(): Promise<void> {
     console.log('Reloaded settings:', currentSettings);
 
     if (!isPaused && currentSettings.enabled) {
-      await startClusteringAlarm();
+      await ensureClusteringAlarm();
       await enqueueCycle();
     }
   } catch (error) {
@@ -536,11 +698,11 @@ async function reloadSettings(): Promise<void> {
 watchOpenGroups();
 watchUsageData(isApplyingGroups);
 
-const ready = initializeAutoGrouping();
+void initializeAutoGrouping();
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   const respond = (work: () => Promise<void> | void) => {
-    ready
+    stateRestored
       .then(() => work())
       .catch((error) => {
         console.error('Message handler failed:', error);
@@ -572,6 +734,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   if (message.action === 'getSimilarityScores') {
     return respond(() => {
+      if (lastSimilarityMatrix) {
+        similarityScores = lastSimilarityMatrix.toSimilarityScores();
+        (globalThis as any).similarityScores = similarityScores;
+      }
       sendResponse({ scores: similarityScores });
     });
   }
@@ -592,7 +758,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       manualGroupAdditions.clear();
       manualGroupRemovals.clear();
       clearGroupMapping();
+      lastCycleFingerprint = undefined;
+      lastCycleCompletedAt = undefined;
       await clearSessionState();
+      await clearUsageData();
       await clearEmbeddingCache();
       (globalThis as any).similarityScores = similarityScores;
       (globalThis as any).clusters = clusters;
@@ -608,6 +777,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   if (message.action === 'runClustering') {
     return respond(async () => {
+      lastCycleFingerprint = undefined;
       await enqueueCycle();
       sendResponse({ success: true, clusters });
     });
@@ -711,7 +881,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       currentSettings.enabled = true;
       currentSettings.autogroupingPaused = false;
       await saveSettings(currentSettings);
-      await startClusteringAlarm();
+      await ensureClusteringAlarm();
       console.log('Auto-grouping resumed');
       sendResponse({ success: true });
     });

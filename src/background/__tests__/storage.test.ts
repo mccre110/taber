@@ -300,18 +300,110 @@ describe('storage module', () => {
       expect(mockStorage['clusterState']).toEqual(clusters);
     });
 
-    it('should save empty array', async () => {
+    it('should save empty array when clearing prior clusters', async () => {
+      mockStorage['clusterState'] = [
+        {
+          id: 'cluster-1',
+          tabIds: [1],
+          name: 'Old',
+          color: 'grey',
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ];
+
       await saveClusterState([]);
 
       expect(mockStorage['clusterState']).toEqual([]);
     });
 
+    it('saves when windowId or userNamed changes', async () => {
+      const base: Cluster = {
+        id: 'cluster-1',
+        tabIds: [1, 2],
+        name: 'Work',
+        color: 'blue',
+        createdAt: 1000,
+        updatedAt: 1000,
+        windowId: 1,
+        userNamed: false,
+        incognito: false,
+      };
+      mockStorage['clusterState'] = [base];
+
+      await saveClusterState([{ ...base, windowId: 2 }]);
+      expect(mockStorage['clusterState']).toEqual([{ ...base, windowId: 2 }]);
+
+      await saveClusterState([{ ...base, windowId: 2, userNamed: true }]);
+      expect(mockStorage['clusterState']).toEqual([
+        { ...base, windowId: 2, userNamed: true },
+      ]);
+    });
+
+    it('skips writing when only updatedAt changed', async () => {
+      const clusters: Cluster[] = [
+        {
+          id: 'cluster-1',
+          tabIds: [1, 2, 3],
+          name: 'GitHub Tasks',
+          color: 'blue',
+          createdAt: 1000,
+          updatedAt: 1000,
+          incognito: false,
+        },
+      ];
+      mockStorage['clusterState'] = clusters;
+      (chrome.storage.local.set as jest.Mock).mockClear();
+
+      await saveClusterState([
+        {
+          ...clusters[0],
+          updatedAt: 9000,
+        },
+      ]);
+
+      expect(chrome.storage.local.set).not.toHaveBeenCalled();
+    });
+
+    it('skips writing when only a private cluster changed', async () => {
+      const normal: Cluster = {
+        id: 'normal',
+        tabIds: [1, 2],
+        name: 'Work',
+        color: 'blue',
+        createdAt: 1,
+        updatedAt: 1,
+        incognito: false,
+      };
+      mockStorage['clusterState'] = [normal];
+
+      await saveClusterState([
+        normal,
+        { ...normal, id: 'private', tabIds: [3, 4], incognito: true },
+      ]);
+
+      expect(chrome.storage.local.set).not.toHaveBeenCalled();
+    });
+
     it('should throw error on storage failure', async () => {
+      mockStorage['clusterState'] = [];
       (chrome.storage.local.set as jest.Mock).mockRejectedValueOnce(
         new Error('Storage error')
       );
 
-      await expect(saveClusterState([])).rejects.toThrow('Storage error');
+      await expect(
+        saveClusterState([
+          {
+            id: 'cluster-1',
+            tabIds: [1],
+            name: 'New',
+            color: 'blue',
+            createdAt: 1,
+            updatedAt: 1,
+            incognito: false,
+          },
+        ])
+      ).rejects.toThrow('Storage error');
     });
   });
 

@@ -12,15 +12,21 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { Settings as SettingsIcon } from 'lucide-react';
 import { ControlPanel } from './components/ControlPanel';
-import { Settings } from './components/Settings';
 import { TabBrowser } from './components/TabBrowser';
 import { Button } from '@/components/ui/button';
 
+const Settings = React.lazy(() =>
+  import('./components/Settings').then((module) => ({
+    default: module.Settings,
+  }))
+);
+
 export const App: React.FC = () => {
   const [showSettings, setShowSettings] = useState(false);
+  const [settingsMounted, setSettingsMounted] = useState(false);
 
   return (
     // Chrome caps popups at 600px tall, so the tab list scrolls inside that.
@@ -33,7 +39,10 @@ export const App: React.FC = () => {
           className="-mr-1.5"
           aria-label="Settings"
           title="Settings"
-          onClick={() => setShowSettings(true)}
+          onClick={() => {
+            setSettingsMounted(true);
+            setShowSettings(true);
+          }}
         >
           <SettingsIcon />
         </Button>
@@ -42,7 +51,14 @@ export const App: React.FC = () => {
       <ControlPanel />
       <TabBrowser />
 
-      <Settings open={showSettings} onClose={() => setShowSettings(false)} />
+      {settingsMounted ? (
+        <Suspense fallback={null}>
+          <Settings
+            open={showSettings}
+            onClose={() => setShowSettings(false)}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 };

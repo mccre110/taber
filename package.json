@@ -18,7 +18,7 @@
     "build": "bash scripts/fetch-minilm.sh && extension build --browser=chrome && bash scripts/patch-chrome-sw.sh",
     "build:firefox": "bash scripts/fetch-minilm.sh && extension build --browser=firefox --polyfill && bash scripts/check-firefox-manifest.sh",
     "package:chrome": "npm run build && bash scripts/zip-chrome.sh",
-    "package:firefox": "npm run build:firefox && node -e \"const {execFileSync}=require('child_process');const fs=require('fs');const dir='dist/firefox';const out=dir+'/taber-firefox.xpi';if(fs.existsSync(out))fs.unlinkSync(out);execFileSync('zip',['-r','-q','taber-firefox.xpi','.'],{cwd:dir,stdio:'inherit'});\"",
+    "package:firefox": "npm run build:firefox && node -e \"const {execFileSync}=require('child_process');const fs=require('fs');const dir='dist/firefox';const out=dir+'/taber-firefox.xpi';if(fs.existsSync(out))fs.unlinkSync(out);execFileSync('zip',['-r','-q','taber-firefox.xpi','.','-x','*.map'],{cwd:dir,stdio:'inherit'});\"",
     "package": "bash scripts/package-release.sh",
     "test": "jest",
     "test:watch": "jest --watch",

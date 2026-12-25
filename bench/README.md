@@ -59,7 +59,7 @@ To try one value in a normal run or comparison, add `--set threshold=0.35`. `npm
 ## What the numbers mean
 
 - **Speed** is for Node on your machine, not for Chrome. Compare it, do not quote it as what users see. Tab group calls and storage are nearly free here, so count them instead: the report has browser calls and storage written per cycle.
-- **wake** includes loading Taber's modules again, but not starting the browser process or loading the model. The full run lists model loading separately.
+- **wake** includes loading Taber's modules again and any cycle it puts off after waking, but not that delay, starting the browser process or loading the model. The full run lists model loading separately.
 - **Quality** is agreement with labels that one person would find sensible. The sets are small, so read it as a regression check, not as accuracy in real use.
 - **Sizes** such as `500x5` mean 500 tabs over five windows. `100+long` adds one title as long as a social media post. 500 tabs in one window take minutes per round, so no mode includes them. Time them with `npm run bench -- --sizes 500 --stages cluster,cycle-warm --rounds 1`.
 - **Memory** covers the JavaScript heap and the whole process. The model's own memory only shows in the process number.

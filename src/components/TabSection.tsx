@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { TabRow } from './TabRow';
 import {
@@ -29,6 +29,15 @@ export const TabSection: React.FC<TabSectionProps> = ({
   forceOpen = false,
 }) => {
   const [open, setOpen] = useState(true);
+  const handleFocus = useCallback(
+    (target: chrome.tabs.Tab) =>
+      focusTab(target).catch(logFailure('switch to')),
+    []
+  );
+  const handleClose = useCallback(
+    (target: chrome.tabs.Tab) => closeTab(target).catch(logFailure('close')),
+    []
+  );
 
   return (
     <Collapsible open={open || forceOpen} onOpenChange={setOpen}>
@@ -61,10 +70,8 @@ export const TabSection: React.FC<TabSectionProps> = ({
             <TabRow
               key={tab.id}
               tab={tab}
-              onFocus={(target) =>
-                focusTab(target).catch(logFailure('switch to'))
-              }
-              onClose={(target) => closeTab(target).catch(logFailure('close'))}
+              onFocus={handleFocus}
+              onClose={handleClose}
             />
           ))}
         </ul>

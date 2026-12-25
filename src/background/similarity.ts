@@ -247,7 +247,10 @@ export function calculateSimilarity(
     ? calculateDomainScoreFromParsed(parsedUrls.tab1, parsedUrls.tab2)
     : calculateDomainScore(tab1, tab2);
   const title = calculateTitleScore(tab1, tab2, cfg.titleEmbeddings);
-  const switchScore = calculateSwitchScore(tab1, tab2, history);
+  const switchScore =
+    history.switchCounts.size > 0
+      ? calculateSwitchScore(tab1, tab2, history)
+      : 0;
 
   const parts = [
     { value: domain, weight: cfg.domainWeight },
@@ -281,32 +284,137 @@ export function calculateSimilarity(
   };
 }
 
+/** Compact same-window similarity scores keyed by tab index pairs. */
+export class TabSimilarityStore {
+  readonly size: number;
+
+  constructor(
+    private readonly tabs: TabMetadata[],
+    private readonly parsedUrls: ParsedUrl[],
+    private readonly indexById: Map<number, number>,
+    private readonly scores: Float64Array,
+    private readonly tabCount: number,
+    private readonly history: TabActivationHistory,
+    private readonly config: SimilarityConfig,
+    pairCount: number
+  ) {
+    this.size = pairCount;
+  }
+
+  static fromTabs(
+    tabs: TabMetadata[],
+    history: TabActivationHistory,
+    config: Partial<SimilarityConfig> = {}
+  ): TabSimilarityStore {
+    const cfg = { ...DEFAULT_CONFIG, ...config };
+    const parsedUrls = tabs.map((tab) => parseUrl(tab.url));
+    const indexById = new Map(tabs.map((tab, index) => [tab.id, index]));
+    const n = tabs.length;
+    const scores = new Float64Array(n * n);
+    let pairCount = 0;
+
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        if (tabs[i].windowId !== tabs[j].windowId) {
+          continue;
+        }
+        const similarity = calculateSimilarity(tabs[i], tabs[j], history, cfg, {
+          tab1: parsedUrls[i],
+          tab2: parsedUrls[j],
+        });
+        scores[i * n + j] = scores[j * n + i] = similarity.score;
+        pairCount += 1;
+      }
+    }
+
+    return new TabSimilarityStore(
+      tabs,
+      parsedUrls,
+      indexById,
+      scores,
+      n,
+      history,
+      cfg,
+      pairCount
+    );
+  }
+
+  getScore(tab1Id: number, tab2Id: number): number {
+    const i = this.indexById.get(tab1Id);
+    const j = this.indexById.get(tab2Id);
+    if (i === undefined || j === undefined) {
+      return 0;
+    }
+    if (this.tabs[i].windowId !== this.tabs[j].windowId) {
+      return 0;
+    }
+    return this.scores[i * this.tabCount + j];
+  }
+
+  forEachScoreAboveThreshold(
+    threshold: number,
+    visit: (tab1Id: number, tab2Id: number, score: number) => void
+  ): void {
+    const n = this.tabs.length;
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        if (this.tabs[i].windowId !== this.tabs[j].windowId) {
+          continue;
+        }
+        const score = this.scores[i * this.tabCount + j];
+        if (score >= threshold) {
+          visit(this.tabs[i].id, this.tabs[j].id, score);
+        }
+      }
+    }
+  }
+
+  toSimilarityScores(): SimilarityScore[] {
+    const out: SimilarityScore[] = [];
+    const n = this.tabs.length;
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        if (this.tabs[i].windowId !== this.tabs[j].windowId) {
+          continue;
+        }
+        out.push(
+          calculateSimilarity(
+            this.tabs[i],
+            this.tabs[j],
+            this.history,
+            this.config,
+            { tab1: this.parsedUrls[i], tab2: this.parsedUrls[j] }
+          )
+        );
+      }
+    }
+    return out;
+  }
+}
+
 /**
- * Calculates similarity matrix for all tabs
+ * Calculates similarity matrix for tabs in the same window only.
  */
 export function calculateSimilarityMatrix(
   tabs: TabMetadata[],
   history: TabActivationHistory,
   config: Partial<SimilarityConfig> = {}
-): Map<string, SimilarityScore> {
-  const matrix = new Map<string, SimilarityScore>();
-  const parsedUrls = tabs.map((tab) => parseUrl(tab.url));
+): TabSimilarityStore {
+  return TabSimilarityStore.fromTabs(tabs, history, config);
+}
 
-  for (let i = 0; i < tabs.length; i++) {
-    for (let j = i + 1; j < tabs.length; j++) {
-      const similarity = calculateSimilarity(
-        tabs[i],
-        tabs[j],
-        history,
-        config,
-        { tab1: parsedUrls[i], tab2: parsedUrls[j] }
-      );
-      const [id1, id2] = [tabs[i].id, tabs[j].id].sort((a, b) => a - b);
-      matrix.set(`${id1}-${id2}`, similarity);
-    }
-  }
+export function similarityScoresFromMatrix(
+  matrix: TabSimilarityStore
+): SimilarityScore[] {
+  return matrix.toSimilarityScores();
+}
 
-  return matrix;
+export function scoreForTabPair(
+  matrix: TabSimilarityStore,
+  tab1Id: number,
+  tab2Id: number
+): number {
+  return matrix.getScore(tab1Id, tab2Id);
 }
 
 export function pairKey(tabId1: number, tabId2: number): string {

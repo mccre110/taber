@@ -344,6 +344,20 @@ describe('Group Manager', () => {
         expect(chrome.tabs.group).not.toHaveBeenCalled();
       });
 
+      it('should add the other tabs when one has moved to another window', async () => {
+        createMockTab(4, 'https://github.com/', 'Repo').windowId = 2;
+        await applyGroups([createCluster('c', [1, 2], 'GitHub', 'blue')]);
+        const [{ groupId }] = getGroupMapping();
+        (chrome.tabs.group as jest.Mock).mockClear();
+
+        afterPlanning(() => (mockTabs.get(3)!.windowId = 1));
+        await applyGroups([createCluster('c', [1, 2, 3, 4], 'GitHub', 'blue')]);
+        expect((chrome.tabs.group as jest.Mock).mock.calls).toEqual([
+          [{ tabIds: [4], groupId }],
+        ]);
+        expect(mockTabs.get(3)!.windowId).toBe(1);
+      });
+
       it('should not pull a tab after a group that changed windows', async () => {
         await applyGroups([createCluster('c', [1, 2], 'GitHub', 'blue')]);
         const [{ groupId }] = getGroupMapping();

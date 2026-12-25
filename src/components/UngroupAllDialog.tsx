@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -8,27 +8,24 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 
 interface UngroupAllDialogProps {
-  /** The button that opens the dialog. */
-  trigger: React.ReactElement<Record<string, unknown>>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   /** Whether auto-grouping is on and will group the tabs again. */
   willRegroup: boolean;
   onConfirm: () => void;
 }
 
 export const UngroupAllDialog: React.FC<UngroupAllDialogProps> = ({
-  trigger,
+  open,
+  onOpenChange,
   willRegroup,
   onConfirm,
 }) => {
-  const [open, setOpen] = useState(false);
-
   return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger render={trigger} />
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Ungroup all tabs?</AlertDialogTitle>
@@ -44,7 +41,7 @@ export const UngroupAllDialog: React.FC<UngroupAllDialogProps> = ({
           <AlertDialogAction
             variant="destructive"
             onClick={() => {
-              setOpen(false);
+              onOpenChange(false);
               onConfirm();
             }}
           >

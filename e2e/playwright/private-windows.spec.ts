@@ -114,4 +114,35 @@ test.describe('Private windows E2E', () => {
     await wait(1500);
     expect(JSON.stringify(await storedOnDisk(page))).not.toMatch(PRIVATE_DATA);
   });
+
+  test('should embed private titles in their own batches', async ({ page }) => {
+    // Messages for the title model page also reach other extension pages.
+    await page.evaluate(() => {
+      (window as any).batches = [];
+      chrome.runtime.onMessage.addListener((message: any) => {
+        if (message?.target === 'taber-offscreen') {
+          (window as any).batches.push(message.texts);
+        }
+      });
+    });
+    for (const title of ['Falcon Migration Guide', 'Falcon Migration Map']) {
+      await createTab(page, `${site}/${encodeURIComponent(title)}`, false);
+    }
+    await openPrivateWindow(page, [
+      `${site}/${encodeURIComponent('Quokka Clinic Zanzibar')}`,
+      `${site}/${encodeURIComponent('Quokka Clinic Zanzibar Prices')}`,
+    ]);
+    await sendMessageToExtension(page, { action: 'regroup' });
+
+    const batches: string[][] = await page.evaluate(
+      () => (window as any).batches
+    );
+    const sent = batches.flat().join();
+    expect(sent).toContain('Falcon');
+    expect(sent).toMatch(PRIVATE_DATA);
+    for (const batch of batches) {
+      const text = batch.join();
+      expect(text.includes('Falcon') && PRIVATE_DATA.test(text)).toBe(false);
+    }
+  });
 });
