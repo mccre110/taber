@@ -134,9 +134,10 @@ export const DeveloperLog: React.FC<{ className?: string }> = ({
         <h2 id="developer-log" className="font-medium">
           Log
         </h2>
-        <div className="flex min-w-0 flex-wrap gap-2">
+        <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:w-auto">
           <NativeSelect
             size="sm"
+            className="w-full"
             aria-label="Level"
             value={level}
             onChange={(event) => setLevel(event.target.value)}
@@ -149,6 +150,7 @@ export const DeveloperLog: React.FC<{ className?: string }> = ({
           </NativeSelect>
           <NativeSelect
             size="sm"
+            className="w-full"
             aria-label="Area"
             value={area}
             onChange={(event) => setArea(event.target.value)}

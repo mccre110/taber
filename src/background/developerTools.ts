@@ -122,7 +122,7 @@ export function logMatches(
         message:
           groups === 0
             ? `${place} gets no group: no two tabs belong together`
-            : `${place} gets ${plural(groups, 'group')} with ${plural(members.length - alone.length, 'tab')}. ${plural(alone.length, 'tab')} left on their own`,
+            : `${place} gets ${plural(groups, 'group')} with ${plural(members.length - alone.length, 'tab')}. Tabs left ungrouped: ${alone.length}`,
         tabs: alone.map((tab) =>
           logTab(tab, closestMatch(tab, members, matrix, threshold, cannotLink))
         ),

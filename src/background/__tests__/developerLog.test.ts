@@ -459,7 +459,7 @@ describe('what the log explains', () => {
       'Window 1 has 4 tabs. Considered 3, skipped 1',
       'Tab 4 in window 1: “P” https://example.com/4 (skipped: pinned)',
       'Title model: 2 new titles in',
-      'Window 1 gets 1 group with 2 tabs. 1 tab left on their own',
+      'Window 1 gets 1 group with 2 tabs. Tabs left ungrouped: 1',
       /Tab 3 in window 1: “Bread” \S+ \(closest is tab 1 at 0\.\d+, needs 0\.325\)/,
       /Create a group “Falcon[^”]*” in window 1 with 2 tabs\. It is group 10/,
       /Reuse group 10 “Falcon[^”]*” in window 1, which has 2 tabs/,
