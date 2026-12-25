@@ -39,7 +39,7 @@ export const NewTab: React.FC = () => {
   return (
     <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-6 pb-16">
       <header className="flex h-16 items-center gap-2">
-        <img src="/icons/icon-48.png" alt="" className="size-7 rounded-md" />
+        <img src="/icons/icon-48.png" alt="" className="size-7 dark:invert" />
         <span className="font-semibold">Taber</span>
         <div className="ml-auto flex items-center gap-1">
           <p
