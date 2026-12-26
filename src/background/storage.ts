@@ -4,6 +4,7 @@
 import { reportError } from './developerLog';
 import { Cluster } from './types';
 import { ObserverPersistState } from './observer';
+import type { RecognizedGroups } from './recognizeGroups';
 
 export interface ClusteringSettings {
   enabled: boolean;
@@ -42,6 +43,8 @@ export interface SessionState {
   observer: ObserverPersistState;
   lastCycleFingerprint?: string;
   lastCycleCompletedAt?: number;
+  /** Set until the first run after groups were recognized at a start. */
+  recognized?: RecognizedGroups;
 }
 
 export const EMPTY_SESSION_STATE: SessionState = {
@@ -121,6 +124,14 @@ export async function updateSetting<K extends keyof ClusteringSettings>(
 }
 
 const isNormalCluster = (cluster: Cluster) => cluster.incognito === false;
+
+/** Reads every saved cluster, also those that loadClusterState deletes. */
+export async function readSavedClusters(): Promise<Cluster[]> {
+  const { [CLUSTER_STATE_KEY]: stored } = await chrome.storage.local.get([
+    CLUSTER_STATE_KEY,
+  ]);
+  return Array.isArray(stored) ? stored : [];
+}
 
 /**
  * Load cluster state from storage
