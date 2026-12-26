@@ -69,16 +69,28 @@ export async function createTab(
 /** Serves a page for every path, with the path as its title. */
 export async function startTitleServer(): Promise<{
   site: string;
+  /** Titles of the pages that were loaded, in order. */
+  loaded: string[];
   close: () => void;
 }> {
+  const loaded: string[] = [];
   const server = http.createServer((request, response) => {
     const { pathname } = new URL(request.url!, 'http://localhost');
+    if (pathname !== '/favicon.ico') {
+      loaded.push(decodeURIComponent(pathname.slice(1)));
+    }
     response.setHeader('Content-Type', 'text/html');
+    // A cached page would load without being counted in `loaded`.
+    response.setHeader('Cache-Control', 'no-store');
     response.end(`<title>${decodeURIComponent(pathname.slice(1))}</title>`);
   });
   await new Promise<void>((resolve) => server.listen(0, resolve));
   const { port } = server.address() as AddressInfo;
-  return { site: `http://localhost:${port}`, close: () => server.close() };
+  return {
+    site: `http://localhost:${port}`,
+    loaded,
+    close: () => server.close(),
+  };
 }
 
 /** Opens a window, and waits until each page has the title in its path. */
