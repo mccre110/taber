@@ -15,6 +15,7 @@ let local: Record<string, any>;
 let session: Record<string, any>;
 let listeners: Record<string, Listener[]>;
 let nextId: number;
+let onTitles: (() => void) | undefined;
 
 const emit = (name: string, ...args: unknown[]) =>
   (listeners[name] ?? []).forEach((listener) => listener(...args));
@@ -54,8 +55,9 @@ async function startWorker(browserStarted = false): Promise<void> {
   listeners = {};
   jest.resetModules();
   const { setEmbedderForTests } = await import('../embeddings');
-  setEmbedderForTests(async (texts: string[]) =>
-    texts.map((text) =>
+  setEmbedderForTests(async (texts: string[]) => {
+    onTitles?.();
+    return texts.map((text) =>
       Float32Array.from(
         /falcon/i.test(text)
           ? [1, 0, 0]
@@ -63,8 +65,8 @@ async function startWorker(browserStarted = false): Promise<void> {
             ? [0, 1, 0]
             : [0, 0, 1]
       )
-    )
-  );
+    );
+  });
   await import('../index');
   if (browserStarted) emit('runtime.onStartup');
   await wait(5000);
@@ -125,6 +127,15 @@ function suspend(...suspended: Tab[]): void {
   }
 }
 
+function suspendAtNextQuery(...suspended: Tab[]): void {
+  const { query } = chrome.tabs;
+  chrome.tabs.query = (async (info: chrome.tabs.QueryInfo) => {
+    chrome.tabs.query = query;
+    suspend(...suspended);
+    return query(info);
+  }) as typeof query;
+}
+
 const EVENTS: Array<[string, () => Promise<void>]> = [
   [
     'an update, a reload, or turning Taber off and on',
@@ -166,6 +177,7 @@ beforeEach(async () => {
   local = { developerMode: true };
   session = {};
   nextId = 1;
+  onTitles = undefined;
   globalThis.chrome = {
     storage: {
       local: area(() => local),
@@ -344,6 +356,36 @@ describe.each(EVENTS)('after %s', (_name, happen) => {
     await send('runClustering');
     expect(inGroup(falcon.id)).toEqual([guide, map, recipe]);
     expect(notes.groupId).toBe(NONE);
+  });
+
+  it.each([
+    ['while it matches titles', suspend],
+    ['after it read the tabs', suspendAtNextQuery],
+  ])('follows tabs suspended in the first run, %s', async (_when, act) => {
+    const recipe = open('Sourdough Bread');
+    const notes = open('Falcon Migration Notes');
+    await send('runClustering');
+    move(recipe.id, falcon.id);
+    move(notes.id, NONE);
+    await send('pause');
+
+    await happen();
+    const oldIds = tabs.map(({ id }) => id);
+    onTitles = () => {
+      onTitles = undefined;
+      act(guide, map, recipe, notes);
+    };
+    await send('unpause');
+    await send('runClustering');
+    expect(tabs.some(({ id }) => oldIds.includes(id))).toBe(false);
+    expect(inGroup(falcon.id)).toEqual([guide, map, recipe]);
+    expect(notes.groupId).toBe(NONE);
+    expect(session.taberSessionState).toMatchObject({
+      manualGroupRemovals: [notes.id],
+    });
+    expect(session.taberSessionState.manualGroupAdditions).toEqual({
+      [recipe.id]: falcon.id,
+    });
   });
 
   it('keeps no trace of a private group that 1.0.0-beta.1 saved', async () => {
