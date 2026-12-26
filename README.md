@@ -126,6 +126,30 @@ npm run package
 
 That writes `release-assets/taber-chrome-<version>.zip` and `release-assets/taber-firefox-<version>.xpi`.
 
+## Chrome Web Store releases
+
+Pushing a stable tag `vX.Y.Z` still builds the packages and attaches them to the GitHub release. After that, the Release workflow uploads the Chrome zip to the existing [Chrome Web Store item](https://chromewebstore.google.com/detail/taber/pcchmnanagcpncilcncnpphcpljiojii) and submits it for review. Google publishes the update after review passes. Prerelease tags such as `v1.0.2-beta.1` stay on GitHub only.
+
+The store job signs in with Workload Identity Federation. It does not use a stored service-account key. If `CWS_PUBLISHER_ID`, `CWS_EXTENSION_ID`, `CWS_WIF_PROVIDER`, or `CWS_SERVICE_ACCOUNT` is missing, the job skips with a message and the GitHub release still succeeds. The job reads the store status first and stops if the package version is not higher than the published version, or if a review is already pending.
+
+The Chrome Web Store currently serves **1.0.1**. The next store version must be above 1.0.1.
+
+Setup, in order:
+
+1. Turn on 2-step verification for the Google account that owns the Chrome Web Store publisher.
+2. In the [Developer Dashboard](https://chrome.google.com/webstore/devconsole), open Publisher → Settings and copy the Publisher ID. Confirm the item ID is `pcchmnanagcpncilcncnpphcpljiojii`.
+3. In [Google Cloud Console](https://console.cloud.google.com/), create or pick a project. Enable the Chrome Web Store API, the IAM Service Account Credentials API, and the Security Token Service API.
+4. Create a service account in that project. Do not grant it Cloud IAM roles.
+5. In the Developer Dashboard, open Account, paste the service account email, and save. A publisher can link only one service account.
+6. Create a Workload Identity pool and a GitHub OIDC provider limited to `mccre110/taber`. Grant that pool `roles/iam.workloadIdentityUser` on the service account. Do not create a JSON key.
+7. In this GitHub repository, add these Actions **variables** (not secrets):
+   - `CWS_PUBLISHER_ID`: the publisher ID from step 2
+   - `CWS_EXTENSION_ID`: `pcchmnanagcpncilcncnpphcpljiojii`
+   - `CWS_WIF_PROVIDER`: `projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL/providers/PROVIDER`
+   - `CWS_SERVICE_ACCOUNT`: the service account email
+
+Listing text, screenshots, and Privacy tab answers stay in the Developer Dashboard. The API only ships a new package.
+
 ### Tests, lint, format
 
 ```bash
