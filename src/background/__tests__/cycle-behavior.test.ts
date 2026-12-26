@@ -94,6 +94,7 @@ const fakeChrome = () => ({
   },
   tabGroups: {
     TAB_GROUP_ID_NONE: NONE,
+    get: async (id: number) => ({ ...groups.find((group) => group.id === id) }),
     query: async () => groups.map((group) => ({ ...group })),
     update: async (id: number, change: object) => {
       const group = groups.find((candidate) => candidate.id === id)!;
@@ -430,5 +431,106 @@ describe.each([
     );
     await wait(5000);
     expect(sessionState()?.manualGroupRemovals).toEqual([]);
+  });
+
+  describe('and new related tabs', () => {
+    /** Tabs 1, 2 and 4 and up belong together. Tab 4 is most like tab 1. */
+    const vectors = () =>
+      new Map(
+        tabs.map(({ id }) => [
+          id,
+          new Float32Array({ 2: [0.8, 0.6, 0], 3: [0, 0, 1] }[id] ?? [1, 0, 0]),
+        ])
+      );
+    async function open(id: number) {
+      const tab = {
+        ...tabs[0],
+        id,
+        title: `Docs ${id}`,
+        url: `https://site${id}.example/`,
+        groupId: NONE,
+      };
+      tabs.push(tab);
+      emit('tabs.onCreated', { ...tab });
+      await wait(6000);
+    }
+    const groupOf = (id: number) => tabs.find((tab) => tab.id === id)!.groupId;
+    const change = async () => {
+      tabs[2].title += '!';
+      await alarm();
+    };
+
+    beforeEach(async () => {
+      (await embedTabsMock()).mockImplementation(async () => vectors());
+      await open(4);
+      expect(groupOf(4)).toBe(groupId);
+    });
+
+    it.each([0, 1, 2, 3, 4])(
+      'join the group %i runs after one was dragged out',
+      async (runs) => {
+        drag(1, NONE);
+        for (let run = 0; run < runs; run++) await change();
+        await open(5);
+        for (let run = 0; run < 4; run++) {
+          expect([1, 2, 3, 4, 5].map(groupOf)).toEqual([
+            NONE,
+            groupId,
+            NONE,
+            groupId,
+            groupId,
+          ]);
+          await change();
+        }
+      }
+    );
+
+    it('make a new group with the only tab that was left', async () => {
+      drag(1, NONE);
+      drag(4, NONE);
+      await change();
+      expect(groupOf(2)).toBe(NONE);
+      await open(5);
+      expect(groupOf(5)).not.toBe(NONE);
+      expect([1, 2, 4].map(groupOf)).toEqual([NONE, groupOf(5), NONE]);
+    });
+
+    it('join the dragged-out tab after "Group tabs now"', async () => {
+      drag(1, NONE);
+      await open(5);
+      await send({ action: 'regroup' });
+      await wait(6000);
+      expect([1, 2, 4, 5].map(groupOf)).toEqual(Array(4).fill(groupId));
+
+      await open(6);
+      await change();
+      expect([1, 2, 4, 5, 6].map(groupOf)).toEqual(Array(5).fill(groupId));
+      expect(sessionState()?.manualGroupRemovals).toEqual([]);
+    });
+
+    it.each([1, 2])(
+      'leave a tab out that was dragged in and out again %i runs later',
+      async (runs) => {
+        drag(1, NONE);
+        for (let run = 0; run < runs; run++) await change();
+        drag(1, groupId);
+        drag(1, NONE);
+        await open(5);
+        await change();
+        expect([1, 5].map(groupOf)).toEqual([NONE, groupId]);
+      }
+    );
+
+    it('leave tabs in a group that only they are still in', async () => {
+      drag(3, groupId);
+      await open(7);
+      tabs.find(({ id }) => id === 7)!.title = 'Something else';
+      drag(7, groupId);
+      for (const id of [1, 2, 4]) drag(id, NONE);
+      await change();
+      await change();
+      expect([1, 2, 4].map(groupOf)).toEqual([NONE, NONE, NONE]);
+      expect([3, 7].map(groupOf)).toEqual([groupId, groupId]);
+    });
   });
 });

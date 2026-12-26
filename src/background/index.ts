@@ -317,7 +317,9 @@ function handleTabUpdated(
       if (
         !isExpectedGroup ||
         clustersIncludeMove ||
-        manualGroupRemovals.has(tabId)
+        manualGroupRemovals.has(tabId) ||
+        // A tab that was dragged out is in no cluster of the runs since.
+        manualGroupAdditions.has(tabId)
       ) {
         console.log(
           `Manual addition detected: tab ${tabId} added to group ${groupId}`
@@ -335,7 +337,9 @@ function handleTabUpdated(
       const cluster = clusters.find((c) => c.tabIds.includes(tabId));
       const wasGrouped =
         cluster && getGroupMapping().some((m) => m.clusterId === cluster.id);
-      if (wasGrouped || clustersIncludeMove) {
+      // A tab that the user dragged in is in no cluster until the next run.
+      const draggedIn = manualGroupAdditions.has(tabId);
+      if (wasGrouped || clustersIncludeMove || draggedIn) {
         console.log(`Manual removal detected: tab ${tabId}`);
         log(
           'groups',
@@ -511,7 +515,9 @@ function nextClusters(
   // own and cannot shape what is saved for normal windows.
   return [false, true].flatMap((incognito) => {
     const tabs = tabMetadata.filter(
-      (tab) => Boolean(tab.incognito) === incognito
+      (tab) =>
+        Boolean(tab.incognito) === incognito &&
+        !manualGroupRemovals.has(currentTabId(tab.id))
     );
     const existing = clusters.filter(
       (cluster) => Boolean(cluster.incognito) === incognito
