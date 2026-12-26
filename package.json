@@ -20,7 +20,7 @@
     "package:chrome": "npm run build && bash scripts/zip-chrome.sh",
     "package:firefox": "npm run build:firefox && node -e \"const {execFileSync}=require('child_process');const fs=require('fs');const dir='dist/firefox';const out=dir+'/taber-firefox.xpi';if(fs.existsSync(out))fs.unlinkSync(out);execFileSync('zip',['-r','-q','taber-firefox.xpi','.','-x','*.map'],{cwd:dir,stdio:'inherit'});\"",
     "package": "bash scripts/package-release.sh",
-    "test": "jest",
+    "test": "jest && node --test scripts/publish-chrome-store.test.mjs",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "test:e2e": "npm run build && jest --config jest.e2e.config.cjs",
