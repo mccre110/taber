@@ -131,9 +131,13 @@ test.describe('Dragged tabs E2E', () => {
     return { windowId, tabIds, groupId };
   }
 
-  /** Opens another bread tab and waits until Taber has grouped again. */
-  async function waitForNextGrouping(page: Page, windowId: number) {
-    await openTabs(page, windowId, ['Sourdough bread hydration chart']);
+  /** Opens another tab and waits until Taber has grouped again. */
+  async function waitForNextGrouping(
+    page: Page,
+    windowId: number,
+    title = 'Sourdough bread hydration chart'
+  ) {
+    const [tabId] = await openTabs(page, windowId, [title]);
     const openedAt = Date.now();
     await expect
       .poll(
@@ -147,7 +151,44 @@ test.describe('Dragged tabs E2E', () => {
         { timeout: 20000 }
       )
       .toBeGreaterThan(openedAt);
+    return tabId;
   }
+
+  /** Drags a tab out, then opens tabs that are most like that tab. */
+  async function expectNewTabsToJoin(page: Page, incognito = false) {
+    const { windowId, tabIds, groupId } = await openGroupedWindow(
+      page,
+      incognito
+    );
+    const [out, ...rest] = tabIds;
+    await drag(page, out, NONE);
+    const joined = [];
+    for (const kind of ['complete', 'absolute', 'total']) {
+      joined.push(
+        await waitForNextGrouping(
+          page,
+          windowId,
+          `Sourdough bread recipe for ${kind} beginners`
+        )
+      );
+      const expected = [NONE, groupId, groupId, NONE];
+      expect(await placement(page, [out, ...rest, ...joined])).toEqual(
+        [...expected, ...joined.map(() => groupId)].map((groupId) => ({
+          groupId,
+          windowId,
+        }))
+      );
+    }
+    return { windowId, groupId, out, joined };
+  }
+
+  test('should add new tabs to a group that a similar tab was dragged out of', async ({
+    page,
+  }) => {
+    const { windowId, groupId, out } = await expectNewTabsToJoin(page);
+    await sendMessageToExtension(page, { action: 'regroup' });
+    expect(await placement(page, [out])).toEqual([{ groupId, windowId }]);
+  });
 
   for (const [when, prepare] of Object.entries(WHEN)) {
     test(`should leave tabs dragged ${when} in place`, async ({ page }) => {
@@ -197,6 +238,12 @@ test.describe('Dragged tabs E2E', () => {
 
   test.describe('in private windows', () => {
     test.use({ allowPrivate: true });
+
+    test('should add new tabs to a group that a similar tab was dragged out of', async ({
+      page,
+    }) => {
+      await expectNewTabsToJoin(page, true);
+    });
 
     test('should leave tabs dragged while the worker is asleep in place', async ({
       page,
