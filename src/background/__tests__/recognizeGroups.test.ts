@@ -294,9 +294,14 @@ describe.each(EVENTS)('after %s', (_name, happen) => {
     const notes = open('Falcon Migration Notes');
     await send('runClustering');
     move(notes.id, NONE);
+    open('Quokka Clinic', { incognito: true });
     await send('pause');
 
     await happen();
+    expect(session.taberSessionState.recognized).toEqual({
+      clusterIds: saved().map(({ id }) => id),
+      looseTabIds: [notes.id],
+    });
     await startWorker();
     await startWorker();
     const plan = open('Falcon Migration Plan');
