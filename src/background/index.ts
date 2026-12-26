@@ -28,10 +28,16 @@ import {
   readPrivateClusters,
 } from './groupManager';
 import {
+  keepTabsWhereFound,
+  recognizeGroups,
+  type RecognizedGroups,
+} from './recognizeGroups';
+import {
   loadSettings,
   saveSettings,
   loadClusterState,
   saveClusterState,
+  readSavedClusters,
   loadSessionState,
   saveSessionState,
   clearSessionState,
@@ -108,6 +114,8 @@ let debounceFirstScheduledAt: number | null = null;
 const debouncedEvents = new Map<string, number>();
 /** The first event this worker got, which is what woke it. */
 let wokenBy: string | undefined;
+let sawBrowserStart = false;
+let recognized: RecognizedGroups | undefined;
 const ALARM_NAME = 'taber-clustering';
 const DEBOUNCE_MS = 3000;
 const DEBOUNCE_MAX_MS = 15000;
@@ -145,6 +153,7 @@ async function persistSessionState(): Promise<void> {
     observer: observer.exportPersistState(),
     lastCycleFingerprint,
     lastCycleCompletedAt,
+    recognized,
   };
   await saveSessionState(state);
 }
@@ -169,6 +178,7 @@ async function restoreSessionState(state: SessionState): Promise<void> {
   observer.importPersistState(state.observer);
   lastCycleFingerprint = state.lastCycleFingerprint;
   lastCycleCompletedAt = state.lastCycleCompletedAt;
+  recognized = state.recognized;
 }
 
 function fingerprintContext() {
@@ -508,6 +518,17 @@ async function runClustering(
     ...similarity,
   });
   const clusteringMs = performance.now() - clusteringStartedAt;
+  if (recognized) {
+    const kept = await keepTabsWhereFound(
+      recognized,
+      clusters,
+      getGroupMapping(),
+      manualGroupAdditions,
+      manualGroupRemovals
+    );
+    recognized = undefined;
+    for (const line of kept) log('groups', () => line);
+  }
 
   (globalThis as any).clusters = clusters;
 
@@ -760,6 +781,26 @@ if (chrome.alarms?.onAlarm) {
 const describeSettings = () =>
   `Auto-grouping is ${isPaused || !currentSettings.enabled ? 'paused' : 'on'}, every ${currentSettings.intervalSeconds} seconds, match threshold ${currentSettings.threshold}`;
 
+/** Continues with the groups Taber had before its session data was cleared. */
+async function takeUpEarlierGroups(): Promise<void> {
+  const found = await recognizeGroups(
+    await readSavedClusters(),
+    sawBrowserStart
+  );
+  clusters = found.clusters;
+  loadGroupMapping(found.mappings);
+  loadLastAppliedStyles(found.styles);
+  if (clusters.length > 0) {
+    recognized = {
+      clusterIds: clusters.map(({ id }) => id),
+      looseTabIds: found.looseTabIds,
+    };
+  }
+  // Saved first: without the session data, the next start can try again.
+  await saveClusterState(clusters);
+  if (recognized) await persistSessionState();
+}
+
 async function initializeAutoGrouping(): Promise<void> {
   try {
     const [sessionState, hadLog] = await Promise.all([
@@ -773,6 +814,22 @@ async function initializeAutoGrouping(): Promise<void> {
     currentSettings = await loadSettings();
     console.log('Loaded settings:', currentSettings);
 
+    log(
+      'start',
+      () =>
+        `${
+          hadPersistedSession || hadLog
+            ? 'Taber woke up'
+            : 'Taber started for the first time since the browser opened, or since Taber was installed, updated or reloaded'
+        }. Cause: ${wokenBy ?? 'the browser started it'}`
+    );
+    if (!hadPersistedSession) {
+      try {
+        await takeUpEarlierGroups();
+      } catch (error) {
+        reportError('Failed to recognize earlier groups', error);
+      }
+    }
     const savedClusters = await loadClusterState();
     if (savedClusters.length > 0) {
       const liveTabs = await chrome.tabs.query({});
@@ -796,15 +853,6 @@ async function initializeAutoGrouping(): Promise<void> {
     isPaused = currentSettings.autogroupingPaused ?? false;
     console.log('Auto-grouping paused:', isPaused);
 
-    log(
-      'start',
-      () =>
-        `${
-          hadPersistedSession || hadLog
-            ? 'Taber woke up'
-            : 'Taber started for the first time since the browser opened, or since Taber was installed, updated or reloaded'
-        }. Cause: ${wokenBy ?? 'the browser started it'}`
-    );
     log(
       'start',
       () =>
@@ -866,18 +914,30 @@ async function planRun(): Promise<PlannedRun> {
   const { tabMetadata, history, matrix, similarityConfig } =
     await computeSimilaritySnapshot();
   const threshold = currentSettings.threshold;
+  const planned = nextClusters(tabMetadata, history, {
+    threshold,
+    cannotLink: cannotLinkPairs(),
+    similarityMatrix: matrix,
+  });
+  const manualAdditions = new Map(manualGroupAdditions);
+  const manualRemovals = new Set(manualGroupRemovals);
+  if (recognized) {
+    await keepTabsWhereFound(
+      recognized,
+      planned,
+      getGroupMapping(),
+      manualAdditions,
+      manualRemovals
+    );
+  }
   return {
     tabs: tabMetadata,
     history,
     similarityConfig,
-    clusters: nextClusters(tabMetadata, history, {
-      threshold,
-      cannotLink: cannotLinkPairs(),
-      similarityMatrix: matrix,
-    }),
+    clusters: planned,
     threshold,
-    manualAdditions: manualGroupAdditions,
-    manualRemovals: manualGroupRemovals,
+    manualAdditions,
+    manualRemovals,
   };
 }
 
@@ -891,6 +951,7 @@ async function forgetSession(): Promise<void> {
   manualGroupAdditions.clear();
   manualGroupRemovals.clear();
   clearGroupMapping();
+  recognized = undefined;
   lastCycleFingerprint = undefined;
   lastCycleCompletedAt = undefined;
   await clearSessionState();
@@ -1116,6 +1177,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.action === 'regroup') {
     return respond(async () => {
       manualGroupRemovals.clear();
+      if (recognized) recognized.looseTabIds = [];
       await countUsage('regroups');
       await enqueueCycle(true, 'Group tabs now');
       sendResponse({ success: true, clusters });
@@ -1167,6 +1229,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   return false;
+});
+
+chrome.runtime.onStartup?.addListener(() => {
+  sawBrowserStart = true;
 });
 
 chrome.runtime.onInstalled.addListener((details) => {
