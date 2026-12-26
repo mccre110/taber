@@ -30,7 +30,7 @@ const layout = (page: Page) =>
   page.evaluate(async () => {
     const groups = await chrome.tabGroups.query({});
     const tabs = (await chrome.tabs.query({})).filter(({ url }) =>
-      url?.startsWith('http://localhost')
+      url?.startsWith('http://')
     );
     const titlesIn = (groupId: number) =>
       tabs
@@ -105,8 +105,9 @@ test.describe('Earlier groups E2E', () => {
     server.close();
   });
 
+  // On another site, or it can match the related tabs by its address.
   const address = (title: string) =>
-    `${server.site}/${encodeURIComponent(title)}`;
+    `${title === DRAGGED_IN ? server.site.replace('localhost', '127.0.0.1') : server.site}/${encodeURIComponent(title)}`;
 
   /** Two groups, one of them the user's, and two tabs the user dragged. */
   async function setUp(page: Page): Promise<string> {
@@ -135,6 +136,7 @@ test.describe('Earlier groups E2E', () => {
     }, tabIds.slice(4));
     await sendMessageToExtension(page, { action: 'unpause' });
     await sendMessageToExtension(page, { action: 'regroup' });
+    expect((await layout(page)).loose).toEqual([DRAGGED_IN]);
 
     await page.evaluate(
       async ([out, into, related]: number[]) => {
