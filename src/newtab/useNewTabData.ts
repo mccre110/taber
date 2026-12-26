@@ -82,5 +82,14 @@ export function useNewTabData() {
     return toClosedItems(sessions, CLOSED_LIMIT, listedUrls);
   }, [sessions, savedGroups, tabs]);
 
-  return { isLoading, windowId, savedGroups, closed, topSites, ...split };
+  return {
+    isLoading,
+    windowId,
+    savedGroups,
+    closed,
+    topSites,
+    tabs,
+    groups,
+    ...split,
+  };
 }

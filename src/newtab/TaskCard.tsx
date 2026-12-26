@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ChevronDown, Minus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { dropAttr, dropHighlight, useTabMove } from '@/hooks/useTabMove';
 import { groupColor } from '@/lib/group-colors';
 import { cn } from '@/lib/utils';
 import { ExpandableList } from './ExpandableList';
@@ -23,17 +24,41 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 }) => {
   const [isBusy, setIsBusy] = useState(false);
   const isPrivate = task.tabs.some((tab) => tab.incognito);
+  const move = useTabMove();
+  const into = { kind: 'into-group' as const, groupId: task.id };
+  const reorder = { kind: 'before-group' as const, groupId: task.id };
 
   return (
-    <Card size="sm" className="gap-1.5 px-2">
+    <Card
+      size="sm"
+      data-drop={dropAttr(move.dragging?.kind === 'group' ? reorder : into)}
+      className={cn(
+        'gap-1.5 px-2',
+        dropHighlight(
+          move.dragging?.kind === 'group'
+            ? move.isDropGroup(reorder) ||
+                move.isDropGroup({ kind: 'after-group', groupId: task.id })
+            : move.isDropTab(into)
+        )
+      )}
+    >
       <div className="flex items-center gap-1 pr-0.5">
         <h3 className="min-w-0 flex-1 font-medium">
           <button
             type="button"
             aria-expanded={!task.collapsed}
+            aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
             title={task.collapsed ? 'Expand group' : 'Collapse group'}
             className="focus-visible:ring-ring/50 flex h-7 w-full items-center gap-2.5 rounded-lg px-2 text-left outline-none focus-visible:ring-3"
-            onClick={onToggle}
+            onClick={() => {
+              if (move.consumeClick()) return;
+              onToggle();
+            }}
+            onPointerDown={(event) =>
+              move.startDrag({ kind: 'group', id: task.id }, event)
+            }
+            onDragStart={(event) => event.preventDefault()}
+            onKeyDown={(event) => move.groupKeyDown(task.id, event)}
           >
             <span
               aria-hidden
@@ -56,6 +81,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         <Button
           variant="ghost"
           size="icon-sm"
+          data-no-drag=""
           aria-label={`Minimize ${task.title}`}
           title={
             isPrivate

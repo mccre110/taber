@@ -47,6 +47,7 @@ export const Favicon: React.FC<FaviconProps> = ({
     <img
       src={src}
       alt=""
+      draggable={false}
       className={cn('size-4 shrink-0 rounded-sm', className)}
       onError={() => setFailed((previous) => [...previous, src])}
     />

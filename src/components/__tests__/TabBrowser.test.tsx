@@ -119,6 +119,22 @@ describe('TabBrowser', () => {
     expect(await screen.findByText('Flights')).toBeInTheDocument();
   });
 
+  it('moves a tab out of its group from the keyboard', async () => {
+    (chrome.tabs.query as jest.Mock).mockResolvedValue(TABS);
+    (chrome.tabs.get as jest.Mock).mockImplementation(async (id: number) =>
+      TABS.find((tab) => tab.id === id)
+    );
+    (chrome.tabs.ungroup as jest.Mock).mockResolvedValue(undefined);
+    (chrome.tabs.move as jest.Mock).mockResolvedValue([]);
+
+    fireEvent.keyDown(screen.getByRole('button', { name: /^Flights/ }), {
+      key: 'ArrowLeft',
+      altKey: true,
+    });
+
+    await waitFor(() => expect(chrome.tabs.ungroup).toHaveBeenCalledWith(4));
+  });
+
   it('should update when a tab is removed', async () => {
     jest.useFakeTimers();
     try {
