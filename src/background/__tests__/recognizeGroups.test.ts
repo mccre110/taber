@@ -116,6 +116,15 @@ function changeIds(newId: (id: number) => number = (id) => id + 5000): void {
   for (const entry of groups) entry.id += 5000;
 }
 
+/** Chrome gives a tab a new id when it suspends it. */
+function suspend(...suspended: Tab[]): void {
+  for (const tab of suspended) {
+    const oldId = tab.id;
+    tab.id = nextId++;
+    emit('tabs.onReplaced', tab.id, oldId);
+  }
+}
+
 const EVENTS: Array<[string, () => Promise<void>]> = [
   [
     'an update, a reload, or turning Taber off and on',
@@ -174,10 +183,12 @@ beforeEach(async () => {
       onUpdated: event('tabs.onUpdated'),
       onActivated: event('tabs.onActivated'),
       onRemoved: event('tabs.onRemoved'),
+      onReplaced: event('tabs.onReplaced'),
       query: async ({ windowId }: chrome.tabs.QueryInfo) =>
         tabs
           .filter((tab) => windowId === undefined || tab.windowId === windowId)
           .map((tab) => ({ ...tab })),
+      get: async (id: number) => tabs.find((tab) => tab.id === id),
       group: async ({ tabIds, groupId }: chrome.tabs.GroupOptions) => {
         const members = tabs.filter(({ id }) => [tabIds].flat().includes(id));
         const id = groupId ?? nextId++;
@@ -300,6 +311,34 @@ describe.each(EVENTS)('after %s', (_name, happen) => {
     expect(inGroup(falcon.id)).toEqual([guide, map, plan]);
     expect(notes.groupId).toBe(NONE);
     expect(session.taberSessionState).not.toHaveProperty('recognized');
+  });
+
+  it('recognizes a group whose tabs were suspended before', async () => {
+    suspend(guide, map);
+    await wait(500);
+    await happen();
+    const notes = open('Falcon Migration Notes');
+    await send('runClustering');
+    expect(groups).toEqual([falcon]);
+    expect(inGroup(falcon.id)).toEqual([guide, map, notes]);
+  });
+
+  it('follows tabs that are suspended before the first run', async () => {
+    const recipe = open('Sourdough Bread');
+    const notes = open('Falcon Migration Notes');
+    await send('runClustering');
+    move(recipe.id, falcon.id);
+    move(notes.id, NONE);
+    await send('pause');
+
+    await happen();
+    suspend(guide, map, recipe, notes);
+    await wait(500);
+    await startWorker();
+    await send('unpause');
+    await send('runClustering');
+    expect(inGroup(falcon.id)).toEqual([guide, map, recipe]);
+    expect(notes.groupId).toBe(NONE);
   });
 
   it('keeps no trace of a private group that 1.0.0-beta.1 saved', async () => {

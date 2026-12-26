@@ -188,6 +188,15 @@ test.describe('Earlier groups E2E', () => {
     expect(recognized).toHaveLength(1);
   }
 
+  /** Chrome gives a tab a new id when it suspends it. */
+  async function suspendRelated(page: Page): Promise<void> {
+    await page.evaluate(async () => {
+      const tabs = await chrome.tabs.query({ title: '*bread*' });
+      await Promise.all(tabs.map(({ id }) => chrome.tabs.discard(id)));
+    });
+    await wait(1000);
+  }
+
   for (const how of ['reload', 'disable', 'update'] as const) {
     test(`should continue with its groups after Taber's ${how}`, async ({
       page,
@@ -214,6 +223,27 @@ test.describe('Earlier groups E2E', () => {
     await expectOneGroup(next, title);
   });
 
+  test('should continue with a group that was suspended before', async ({
+    page,
+  }) => {
+    const title = await setUp(page);
+    await suspendRelated(page);
+    await expectOneGroup(await restartTaber(page, 'reload'), title);
+  });
+
+  test('should follow tabs that are suspended before the first run', async ({
+    page,
+  }) => {
+    const title = await setUp(page);
+    await sendMessageToExtension(page, { action: 'pause' });
+    const next = await restartTaber(page, 'reload');
+    await sendMessageToExtension(next, { action: 'getPauseState' });
+    await wait(1000);
+    await suspendRelated(next);
+    await sendMessageToExtension(next, { action: 'unpause' });
+    await expectOneGroup(next, title);
+  });
+
   test('should continue with its groups after a browser restart', async ({
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     browserName,
@@ -234,7 +264,9 @@ test.describe('Earlier groups E2E', () => {
       return page;
     };
     const { context, userDataDir } = await launchChromiumWithExtension();
-    const title = await setUp(await openPopup(context));
+    const page = await openPopup(context);
+    const title = await setUp(page);
+    await suspendRelated(page);
     const cdp = await context.browser()!.newBrowserCDPSession();
     const closed = context.waitForEvent('close');
     await cdp.send('Browser.close').catch(() => {});

@@ -179,10 +179,10 @@ async function restoreSessionState(state: SessionState): Promise<void> {
     manualGroupRemovals.add(tabId);
   }
   observer.importPersistState(state.observer);
+  recognized = state.recognized;
   followNewTabIds();
   lastCycleFingerprint = state.lastCycleFingerprint;
   lastCycleCompletedAt = state.lastCycleCompletedAt;
-  recognized = state.recognized;
 }
 
 /** Keeps what Taber knows about tabs that the browser gave a new id. */
@@ -197,6 +197,9 @@ function followNewTabIds(): void {
     tabIds: cluster.tabIds.map(currentTabId),
   }));
   (globalThis as any).clusters = clusters;
+  if (recognized) {
+    recognized.looseTabIds = recognized.looseTabIds.map(currentTabId);
+  }
   observer.followTabIds();
 }
 

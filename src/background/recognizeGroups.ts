@@ -2,6 +2,7 @@
 // update, a reload, turning Taber off and a browser restart all do.
 import { isPrivate, log, logGroupName, plural } from './developerLog';
 import type { AppliedGroupStyle, GroupMappingRecord } from './storage';
+import { currentTabId } from './tabIds';
 import type { Cluster } from './types';
 
 /** What the first run after a start needs to know. */
@@ -20,12 +21,18 @@ interface Recognized {
 
 interface OpenGroup {
   group: chrome.tabGroups.TabGroup;
-  members: chrome.tabs.Tab[];
+  members: Awaited<ReturnType<typeof queryTabs>>;
 }
 
 const isLoose = (tab: chrome.tabs.Tab) =>
   (tab.groupId ?? chrome.tabGroups.TAB_GROUP_ID_NONE) ===
   chrome.tabGroups.TAB_GROUP_ID_NONE;
+
+const queryTabs = async () =>
+  (await chrome.tabs.query({})).map((tab) => ({
+    ...tab,
+    id: currentTabId(tab.id!),
+  }));
 
 const listIds = (groups: OpenGroup[]) =>
   groups.map(({ group }) => group.id).join(' and ');
@@ -43,7 +50,7 @@ export async function recognizeGroups(
   sawBrowserStart: boolean
 ): Promise<Recognized> {
   const [tabs, groups] = await Promise.all([
-    chrome.tabs.query({}),
+    queryTabs(),
     chrome.tabGroups.query({}),
   ]);
   const open: OpenGroup[] = groups
@@ -52,7 +59,9 @@ export async function recognizeGroups(
       members: tabs.filter((tab) => tab.groupId === group.id),
     }))
     .filter(({ members }) => members.length > 0 && !members.some(isPrivate));
-  const records = saved.filter(({ name, tabIds }) => name && tabIds.length > 1);
+  const records = saved
+    .filter(({ name, tabIds }) => name && tabIds.length > 1)
+    .map((record) => ({ ...record, tabIds: record.tabIds.map(currentTabId) }));
 
   // Browsers give tabs new ids when they restart, and Firefox can give an old
   // id to another tab. Chrome does not report its start to an extension that it
@@ -62,14 +71,14 @@ export async function recognizeGroups(
     !tabs.some((tab) =>
       records.some(
         ({ tabIds, windowId }) =>
-          tabIds.includes(tab.id!) || windowId === tab.windowId
+          tabIds.includes(tab.id) || windowId === tab.windowId
       )
     );
   const fits = (record: Cluster, { group, members }: OpenGroup) =>
     group.title === record.name &&
     (browserRestarted
       ? group.color === record.color
-      : members.filter(({ id }) => record.tabIds.includes(id!)).length > 1);
+      : members.filter(({ id }) => record.tabIds.includes(id)).length > 1);
   const evidence = browserRestarted
     ? 'the same name and color'
     : 'the same name and at least two of the same tabs';
@@ -80,7 +89,7 @@ export async function recognizeGroups(
     styles: {},
     looseTabIds: tabs
       .filter((tab) => isLoose(tab) && !isPrivate(tab))
-      .map((tab) => tab.id!),
+      .map((tab) => tab.id),
   };
   for (const record of records) {
     const named = open.filter(({ group }) => group.title === record.name);
@@ -110,7 +119,7 @@ export async function recognizeGroups(
         id: record.id,
         name: record.name,
         color: record.color,
-        tabIds: members.map((tab) => tab.id!),
+        tabIds: members.map((tab) => tab.id),
         createdAt: record.createdAt,
         updatedAt: Date.now(),
         windowId: group.windowId,
@@ -139,20 +148,22 @@ export async function keepTabsWhereFound(
   manualAdditions: Map<number, number>,
   manualRemovals: Set<number>
 ): Promise<string[]> {
-  const tabs = await chrome.tabs.query({});
+  const tabs = await queryTabs();
+  const loose = looseTabIds.map(currentTabId);
   const lines: string[] = [];
   for (const { clusterId, groupId } of mappings) {
     const cluster = clusters.find(({ id }) => id === clusterId);
     if (!cluster || !clusterIds.includes(clusterId)) continue;
+    cluster.tabIds = cluster.tabIds.map(currentTabId);
     for (const tab of tabs) {
-      const id = tab.id!;
+      const { id } = tab;
       const belongs = cluster.tabIds.includes(id);
       if (tab.groupId === groupId && !belongs) {
         manualAdditions.set(id, groupId);
         lines.push(
           `Tab ${id} does not match group ${groupId}, but was in it when Taber started, so Taber leaves it there`
         );
-      } else if (belongs && isLoose(tab) && looseTabIds.includes(id)) {
+      } else if (belongs && isLoose(tab) && loose.includes(id)) {
         manualRemovals.add(id);
         // Left in the cluster, it could draw the next related tab to itself.
         cluster.tabIds = cluster.tabIds.filter((member) => member !== id);
