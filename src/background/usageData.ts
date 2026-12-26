@@ -1,6 +1,7 @@
 // Counts how often the user corrects Taber's groups. Off unless the user turns
 // it on, and then the totals stay in this browser: this file never sends them.
 import { reportError } from './developerLog';
+import { currentTabId, followTabIds } from './tabIds';
 import {
   buildReport,
   groupsBucket,
@@ -79,6 +80,18 @@ async function save(): Promise<void> {
   ]);
 }
 
+/** Keeps the groups of tabs that the browser gave a new id. */
+export async function followUsageTabIds(): Promise<void> {
+  followTabIds(moved);
+  session.members = Object.fromEntries(
+    Object.entries(session.members).map(([tabId, groupId]) => [
+      currentTabId(Number(tabId)),
+      groupId,
+    ])
+  );
+  await save();
+}
+
 /** Tabs outside private windows, which must never be counted. */
 async function countableTabs(): Promise<chrome.tabs.Tab[]> {
   return (await chrome.tabs.query({})).filter((tab) => !tab.incognito);
@@ -92,7 +105,7 @@ function membersOf(tabs: chrome.tabs.Tab[]): Record<string, number> {
   return Object.fromEntries(
     tabs
       .filter((tab) => groups.has(tab.groupId))
-      .map((tab) => [String(tab.id), tab.groupId])
+      .map((tab) => [String(currentTabId(tab.id!)), tab.groupId])
   );
 }
 
@@ -108,7 +121,7 @@ async function renamedGroups(): Promise<number[]> {
 }
 
 function countMoves(current: UsageTotals, tabs: chrome.tabs.Tab[]): void {
-  const open = new Set(tabs.map((tab) => String(tab.id)));
+  const open = new Set(tabs.map((tab) => String(currentTabId(tab.id!))));
   const managed = taberGroups();
   const leavers = new Map<number, number>();
 
@@ -242,8 +255,8 @@ export async function setUsageData(enabled: boolean): Promise<void> {
   if (totals) return;
   // Groups changed before now are not corrections made while this was on.
   session = {
-    members: membersOf(await countableTabs()),
     renamedGroups: await renamedGroups(),
+    members: membersOf(await countableTabs()),
   };
   totals = startTotals();
   await save();
@@ -318,6 +331,7 @@ export async function countRun(run: GroupingRun): Promise<void> {
       current.groupingMs = Math.max(current.groupingMs, run.groupingMs);
     }
 
+    followTabIds(run.before);
     const members = membersOf(tabs);
     current.tabs[tabsBucket(tabs.length)] += 1;
     current.groups[groupsBucket(new Set(Object.values(members)).size)] += 1;

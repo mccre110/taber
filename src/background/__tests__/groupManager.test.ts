@@ -474,6 +474,36 @@ describe('Group Manager', () => {
       expect(chrome.tabs.ungroup).toHaveBeenCalledWith([3]);
     });
 
+    describe('when tabs of a group belong to another cluster', () => {
+      const cluster = (id: string, ...tabIds: number[]) =>
+        createCluster(id, tabIds, 'Tabs', 'blue');
+      const groupIds = (...ids: number[]) =>
+        ids.map((id) => mockTabs.get(id)!.groupId);
+
+      beforeEach(async () => {
+        for (const id of [1, 2, 3, 4]) {
+          createMockTab(id, `https://site${id}.example/`, `Tab ${id}`);
+        }
+        await applyGroups([cluster('old', 1, 2, 3, 4)]);
+        expect(new Set(groupIds(1, 2, 3, 4)).size).toBe(1);
+      });
+
+      it.each([
+        ['is gone', []],
+        ['has one tab left', [cluster('old', 4)]],
+        ['keeps other tabs', [cluster('old', 3, 4)]],
+      ])('should keep them grouped if the old one %s', async (_name, rest) => {
+        await applyGroups([cluster('new', 1, 2), ...rest]);
+        const [first, second] = groupIds(1, 2);
+        expect(first).not.toBe(chrome.tabGroups.TAB_GROUP_ID_NONE);
+        expect(second).toBe(first);
+        expect(getGroupMapping()).toContainEqual({
+          clusterId: 'new',
+          groupId: first,
+        });
+      });
+    });
+
     it('should leave a user-made group untouched', async () => {
       createMockTab(1, 'https://github.com/repo1', 'Repo 1', 7);
       createMockTab(2, 'https://github.com/repo2', 'Repo 2', 7);

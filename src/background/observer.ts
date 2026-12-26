@@ -2,6 +2,7 @@
 // Observer module for tracking tab events
 
 import { reportError } from './developerLog';
+import { currentTabId, followTabIds } from './tabIds';
 import {
   TabEvent,
   TabEventType,
@@ -134,6 +135,24 @@ export class TabObserver {
     this.refreshDecayedCounts();
   }
 
+  /** Keeps the history of tabs that the browser gave a new id. */
+  public followTabIds(): void {
+    followTabIds(this.activationHistory.activations);
+    this.decayedSwitches = new Map(
+      Array.from(this.decayedSwitches, ([pair, value]) => {
+        const [a, b] = pair.split('-').map((id) => currentTabId(Number(id)));
+        return [this.createTabPairKey(a, b), value];
+      })
+    );
+    for (const [windowId, tabId] of this.lastActivatedByWindow) {
+      this.lastActivatedByWindow.set(windowId, currentTabId(tabId));
+    }
+    for (const event of this.eventLog) {
+      event.tabId = currentTabId(event.tabId);
+    }
+    this.refreshDecayedCounts();
+  }
+
   /**
    * Clear all event history (useful for testing)
    */
@@ -204,14 +223,12 @@ export class TabObserver {
 
     const commit = () => {
       this.pendingDwell.delete(windowId);
-      if (
-        previousTabId !== undefined &&
-        previousTabId !== tabId &&
-        !this.recentlyClosed.has(previousTabId)
-      ) {
-        this.incrementSwitch(previousTabId, tabId);
+      const to = currentTabId(tabId);
+      const from = previousTabId && currentTabId(previousTabId);
+      if (from !== undefined && from !== to && !this.recentlyClosed.has(from)) {
+        this.incrementSwitch(from, to);
       }
-      this.lastActivatedByWindow.set(windowId, tabId);
+      this.lastActivatedByWindow.set(windowId, to);
     };
 
     if (this.config.switchDwellMs <= 0) {

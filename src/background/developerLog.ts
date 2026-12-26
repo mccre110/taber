@@ -223,6 +223,16 @@ export function tabStates(tab: chrome.tabs.Tab): string[] {
   return states;
 }
 
+/** Logs that the browser gave a tab a new id, as Chrome does to suspend it. */
+export async function logNewTabId(oldId: number, newId: number): Promise<void> {
+  if (!isOn) return;
+  const tab = await chrome.tabs.get(newId).catch(() => undefined);
+  log('tabs', () => ({
+    message: `The browser gave tab ${oldId} a new id: it is now tab ${newId}`,
+    ...(tab && { tabs: [logTab(tab, tabStates(tab).join(', '))] }),
+  }));
+}
+
 const onTabAttached = (
   tabId: number,
   { newWindowId }: chrome.tabs.TabAttachInfo
