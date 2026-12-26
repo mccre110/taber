@@ -33,7 +33,8 @@ export async function waitForChromeWorker(context: BrowserContext) {
 }
 
 export async function launchChromiumWithExtension(
-  userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taber-chrome-'))
+  userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taber-chrome-')),
+  moreArgs: string[] = []
 ): Promise<{
   context: BrowserContext;
   userDataDir: string;
@@ -48,6 +49,7 @@ export async function launchChromiumWithExtension(
       `--disable-extensions-except=${CHROME_EXTENSION}`,
       `--load-extension=${CHROME_EXTENSION}`,
       '--no-sandbox',
+      ...moreArgs,
     ],
   });
   return { context, userDataDir };

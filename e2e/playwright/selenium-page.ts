@@ -88,6 +88,44 @@ export class SeleniumPage {
       .sendKeys(Key.chord(Key.CONTROL, 'v'));
   }
 
+  /** Reloads the add-on, turns it off and on, or installs it over itself. */
+  async restartExtension(how: 'reload' | 'disable' | 'update'): Promise<void> {
+    const url = await this.driver.getCurrentUrl();
+    // Firefox closes the add-on's own pages.
+    await this.driver.switchTo().newWindow('tab');
+    if (how === 'update') {
+      await (this.driver as firefox.Driver).installWebExtension(
+        path.join(process.cwd(), 'dist/firefox'),
+        { permanent: false }
+      );
+    } else {
+      await this.driver.setContext(firefox.Context.CHROME);
+      try {
+        await this.driver.executeAsyncScript(
+          `
+          const [id, how, done] = arguments;
+          const { AddonManager } = ChromeUtils.importESModule(
+            'resource://gre/modules/AddonManager.sys.mjs'
+          );
+          AddonManager.getAddonByID(id)
+            .then(async (addon) => {
+              if (how === 'reload') return addon.reload();
+              await addon.disable();
+              await addon.enable();
+            })
+            .then(done, done);
+          `,
+          GECKO_ID,
+          how
+        );
+      } finally {
+        await this.driver.setContext(firefox.Context.CONTENT);
+      }
+    }
+    await this.driver.get(url);
+    await this.waitForSelector('#root');
+  }
+
   /** Puts the background script to sleep, as Firefox does after a while idle. */
   async stopBackground(): Promise<void> {
     await this.driver.setContext(firefox.Context.CHROME);
