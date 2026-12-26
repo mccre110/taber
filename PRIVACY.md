@@ -1,6 +1,6 @@
 # Taber privacy policy
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 Taber is a browser extension that groups open tabs into named tasks and replaces the new tab page. This policy describes what the extension reads, what it stores, and where that data stays.
 
@@ -51,7 +51,8 @@ Cluster state does not store a separate copy of every tab URL. Group names can c
 - Tab creation times, keyed by tab id
 - Which Chrome group belongs to which cluster
 - The last group title and color Taber applied
-- Tabs you manually added to or removed from a group
+- Tabs you manually added to or removed from a group, and tabs that Taber treats the same way when it finds its earlier groups
+- When Taber finds groups it made before an update, a reload, being turned off, or a browser restart: the cluster ids of those groups, and the tab ids of tabs that were in no group. Taber deletes these the next time it groups your tabs. They never include tabs or groups in private windows
 - Switch counts between pairs of tab ids, and the last active tab in each window
 - Open groups (`openGroups`): the current title, color, tab ids, titles, and URLs of groups that are open, so Taber can save a group if it is closed
 - Title vectors (`taberTitleEmbeddings`): one MiniLM vector per distinct English title and hostname, used to group tabs
