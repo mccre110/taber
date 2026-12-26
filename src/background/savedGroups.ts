@@ -8,6 +8,7 @@ import {
 } from '../lib/saved-groups';
 import { isNewTabUrl } from '../lib/tabs';
 import { errorText, log, reportError } from './developerLog';
+import { currentTabId, withCurrentTabIds } from './tabIds';
 import { groupInWindow } from './groupManager';
 
 const OPEN_GROUPS_KEY = 'openGroups';
@@ -139,7 +140,10 @@ async function captureClosedGroup(groupId: number): Promise<void> {
   const liveIds = new Set((await chrome.tabs.query({})).map((tab) => tab.id));
   await writeOpenGroups(rest);
   // A lone last tab is found in recently closed, so it needs no saved group.
-  if (closed.tabs.length < 2 || closed.tabIds.some((id) => liveIds.has(id))) {
+  if (
+    closed.tabs.length < 2 ||
+    closed.tabIds.some((id) => liveIds.has(currentTabId(id)))
+  ) {
     return;
   }
   await writeSavedGroups(
@@ -177,11 +181,11 @@ export function minimizeGroup(groupId: number): Promise<void> {
     const { [groupId]: _minimized, ...rest } = await readOpenGroups();
     await writeOpenGroups(rest);
 
-    const tabIds = members.map((tab) => tab.id!) as [number, ...number[]];
+    const tabIds = members.map((tab) => tab.id!);
     // Chrome saves its own copy of a group closed with its tabs. Ungrouping
     // first avoids a new copy there each time a group is minimized.
-    await chrome.tabs.ungroup(tabIds);
-    await chrome.tabs.remove(tabIds);
+    await withCurrentTabIds(tabIds, (ids) => chrome.tabs.ungroup(ids));
+    await withCurrentTabIds(tabIds, (ids) => chrome.tabs.remove(ids));
   });
 }
 
@@ -261,6 +265,7 @@ export function watchOpenGroups(): void {
   chrome.tabs.onUpdated?.addListener((_tabId, change) => {
     if (change.url || change.title || change.groupId !== undefined) schedule();
   });
+  chrome.tabs.onReplaced?.addListener(schedule);
   chrome.tabs.onRemoved?.addListener(postpone);
   chrome.tabGroups.onCreated?.addListener(schedule);
   chrome.tabGroups.onUpdated?.addListener(schedule);

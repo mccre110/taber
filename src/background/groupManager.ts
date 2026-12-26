@@ -14,6 +14,7 @@ import {
   windowName,
 } from './developerLog';
 import type { LogLine } from '../lib/developer-log';
+import { currentTabId, withCurrentTabIds } from './tabIds';
 
 /**
  * Maintains mapping between cluster IDs and Chrome tab group IDs
@@ -245,7 +246,9 @@ export function planGroupOperations(input: PlanInput): GroupOperation[] {
     if (tabIds.length < 2) {
       if (mappedGroupId !== undefined) {
         const currentMembers = input.tabs
-          .filter((tab) => tab.groupId === mappedGroupId)
+          .filter(
+            (tab) => tab.groupId === mappedGroupId && !claimedTabs.has(tab.id)
+          )
           .map((tab) => tab.id);
         if (currentMembers.length > 0) {
           operations.push({ type: 'ungroup', tabIds: currentMembers });
@@ -273,10 +276,9 @@ export function planGroupOperations(input: PlanInput): GroupOperation[] {
         (tab) => tab.groupId === mappedGroupId
       );
       const currentIds = new Set(currentMembers.map((tab) => tab.id));
-      const desiredIds = new Set(tabIds);
 
       const toRemove = currentMembers
-        .filter((tab) => !desiredIds.has(tab.id) && !tab.pinned)
+        .filter((tab) => !claimedTabs.has(tab.id) && !tab.pinned)
         .map((tab) => tab.id);
       if (toRemove.length > 0) {
         operations.push({ type: 'ungroup', tabIds: toRemove });
@@ -331,7 +333,12 @@ export function planGroupOperations(input: PlanInput): GroupOperation[] {
       );
       if (!alreadyForgotten) {
         const leftover = input.tabs
-          .filter((tab) => tab.groupId === mapping.groupId && !tab.pinned)
+          .filter(
+            (tab) =>
+              tab.groupId === mapping.groupId &&
+              !claimedTabs.has(tab.id) &&
+              !tab.pinned
+          )
           .map((tab) => tab.id);
         if (leftover.length > 0) {
           operations.push({ type: 'ungroup', tabIds: leftover });
@@ -549,6 +556,9 @@ async function snapshotState(): Promise<BrowserSnapshot> {
     }
   }
 
+  for (const tab of [...tabs, ...chromeTabs]) {
+    if (tab.id !== undefined) tab.id = currentTabId(tab.id);
+  }
   return { chromeTabs, tabs, groups };
 }
 
@@ -563,18 +573,21 @@ export async function groupInWindow(
   groupId?: number
 ): Promise<number> {
   const inWindow = new Set(
-    (await chrome.tabs.query({ windowId })).map((tab) => tab.id)
+    (await chrome.tabs.query({ windowId })).map((tab) => currentTabId(tab.id!))
   );
-  if (!tabIds.every((tabId) => inWindow.has(tabId))) {
+  if (!tabIds.every((tabId) => inWindow.has(currentTabId(tabId)))) {
     throw new Error(`Not every tab is still in window ${windowId}`);
   }
-  const options = { tabIds: tabIds as [number, ...number[]] };
+  const group = (options: Omit<chrome.tabs.GroupOptions, 'tabIds'>) =>
+    withCurrentTabIds(tabIds, (ids) =>
+      chrome.tabs.group({ ...options, tabIds: ids })
+    );
   const createProperties = { windowId };
   if (groupId === undefined) {
-    return chrome.tabs.group({ ...options, createProperties });
+    return group({ createProperties });
   }
   try {
-    return await chrome.tabs.group({ ...options, groupId });
+    return await group({ groupId });
   } catch (error) {
     log(
       'browser',
@@ -586,7 +599,7 @@ export async function groupInWindow(
     // and the other way around, unless it is told which window the group is in.
     // Chrome never accepts both options, so there this fails again.
     try {
-      return await chrome.tabs.group({ ...options, groupId, createProperties });
+      return await group({ groupId, createProperties });
     } catch {
       throw error;
     }
@@ -656,7 +669,9 @@ async function executeOperations(
       if (operation.type === 'ungroup') {
         await flushAdds();
         if (operation.tabIds.length > 0) {
-          await chrome.tabs.ungroup(operation.tabIds);
+          await withCurrentTabIds(operation.tabIds, (ids) =>
+            chrome.tabs.ungroup(ids)
+          );
           logDone(operation, before);
         }
       } else if (operation.type === 'add') {
@@ -733,7 +748,10 @@ export async function planGroups(
 ): Promise<{ operations: GroupOperation[]; before: BrowserSnapshot }> {
   const before = await snapshotState();
   const operations = planGroupOperations({
-    clusters,
+    clusters: clusters.map((cluster) => ({
+      ...cluster,
+      tabIds: cluster.tabIds.map(currentTabId),
+    })),
     tabs: before.tabs,
     groups: before.groups,
     mappings: groupMapping.getAllMappings(),

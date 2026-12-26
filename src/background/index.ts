@@ -56,6 +56,7 @@ import {
   clearUsageData,
   countRun,
   countUsage,
+  followUsageTabIds,
   getUsageData,
   groupsBeforeRun,
   loadUsageData,
@@ -68,6 +69,7 @@ import {
   isDeveloperModeOn,
   loadDeveloperLog,
   log,
+  logNewTabId,
   plural,
   reportError,
   setDeveloperMode,
@@ -83,6 +85,7 @@ import {
   skipReason,
   type PlannedRun,
 } from './developerTools';
+import { currentTabId, followTabIds, recordNewTabId } from './tabIds';
 
 console.log('Background service worker started');
 
@@ -167,9 +170,41 @@ async function restoreSessionState(state: SessionState): Promise<void> {
     manualGroupRemovals.add(tabId);
   }
   observer.importPersistState(state.observer);
+  followNewTabIds();
   lastCycleFingerprint = state.lastCycleFingerprint;
   lastCycleCompletedAt = state.lastCycleCompletedAt;
 }
+
+/** Keeps what Taber knows about tabs that the browser gave a new id. */
+function followNewTabIds(): void {
+  followTabIds(tabCreationTimes);
+  followTabIds(manualGroupAdditions);
+  const removals = [...manualGroupRemovals].map(currentTabId);
+  manualGroupRemovals.clear();
+  removals.forEach((tabId) => manualGroupRemovals.add(tabId));
+  clusters = clusters.map((cluster) => ({
+    ...cluster,
+    tabIds: cluster.tabIds.map(currentTabId),
+  }));
+  (globalThis as any).clusters = clusters;
+  observer.followTabIds();
+}
+
+chrome.tabs.onReplaced?.addListener((newId, oldId) => {
+  wokenBy ??= 'a new tab id';
+  recordNewTabId(oldId, newId);
+  followNewTabIds();
+  stateRestored
+    .then(async () => {
+      void logNewTabId(oldId, newId);
+      await Promise.all([
+        persistSessionState(),
+        clusters.length > 0 && saveClusterState(clusters),
+        followUsageTabIds(),
+      ]);
+    })
+    .catch((error) => reportError('Failed to save a new tab id', error));
+});
 
 function fingerprintContext() {
   return {
@@ -216,7 +251,7 @@ function flushBufferedEvents(): void {
   // first and let the close clean up after it.
   for (const update of tabUpdateBuffer) {
     handleTabUpdated(
-      update.tabId,
+      currentTabId(update.tabId),
       update.changeInfo,
       update.applyingGroupsAtEvent,
       update.incognito
@@ -386,10 +421,14 @@ async function computeSimilaritySnapshot(
   isRun = false
 ): Promise<SimilaritySnapshot> {
   const tabMetadata = await getTabMetadata(isRun);
-  const history = observer.getActivationHistory();
   const startedAt = performance.now();
   const similarityConfig = await similarityConfigForTabs(tabMetadata);
   const titlesDoneAt = performance.now();
+  for (const tab of tabMetadata) tab.id = currentTabId(tab.id);
+  if (similarityConfig.titleEmbeddings) {
+    followTabIds(similarityConfig.titleEmbeddings);
+  }
+  const history = observer.getActivationHistory();
   const matrix = calculateSimilarityMatrix(
     tabMetadata,
     history,
@@ -778,19 +817,22 @@ async function initializeAutoGrouping(): Promise<void> {
       const liveTabs = await chrome.tabs.query({});
       const liveIds = new Set(
         liveTabs
-          .map((tab) => tab.id)
-          .filter((id): id is number => id !== undefined)
+          .filter((tab) => tab.id !== undefined)
+          .map((tab) => currentTabId(tab.id!))
       );
       clusters = savedClusters
         .map((cluster) => ({
           ...cluster,
-          tabIds: cluster.tabIds.filter((tabId) => liveIds.has(tabId)),
+          tabIds: cluster.tabIds
+            .map(currentTabId)
+            .filter((tabId) => liveIds.has(tabId)),
         }))
         .filter((cluster) => cluster.tabIds.length > 0);
       (globalThis as any).clusters = clusters;
       console.log(`Restored ${clusters.length} clusters from storage`);
     }
-    clusters = [...clusters, ...(await readPrivateClusters())];
+    const privateClusters = await readPrivateClusters();
+    clusters = [...clusters, ...privateClusters];
     (globalThis as any).clusters = clusters;
 
     isPaused = currentSettings.autogroupingPaused ?? false;
