@@ -1,6 +1,7 @@
 // Copyright 2024
 // Storage management for cluster state and settings
 
+import { reportError } from './developerLog';
 import { Cluster } from './types';
 import { ObserverPersistState } from './observer';
 
@@ -85,7 +86,7 @@ export async function loadSettings(): Promise<ClusteringSettings> {
       ...result[SETTINGS_KEY],
     });
   } catch (error) {
-    console.error('Failed to load settings:', error);
+    reportError('Failed to load settings', error);
     return { ...DEFAULT_SETTINGS };
   }
 }
@@ -102,7 +103,7 @@ export async function saveSettings(
     await chrome.storage.local.set({ [SETTINGS_KEY]: validatedSettings });
     console.log('Settings saved:', validatedSettings);
   } catch (error) {
-    console.error('Failed to save settings:', error);
+    reportError('Failed to save settings', error);
     throw error;
   }
 }
@@ -140,7 +141,7 @@ export async function loadClusterState(): Promise<Cluster[]> {
     }
     return normal;
   } catch (error) {
-    console.error('Failed to load cluster state:', error);
+    reportError('Failed to load cluster state', error);
     return [];
   }
 }
@@ -181,7 +182,7 @@ export async function saveClusterState(clusters: Cluster[]): Promise<void> {
     await chrome.storage.local.set({ [CLUSTER_STATE_KEY]: normal });
     console.log(`Saved ${normal.length} clusters to storage`);
   } catch (error) {
-    console.error('Failed to save cluster state:', error);
+    reportError('Failed to save cluster state', error);
     throw error;
   }
 }
@@ -208,7 +209,7 @@ export async function loadSessionState(): Promise<SessionState> {
       ...result[SESSION_STATE_KEY],
     };
   } catch (error) {
-    console.error('Failed to load session state:', error);
+    reportError('Failed to load session state', error);
     return { ...EMPTY_SESSION_STATE };
   }
 }
@@ -224,7 +225,7 @@ export async function saveSessionState(state: SessionState): Promise<void> {
     }
     await area.set({ [SESSION_STATE_KEY]: state });
   } catch (error) {
-    console.error('Failed to save session state:', error);
+    reportError('Failed to save session state', error);
   }
 }
 
@@ -236,7 +237,7 @@ export async function clearSessionState(): Promise<void> {
     }
     await area.remove([SESSION_STATE_KEY, 'taberTitleEmbeddings']);
   } catch (error) {
-    console.error('Failed to clear session state:', error);
+    reportError('Failed to clear session state', error);
   }
 }
 
@@ -249,7 +250,7 @@ export async function clearStorage(): Promise<void> {
     await clearSessionState();
     console.log('Storage cleared');
   } catch (error) {
-    console.error('Failed to clear storage:', error);
+    reportError('Failed to clear storage', error);
     throw error;
   }
 }

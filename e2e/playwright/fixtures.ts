@@ -24,7 +24,7 @@ function extensionIdFromUrl(url: string): string | undefined {
   return match?.[1];
 }
 
-async function waitForChromeWorker(context: BrowserContext) {
+export async function waitForChromeWorker(context: BrowserContext) {
   const existing = context.serviceWorkers()[0];
   if (existing) {
     return existing;
@@ -32,7 +32,9 @@ async function waitForChromeWorker(context: BrowserContext) {
   return context.waitForEvent('serviceworker', { timeout: 15000 });
 }
 
-async function launchChromiumWithExtension(): Promise<{
+export async function launchChromiumWithExtension(
+  userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taber-chrome-'))
+): Promise<{
   context: BrowserContext;
   userDataDir: string;
 }> {
@@ -40,7 +42,6 @@ async function launchChromiumWithExtension(): Promise<{
     throw new Error('dist/chrome is missing. Run npm run build first.');
   }
 
-  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taber-chrome-'));
   const context = await chromium.launchPersistentContext(userDataDir, {
     headless: false,
     args: [

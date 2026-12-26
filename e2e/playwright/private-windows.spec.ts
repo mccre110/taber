@@ -1,13 +1,13 @@
 // Private windows in a real browser with the extension allowed in them: their
 // tabs are grouped, but nothing about them reaches storage.local (cross-browser)
-import http from 'http';
-import type { AddressInfo } from 'net';
 import { test, expect } from './fixtures';
 import {
   wait,
   sendMessageToExtension,
   createTab,
   clearExtensionState,
+  openWindow,
+  startTitleServer,
 } from './setup';
 
 type Page = Parameters<typeof sendMessageToExtension>[0];
@@ -16,29 +16,6 @@ const PRIVATE_DATA = /quokka|zanzibar/i;
 
 const storedOnDisk = (page: Page) =>
   page.evaluate(() => chrome.storage.local.get());
-
-const openWindow = (page: Page, urls: string[], incognito: boolean) =>
-  page.evaluate(
-    async ({ urls, incognito }: { urls: string[]; incognito: boolean }) => {
-      const created = await chrome.windows.create({ incognito });
-      const windowId = created!.id!;
-      const tabs = [];
-      for (const url of urls) {
-        tabs.push(await chrome.tabs.create({ windowId, url }));
-      }
-      // Firefox can report a tab as complete while its title is still the URL.
-      for (const [index, { id }] of tabs.entries()) {
-        const title = decodeURIComponent(
-          new URL(urls[index]).pathname.slice(1)
-        );
-        while ((await chrome.tabs.get(id!)).title !== title) {
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-      }
-      return { windowId, tabIds: tabs.map((tab) => tab.id!) };
-    },
-    { urls, incognito }
-  );
 
 const openPrivateWindow = (page: Page, urls: string[]) =>
   openWindow(page, urls, true);
@@ -52,17 +29,12 @@ const groupsIn = (page: Page, windowId: number) =>
 test.describe('Private windows E2E', () => {
   test.use({ allowPrivate: true });
 
-  let server: http.Server;
+  let server: Awaited<ReturnType<typeof startTitleServer>>;
   let site: string;
 
   test.beforeAll(async () => {
-    server = http.createServer((request, response) => {
-      const title = decodeURIComponent(request.url!.slice(1));
-      response.setHeader('Content-Type', 'text/html');
-      response.end(`<title>${title}</title>`);
-    });
-    await new Promise<void>((resolve) => server.listen(0, resolve));
-    site = `http://localhost:${(server.address() as AddressInfo).port}`;
+    server = await startTitleServer();
+    ({ site } = server);
   });
 
   test.afterAll(() => {

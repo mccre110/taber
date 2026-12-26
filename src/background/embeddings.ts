@@ -2,6 +2,7 @@
 
 import { parseUrl, stripSiteSuffix } from './utils/keywords';
 import type { TabMetadata } from './types';
+import { log, plural, reportError } from './developerLog';
 import { embedTextsOffscreen } from './embeddingHost';
 import { MINILM_MODEL_ID } from '../shared/minilm';
 import {
@@ -133,7 +134,7 @@ async function loadCache(): Promise<void> {
       }
     }
   } catch (error) {
-    console.error('Failed to load title embedding cache:', error);
+    reportError('Failed to load title embedding cache', error);
   }
 }
 
@@ -149,9 +150,11 @@ async function saveCache(): Promise<void> {
     }
     await area.set({ [EMBEDDING_CACHE_KEY]: stored });
   } catch (error) {
-    console.error('Failed to save title embedding cache:', error);
+    reportError('Failed to save title embedding cache', error);
   }
 }
+
+export const rememberedTitles = () => memoryCache.size;
 
 export async function clearEmbeddingCache(): Promise<void> {
   memoryCache.clear();
@@ -163,7 +166,7 @@ export async function clearEmbeddingCache(): Promise<void> {
     }
     await area.remove(EMBEDDING_CACHE_KEY);
   } catch (error) {
-    console.error('Failed to clear title embedding cache:', error);
+    reportError('Failed to clear title embedding cache', error);
   }
 }
 
@@ -184,6 +187,8 @@ export async function embedTabs(tabs: TabMetadata[]): Promise<TitleEmbeddings> {
   const byTab: TitleEmbeddings = new Map();
   await loadCache();
   let cacheChanged = false;
+  let computed = 0;
+  const startedAt = performance.now();
 
   if (tabs.length === 0) {
     cacheChanged = pruneEmbeddingCacheInMemory([]);
@@ -216,6 +221,7 @@ export async function embedTabs(tabs: TabMetadata[]): Promise<TitleEmbeddings> {
       const vectors = await embed(batch.map(([, text]) => text));
       batch.forEach(([key], index) => memoryCache.set(key, vectors[index]));
       cacheChanged = true;
+      computed += batch.length;
       if (start + EMBED_BATCH_SIZE < entries.length) {
         await saveCache();
       }
@@ -228,6 +234,11 @@ export async function embedTabs(tabs: TabMetadata[]): Promise<TitleEmbeddings> {
       byTab.set(tab.id, vector);
     }
   }
+
+  log('titles', () => {
+    const ms = Math.round(performance.now() - startedAt);
+    return `Title model: ${plural(computed, 'new title')} in ${ms} ms. Vectors ready for ${byTab.size} of ${plural(tabs.length, 'tab')}`;
+  });
 
   if (pruneEmbeddingCacheInMemory(tabs)) {
     cacheChanged = true;

@@ -3,6 +3,17 @@
 
 import { Cluster } from './types';
 import { AppliedGroupStyle, GroupMappingRecord } from './storage';
+import {
+  errorText,
+  isDeveloperModeOn,
+  log,
+  logGroupName,
+  logTab,
+  plural,
+  reportError,
+  windowName,
+} from './developerLog';
+import type { LogLine } from '../lib/developer-log';
 
 /**
  * Maintains mapping between cluster IDs and Chrome tab group IDs
@@ -348,10 +359,138 @@ export function planGroupOperations(input: PlanInput): GroupOperation[] {
   return operations;
 }
 
-async function snapshotState(): Promise<{
+interface BrowserSnapshot {
+  chromeTabs: chrome.tabs.Tab[];
   tabs: TabSnapshot[];
   groups: GroupSnapshot[];
-}> {
+}
+
+function logExistingName(
+  { id, title }: GroupSnapshot,
+  members: chrome.tabs.Tab[]
+): { groupName?: string } {
+  const last = lastAppliedStyles.get(id);
+  return logGroupName(title, members, !!last && last.title !== title);
+}
+
+/** Says what an operation does, for the developer log and the preview. */
+export function describeOperation(
+  operation: GroupOperation,
+  { chromeTabs, groups }: BrowserSnapshot
+): LogLine {
+  const pick = (ids: number[]) =>
+    chromeTabs.filter((tab) => ids.includes(tab.id!));
+  const existing = (groupId: number | undefined) => {
+    const group = groups.find((entry) => entry.id === groupId);
+    const members = chromeTabs.filter((tab) => tab.groupId === groupId);
+    return {
+      exists: group !== undefined,
+      members,
+      name: group ? logExistingName(group, members) : {},
+      place: group ? ` in ${windowName(group.windowId, members)}` : '',
+    };
+  };
+
+  switch (operation.type) {
+    case 'create': {
+      const tabs = pick(operation.tabIds);
+      return {
+        message: `Create a group {name} in ${windowName(operation.windowId, tabs)} with ${plural(operation.tabIds.length, 'tab')}`,
+        ...logGroupName(operation.title, tabs),
+        tabs: tabs.map((tab) => logTab(tab)),
+      };
+    }
+    case 'add': {
+      const { name, place } = existing(operation.groupId);
+      return {
+        message: `Add tab ${operation.tabId} to group ${operation.groupId} {name}${place}`,
+        ...name,
+        tabs: pick([operation.tabId]).map((tab) => logTab(tab)),
+      };
+    }
+    case 'ungroup': {
+      const tabs = pick(operation.tabIds);
+      const from = [...new Set(tabs.map((tab) => tab.groupId))].join(', ');
+      return {
+        message: `Take ${plural(tabs.length, 'tab')} out of group ${from}`,
+        tabs: tabs.map((tab) => logTab(tab)),
+      };
+    }
+    case 'update': {
+      const { members, name, place } = existing(operation.groupId);
+      const group = `group ${operation.groupId}`;
+      const color = operation.color ? `color ${operation.color}` : '';
+      return operation.title === undefined
+        ? { message: `Give ${group} {name}${place} the ${color}`, ...name }
+        : {
+            message: `Name ${group}${place} {name}${color && ` and give it the ${color}`}`,
+            ...logGroupName(operation.title, members),
+          };
+    }
+    case 'forget': {
+      const { exists, name, place } = existing(operation.groupId);
+      return {
+        message: exists
+          ? `Remove group ${operation.groupId} {name}${place}: fewer than two of its tabs still belong together`
+          : `Forget group ${operation.groupId}: it is no longer open`,
+        ...name,
+      };
+    }
+  }
+}
+
+function logDone(operation: GroupOperation, before: BrowserSnapshot): void {
+  log('groups', () => {
+    const line = describeOperation(operation, before);
+    return { ...line, message: `Done: ${line.message}` };
+  });
+}
+
+/** Logs the groups that Taber already had and still uses. */
+function logReusedGroups(
+  operations: GroupOperation[],
+  { chromeTabs, groups }: BrowserSnapshot
+): void {
+  const forgotten = new Set(
+    operations.map((entry) => entry.type === 'forget' && entry.groupId)
+  );
+  for (const { groupId } of groupMapping.getAllMappings()) {
+    const group = groups.find((entry) => entry.id === groupId);
+    if (!group || forgotten.has(groupId)) continue;
+    log('groups', () => {
+      const members = chromeTabs.filter((tab) => tab.groupId === groupId);
+      return {
+        message: `Reuse group ${groupId} {name} in ${windowName(group.windowId, members)}, which has ${plural(members.length, 'tab')}`,
+        ...logExistingName(group, members),
+      };
+    });
+  }
+}
+
+/** Taber must never move a tab to another window, so say so if one moved. */
+async function logWindowChanges(before: chrome.tabs.Tab[]): Promise<void> {
+  try {
+    const windows = new Map(before.map((tab) => [tab.id, tab.windowId]));
+    const moved = (await chrome.tabs.query({})).filter(
+      (tab) => (windows.get(tab.id) ?? tab.windowId) !== tab.windowId
+    );
+    if (moved.length === 0) return;
+    log(
+      'tabs',
+      () => ({
+        message: `${plural(moved.length, 'tab')} changed window while Taber was changing groups`,
+        tabs: moved.map((tab) =>
+          logTab(tab, `was in window ${windows.get(tab.id)}`)
+        ),
+      }),
+      'warning'
+    );
+  } catch (error) {
+    reportError('Failed to check the windows of tabs', error);
+  }
+}
+
+async function snapshotState(): Promise<BrowserSnapshot> {
   const chromeTabs = await chrome.tabs.query({});
   const tabs: TabSnapshot[] = [];
   for (const tab of chromeTabs) {
@@ -377,7 +516,7 @@ async function snapshotState(): Promise<{
         });
       }
     } catch (error) {
-      console.error('Error querying tab groups:', error);
+      reportError('Error querying tab groups', error);
     }
   }
 
@@ -410,7 +549,7 @@ async function snapshotState(): Promise<{
     }
   }
 
-  return { tabs, groups };
+  return { chromeTabs, tabs, groups };
 }
 
 /**
@@ -437,6 +576,12 @@ export async function groupInWindow(
   try {
     return await chrome.tabs.group({ ...options, groupId });
   } catch (error) {
+    log(
+      'browser',
+      () =>
+        `The browser refused to add tabs to group ${groupId} in window ${windowId}, so Taber tries again with the window: ${errorText(error)}`,
+      'warning'
+    );
     // Firefox refuses to add private tabs while a normal window is in front,
     // and the other way around, unless it is told which window the group is in.
     // Chrome never accepts both options, so there this fails again.
@@ -454,16 +599,24 @@ export async function groupInWindow(
  */
 async function groupTabsIntoExisting(
   groupId: number,
-  tabIds: number[]
+  tabIds: number[],
+  before: BrowserSnapshot
 ): Promise<void> {
   const add = async (ids: number[]) => {
     const { windowId } = await chrome.tabGroups.get(groupId);
     await groupInWindow(ids, windowId, groupId);
+    for (const tabId of ids) logDone({ type: 'add', groupId, tabId }, before);
   };
   try {
     await add(tabIds);
   } catch (error) {
     console.warn('Could not add all tabs at once, adding one by one:', error);
+    log(
+      'browser',
+      () =>
+        `Could not add ${plural(tabIds.length, 'tab')} to group ${groupId} at once, so Taber adds them one by one: ${errorText(error)}`,
+      'warning'
+    );
     for (const tabId of tabIds) {
       try {
         await add([tabId]);
@@ -474,17 +627,26 @@ async function groupTabsIntoExisting(
           groupId,
           singleError
         );
+        log(
+          'browser',
+          () =>
+            `Failed to add tab ${tabId} to group ${groupId}: ${errorText(singleError)}`,
+          'error'
+        );
       }
     }
   }
 }
 
-async function executeOperations(operations: GroupOperation[]): Promise<void> {
+async function executeOperations(
+  operations: GroupOperation[],
+  before: BrowserSnapshot
+): Promise<void> {
   const pendingAdds = new Map<number, number[]>();
 
   const flushAdds = async () => {
     for (const [groupId, tabIds] of pendingAdds.entries()) {
-      await groupTabsIntoExisting(groupId, tabIds);
+      await groupTabsIntoExisting(groupId, tabIds, before);
     }
     pendingAdds.clear();
   };
@@ -495,6 +657,7 @@ async function executeOperations(operations: GroupOperation[]): Promise<void> {
         await flushAdds();
         if (operation.tabIds.length > 0) {
           await chrome.tabs.ungroup(operation.tabIds);
+          logDone(operation, before);
         }
       } else if (operation.type === 'add') {
         const list = pendingAdds.get(operation.groupId) ?? [];
@@ -511,6 +674,13 @@ async function executeOperations(operations: GroupOperation[]): Promise<void> {
           color: operation.color,
         });
         groupMapping.set(operation.clusterId, groupId);
+        log('groups', () => {
+          const line = describeOperation(operation, before);
+          return {
+            ...line,
+            message: `Done: ${line.message}. It is group ${groupId}`,
+          };
+        });
         lastAppliedStyles.set(groupId, {
           title: operation.title,
           color: operation.color,
@@ -527,6 +697,7 @@ async function executeOperations(operations: GroupOperation[]): Promise<void> {
             title: operation.title ?? previous?.title ?? '',
             color: operation.color ?? previous?.color ?? 'grey',
           });
+          logDone(operation, before);
         }
       } else if (operation.type === 'forget') {
         await flushAdds();
@@ -534,12 +705,43 @@ async function executeOperations(operations: GroupOperation[]): Promise<void> {
         if (operation.groupId !== undefined) {
           lastAppliedStyles.delete(operation.groupId);
         }
+        logDone(operation, before);
       }
     } catch (error) {
       console.error('Error executing group operation:', operation, error);
+      log(
+        'browser',
+        () => {
+          const line = describeOperation(operation, before);
+          return {
+            ...line,
+            message: `Failed: ${line.message}. ${errorText(error)}`,
+          };
+        },
+        'error'
+      );
     }
   }
   await flushAdds();
+}
+
+/** Works out the changes for these clusters without making any. */
+export async function planGroups(
+  clusters: Cluster[],
+  manualAdditions: Map<number, number>,
+  manualRemovals: Set<number>
+): Promise<{ operations: GroupOperation[]; before: BrowserSnapshot }> {
+  const before = await snapshotState();
+  const operations = planGroupOperations({
+    clusters,
+    tabs: before.tabs,
+    groups: before.groups,
+    mappings: groupMapping.getAllMappings(),
+    lastApplied: getLastAppliedStyles(),
+    manualAdditions,
+    manualRemovals,
+  });
+  return { operations, before };
 }
 
 /**
@@ -557,23 +759,16 @@ export async function applyGroups(
       ? manualGroupRemovals
       : new Set(manualGroupRemovals ? manualGroupRemovals.keys() : []);
 
-  const { tabs, groups } = await snapshotState();
-  const operations = planGroupOperations({
+  const { operations, before } = await planGroups(
     clusters,
-    tabs,
-    groups,
-    mappings: groupMapping.getAllMappings(),
-    lastApplied: Object.fromEntries(
-      Array.from(lastAppliedStyles.entries()).map(([groupId, style]) => [
-        String(groupId),
-        style,
-      ])
-    ),
-    manualAdditions: manualGroupAdditions || new Map(),
-    manualRemovals: removals,
-  });
-
-  await executeOperations(operations);
+    manualGroupAdditions || new Map(),
+    removals
+  );
+  if (isDeveloperModeOn()) logReusedGroups(operations, before);
+  await executeOperations(operations, before);
+  if (isDeveloperModeOn() && operations.length > 0) {
+    await logWindowChanges(before.chromeTabs);
+  }
   await cleanupStaleMappings();
 }
 
@@ -591,10 +786,20 @@ async function cleanupStaleMappings(): Promise<void> {
       'Skipping stale mapping cleanup; tabGroups.query failed:',
       error
     );
+    log(
+      'browser',
+      () => `Could not list the groups: ${errorText(error)}`,
+      'warning'
+    );
     return;
   }
   for (const { groupId } of mappings) {
     if (!liveGroupIds.has(groupId)) {
+      log(
+        'groups',
+        () => `Forgot group ${groupId}: it is no longer open`,
+        'warning'
+      );
       groupMapping.deleteByGroupId(groupId);
       lastAppliedStyles.delete(groupId);
     }
@@ -620,6 +825,11 @@ export async function ungroupAll(): Promise<void> {
     await chrome.tabs.ungroup(groupedTabIds);
     console.log(`Ungrouped ${groupedTabIds.length} tabs`);
   }
+  log(
+    'groups',
+    () =>
+      `Ungroup all: took ${plural(groupedTabIds.length, 'tab')} out of groups`
+  );
 
   groupMapping.clear();
   lastAppliedStyles.clear();

@@ -1,6 +1,7 @@
 // Copyright 2024
 // Observer module for tracking tab events
 
+import { reportError } from './developerLog';
 import {
   TabEvent,
   TabEventType,
@@ -322,7 +323,7 @@ export class TabObserver {
       try {
         listener(event);
       } catch (error) {
-        console.error('Error in event listener:', error);
+        reportError('Error in event listener', error);
       }
     });
   }

@@ -83,10 +83,14 @@ chrome.runtime.onMessage.addListener(
     void (async () => {
       try {
         scheduleIdleClose();
+        const startedAt = extractorPromise ? null : performance.now();
         const embed = await loadExtractor();
+        const loadMs =
+          startedAt === null ? undefined : performance.now() - startedAt;
         const vectors = await embed(message.texts);
         sendResponse({
           vectors: vectors.map((vector) => float32ArrayToBase64(vector)),
+          loadMs,
         });
         scheduleIdleClose();
       } catch (error) {

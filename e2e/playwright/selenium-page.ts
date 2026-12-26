@@ -1,4 +1,4 @@
-import { Builder, WebDriver } from 'selenium-webdriver';
+import { Builder, By, Key, WebDriver } from 'selenium-webdriver';
 import firefox from 'selenium-webdriver/firefox.js';
 import fs from 'fs';
 import os from 'os';
@@ -57,6 +57,37 @@ export class SeleniumPage {
     return payload.value;
   }
 
+  async goto(url: string): Promise<void> {
+    await this.driver.get(url);
+  }
+
+  /** A real click, unlike element.click(), so that it may use the clipboard. */
+  async click(name: string): Promise<void> {
+    const start = Date.now();
+    while (Date.now() - start < 15000) {
+      for (const element of await this.driver.findElements(
+        By.css('button, [role="switch"]')
+      )) {
+        if (
+          (await element.getAccessibleName()) === name &&
+          (await element.isEnabled())
+        ) {
+          await element.click();
+          return;
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    throw new Error(`No button or switch is named ${name}`);
+  }
+
+  async paste(): Promise<void> {
+    await this.driver
+      .switchTo()
+      .activeElement()
+      .sendKeys(Key.chord(Key.CONTROL, 'v'));
+  }
+
   /** Puts the background script to sleep, as Firefox does after a while idle. */
   async stopBackground(): Promise<void> {
     await this.driver.setContext(firefox.Context.CHROME);
@@ -107,7 +138,8 @@ function readAddonUuid(profileDir: string, geckoId: string): string {
 }
 
 export async function launchFirefoxSession(
-  allowPrivateBrowsing = false
+  allowPrivateBrowsing = false,
+  profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taber-firefox-'))
 ): Promise<FirefoxSession> {
   const extensionDir = path.join(process.cwd(), 'dist/firefox');
   if (!fs.existsSync(path.join(extensionDir, 'manifest.json'))) {
@@ -116,12 +148,18 @@ export async function launchFirefoxSession(
     );
   }
 
-  const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taber-firefox-'));
   const options = new firefox.Options();
   options.setBinary(firefoxBinary());
   options.addArguments('-profile', profileDir);
   options.setPreference('xpinstall.signatures.required', false);
   options.setPreference('extensions.autoDisableScopes', 0);
+  // Closing Firefox uninstalls a temporary add-on. This keeps its
+  // storage.local for the next session, as a normal install does.
+  options.setPreference(
+    'extensions.webextensions.keepStorageOnUninstall',
+    true
+  );
+  options.setPreference('extensions.webextensions.keepUuidOnUninstall', true);
 
   // Firefox 153+ blocks WebDriver navigation to moz-extension:// pages unless
   // system access is enabled. Playwright 1.66 ships Firefox 162, which needs

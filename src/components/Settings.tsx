@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Slider } from '@/components/ui/slider';
+import { DeveloperMode } from './developer/DeveloperMode';
 import { UsageData } from './UsageData';
 
 interface SettingsProps {
@@ -190,6 +191,7 @@ export const Settings: React.FC<SettingsProps> = ({ onClose, open = true }) => {
             onChange={setIntervalSeconds}
           />
           <UsageData />
+          <DeveloperMode />
           {saveFailed && (
             <Alert variant="destructive">
               <AlertDescription>
