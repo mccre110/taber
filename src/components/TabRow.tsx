@@ -1,5 +1,6 @@
 import React from 'react';
 import { X } from 'lucide-react';
+import { DragHandle } from './DragHandle';
 import { TabFavicon } from './TabFavicon';
 import { Button } from '@/components/ui/button';
 import { dropAttr, dropHighlight, useTabMove } from '@/hooks/useTabMove';
@@ -24,6 +25,10 @@ export const TabRow: React.FC<TabRowProps> = React.memo(function TabRow({
       : null;
   const after =
     tab.id !== undefined ? { kind: 'after-tab' as const, tabId: tab.id } : null;
+  const grabbed =
+    move.draggingMoved &&
+    move.dragging?.kind === 'tab' &&
+    move.dragging.id === tab.id;
 
   return (
     <li
@@ -31,6 +36,7 @@ export const TabRow: React.FC<TabRowProps> = React.memo(function TabRow({
       className={cn(
         'group/tab hover:bg-muted/60 flex items-center rounded-lg pr-1',
         tab.active && 'bg-muted',
+        grabbed && 'cursor-grabbing opacity-50',
         before &&
           dropHighlight(
             move.isDropTab(before) || (after !== null && move.isDropTab(after))
@@ -42,9 +48,10 @@ export const TabRow: React.FC<TabRowProps> = React.memo(function TabRow({
       }}
       onDragStart={(event) => event.preventDefault()}
     >
+      <DragHandle className="pl-1" />
       <button
         type="button"
-        className="focus-visible:ring-ring/50 flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1.5 pl-2 text-left outline-none focus-visible:ring-3"
+        className="focus-visible:ring-ring/50 flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1.5 pl-1 text-left outline-none focus-visible:ring-3"
         aria-current={tab.active ? 'true' : undefined}
         aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
         title={tab.url ? `${title}\n${tab.url}` : title}

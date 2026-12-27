@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { GroupColor } from './GroupColor';
 import { GroupRename } from './GroupRename';
 import { TabRow } from './TabRow';
 import {
@@ -115,9 +116,14 @@ export const TabSection: React.FC<TabSectionProps> = ({
   return (
     <Collapsible open={open || forceOpen} onOpenChange={setOpen}>
       {groupId !== undefined ? (
-        <GroupRename groupId={groupId} title={title}>
-          {header}
-        </GroupRename>
+        <div className="flex items-center gap-0.5">
+          {color && (
+            <GroupColor groupId={groupId} title={title} color={color} />
+          )}
+          <GroupRename groupId={groupId} title={title}>
+            {header}
+          </GroupRename>
+        </div>
       ) : (
         header
       )}

@@ -1,6 +1,7 @@
 // Copyright 2024
 // Main background service worker entry point
 
+import { isGroupColor } from '../lib/group-colors';
 import { getObserver } from './observer';
 import { TabEvent, TabMetadata, SimilarityScore, Cluster } from './types';
 import {
@@ -27,6 +28,7 @@ import {
   getLastAppliedStyles,
   loadLastAppliedStyles,
   readPrivateClusters,
+  rememberAppliedColor,
 } from './groupManager';
 import {
   keepTabsWhereFound,
@@ -1462,6 +1464,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     });
   }
 
+  if (message.action === 'recolorGroup') {
+    return respond(async () => {
+      await recolorGroup(message.groupId, message.color);
+      sendResponse({ success: true });
+    });
+  }
+
   if (message.action === 'getPauseState') {
     return respond(() => {
       sendResponse({ isPaused });
@@ -1542,6 +1551,36 @@ async function renameGroup(groupId: unknown, title: unknown): Promise<void> {
   // saveClusterState leaves out private windows, so their names stay in memory.
   await saveClusterState(clusters);
   log('groups', () => `Renamed group ${groupId}`);
+}
+
+async function recolorGroup(groupId: unknown, color: unknown): Promise<void> {
+  if (typeof groupId !== 'number' || !Number.isInteger(groupId)) {
+    throw new Error('Missing group');
+  }
+  if (!isGroupColor(color)) {
+    throw new Error('Unknown group color');
+  }
+
+  const group = await chrome.tabGroups.get(groupId);
+  await chrome.tabGroups.update(groupId, { color });
+  rememberAppliedColor(groupId, color, group.title || '');
+
+  const clusterId = getGroupMapping().find(
+    (mapping) => mapping.groupId === groupId
+  )?.clusterId;
+  if (!clusterId) {
+    return;
+  }
+
+  const now = Date.now();
+  clusters = clusters.map((cluster) =>
+    cluster.id === clusterId
+      ? { ...cluster, color, userColored: true, updatedAt: now }
+      : cluster
+  );
+  // saveClusterState leaves out private windows, so their colors stay in memory.
+  await saveClusterState(clusters);
+  log('groups', () => `Recolored group ${groupId}`);
 }
 
 if (chrome.commands?.onCommand) {

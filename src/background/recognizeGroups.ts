@@ -124,6 +124,7 @@ export async function recognizeGroups(
         updatedAt: Date.now(),
         windowId: group.windowId,
         userNamed: record.userNamed,
+        userColored: record.userColored,
         incognito: false,
       });
       result.mappings.push({ clusterId: record.id, groupId: group.id });

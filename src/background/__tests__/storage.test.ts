@@ -338,7 +338,7 @@ describe('storage module', () => {
       expect(mockStorage['clusterState']).toEqual([]);
     });
 
-    it('saves when windowId or userNamed changes', async () => {
+    it('saves when windowId, userNamed, or userColored changes', async () => {
       const base: Cluster = {
         id: 'cluster-1',
         tabIds: [1, 2],
@@ -358,6 +358,18 @@ describe('storage module', () => {
       await saveClusterState([{ ...base, windowId: 2, userNamed: true }]);
       expect(mockStorage['clusterState']).toEqual([
         { ...base, windowId: 2, userNamed: true },
+      ]);
+
+      await saveClusterState([
+        { ...base, windowId: 2, userNamed: true, userColored: true },
+      ]);
+      expect(mockStorage['clusterState']).toEqual([
+        {
+          ...base,
+          windowId: 2,
+          userNamed: true,
+          userColored: true,
+        },
       ]);
     });
 

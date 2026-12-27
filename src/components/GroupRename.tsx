@@ -93,7 +93,17 @@ export const GroupRename: React.FC<GroupRenameProps> = ({
 
   return (
     <div className={cn('flex min-w-0 flex-1 items-center gap-0.5', className)}>
-      <div className="min-w-0 flex-1">{children}</div>
+      <div
+        className="min-w-0 flex-1"
+        onDoubleClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          setValue(title);
+          setEditing(true);
+        }}
+      >
+        {children}
+      </div>
       <Button
         type="button"
         variant="ghost"
