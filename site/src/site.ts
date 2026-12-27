@@ -18,13 +18,13 @@ export interface ReleasePackages {
 
 /** Shown until the GitHub releases lookup finishes, and if that lookup fails. */
 export const FALLBACK_RELEASE: ReleasePackages = {
-  tag: "v1.0.0-beta.1",
-  url: `${REPO_URL}/releases/tag/v1.0.0-beta.1`,
-  prerelease: true,
-  chromeZipName: "taber-chrome-1.0.0-beta.1.zip",
-  chromeZipUrl: `${REPO_URL}/releases/download/v1.0.0-beta.1/taber-chrome-1.0.0-beta.1.zip`,
-  firefoxXpiName: "taber-firefox-1.0.0-beta.1.xpi",
-  firefoxXpiUrl: `${REPO_URL}/releases/download/v1.0.0-beta.1/taber-firefox-1.0.0-beta.1.xpi`,
+  tag: "v1.0.2",
+  url: `${REPO_URL}/releases/tag/v1.0.2`,
+  prerelease: false,
+  chromeZipName: "taber-chrome-1.0.2.zip",
+  chromeZipUrl: `${REPO_URL}/releases/download/v1.0.2/taber-chrome-1.0.2.zip`,
+  firefoxXpiName: "taber-firefox-1.0.2.xpi",
+  firefoxXpiUrl: `${REPO_URL}/releases/download/v1.0.2/taber-firefox-1.0.2.xpi`,
 }
 
 export interface Media {
