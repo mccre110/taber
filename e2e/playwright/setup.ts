@@ -66,7 +66,7 @@ export async function createTab(
   return tabId;
 }
 
-/** Serves a page for every path, with the path as its title. */
+/** Serves a page for every path, titled by `?title=` or else by the path. */
 export async function startTitleServer(): Promise<{
   site: string;
   /** Titles of the pages that were loaded, in order. */
@@ -75,14 +75,19 @@ export async function startTitleServer(): Promise<{
 }> {
   const loaded: string[] = [];
   const server = http.createServer((request, response) => {
-    const { pathname } = new URL(request.url!, 'http://localhost');
+    const { pathname, searchParams } = new URL(
+      request.url!,
+      'http://localhost'
+    );
+    const title =
+      searchParams.get('title') ?? decodeURIComponent(pathname.slice(1));
     if (pathname !== '/favicon.ico') {
-      loaded.push(decodeURIComponent(pathname.slice(1)));
+      loaded.push(title);
     }
     response.setHeader('Content-Type', 'text/html');
     // A cached page would load without being counted in `loaded`.
     response.setHeader('Cache-Control', 'no-store');
-    response.end(`<title>${decodeURIComponent(pathname.slice(1))}</title>`);
+    response.end(`<meta charset="utf-8"><title>${title}</title>`);
   });
   await new Promise<void>((resolve) => server.listen(0, resolve));
   const { port } = server.address() as AddressInfo;
@@ -93,7 +98,7 @@ export async function startTitleServer(): Promise<{
   };
 }
 
-/** Opens a window, and waits until each page has the title in its path. */
+/** Opens a window, and waits until each page has the title in its address. */
 export const openWindow = (
   page: ExtensionPage,
   urls: string[],
@@ -109,9 +114,9 @@ export const openWindow = (
       }
       // Firefox can report a tab as complete while its title is still the URL.
       for (const [index, { id }] of tabs.entries()) {
-        const title = decodeURIComponent(
-          new URL(urls[index]).pathname.slice(1)
-        );
+        const { pathname, searchParams } = new URL(urls[index]);
+        const title =
+          searchParams.get('title') ?? decodeURIComponent(pathname.slice(1));
         while ((await chrome.tabs.get(id!)).title !== title) {
           await new Promise((resolve) => setTimeout(resolve, 100));
         }

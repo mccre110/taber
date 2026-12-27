@@ -26,9 +26,17 @@ export const PARAMS: Record<string, Param> = {
     constant: 'embeddings.MINILM_HOST_MU',
     values: [0, 0.04, 0.078, 0.12, 0.16, 0.2],
   },
+  'project-weight': {
+    constant: 'embeddings.MINILM_SIMILARITY_CONFIG.projectWeight',
+    values: [0, 0.3, 0.4, 0.5, 0.6],
+  },
+  'project-hint': {
+    constant: 'projects.HINT_SCORE',
+    values: [0.4, 0.5, 0.6, 0.7],
+  },
   'same-site': {
     constant: 'similarity.SAME_SITE_SCORE',
-    values: [0.3, 0.5, 0.7, 0.9],
+    values: [0.3, 0.45, 0.5, 0.7, 0.9],
   },
   'shared-path': {
     constant: 'similarity.SHARED_PATH_SCORE',

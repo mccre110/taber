@@ -55,11 +55,20 @@ Each pair of tabs gets a weighted score:
 | Site | 0.20 | Same host, shared URL path, or related subdomains |
 | Switching | 0.10 | How often you flip between the two tabs |
 
+When both tabs show which project they belong to, that decides half the score and the signals above share the other half. Taber finds projects in the titles and addresses of the tabs in one window, without a list of sites:
+
+- An address and its title that both spell out `owner/name` show a repo.
+- A ticket key such as `BIL-142` in both shows a ticket and its team.
+- A repo and a team are one project if the repo's tabs mention that team's keys, or if the key is short for the repo's name.
+- Other tabs, such as docs or a local server, join by naming the repo or a ticket.
+
+Tickets that nothing links to a repo are only compared by title, site and switching, so they often get a group of their own.
+
 Title vectors come from MiniLM L6 (`Xenova/all-MiniLM-L6-v2`), which runs in a hidden extension page on your device (Chrome `offscreen`, Firefox background iframe). The model reads **English titles**. Taber keeps one vector per title and hostname for the browser session, and drops a vector when no open tab still uses it. If the model cannot load, grouping falls back to keyword overlap.
 
 Default match threshold is **0.325**. Higher values keep groups smaller and stricter. Settings let you pick a threshold from 0.3 to 0.6, and a check interval from 30 to 300 seconds. Defaults: auto-grouping on, interval 60 seconds.
 
-Group names use title keywords shared by every tab in the cluster (up to three words). If those tabs only share a site name, the group is named after the site.
+A group with tabs from several sites is named after their project if they show one. Other groups use title keywords shared by every tab in the group (up to three words). If those tabs only share a site name, the group is named after its project or else the site.
 
 Everything stays local. See [Privacy](#privacy).
 

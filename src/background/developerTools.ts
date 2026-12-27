@@ -20,6 +20,7 @@ import {
   getGroupMapping,
   planGroups,
 } from './groupManager';
+import { findProjects } from './projects';
 import {
   explainSimilarity,
   pairKey,
@@ -211,12 +212,10 @@ export async function compareTabs(
     );
   }
 
-  const { score, signals } = explainSimilarity(
-    first,
-    second,
-    run.history,
-    run.similarityConfig
-  );
+  const { score, signals } = explainSimilarity(first, second, run.history, {
+    ...run.similarityConfig,
+    projects: findProjects(run.tabs),
+  });
   const together = applyOverrides(
     run.clusters,
     getGroupMapping(),

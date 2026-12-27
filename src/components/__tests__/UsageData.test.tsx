@@ -5,7 +5,7 @@ import type { UsageDataState, UsageReport } from '@/lib/usage-data';
 const report: UsageReport = {
   schema: 1,
   extension: '1.0.0',
-  tuning: 1,
+  tuning: 2,
   threshold: 'default',
   titles: 'model',
   tabs: '25-49',

@@ -4,7 +4,7 @@
 // Nothing in Taber sends a report yet.
 
 /** Bump when scoring weights, the title model, clustering or defaults change. */
-export const TUNING_VERSION = 1;
+export const TUNING_VERSION = 2;
 
 /** Totals cover at most this long, then start over. */
 export const USAGE_PERIOD_MS = 7 * 24 * 60 * 60 * 1000;

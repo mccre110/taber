@@ -168,11 +168,12 @@ describe('usage data limits', () => {
         "MINILM_MODEL_ID": "Xenova/all-MiniLM-L6-v2",
         "MINILM_SIMILARITY_CONFIG": {
           "domainWeight": 0.2,
+          "projectWeight": 0.5,
           "switchWeight": 0.1,
           "temporalWeight": 0,
           "titleWeight": 0.7,
         },
-        "TUNING_VERSION": 1,
+        "TUNING_VERSION": 2,
         "threshold": 0.325,
       }
     `);

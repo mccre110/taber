@@ -8,6 +8,11 @@ import {
   ParsedUrl,
 } from './utils/keywords';
 import { cosineTitleScore, TitleEmbeddings } from './embeddings';
+import {
+  calculateProjectScore,
+  findProjects,
+  type TabProjects,
+} from './projects';
 
 /**
  * Configuration for similarity calculation
@@ -21,10 +26,17 @@ export interface SimilarityConfig {
   titleWeight: number;
   /** Weight for switch correlation (default: 0.2) */
   switchWeight: number;
+  /**
+   * Share of the score that the project decides when both tabs show one. The
+   * other signals share the rest. When a tab shows none, they decide alone.
+   */
+  projectWeight: number;
   /** Temporal window in milliseconds (default: 180000 = 3 minutes) */
   temporalWindow: number;
   /** MiniLM vectors keyed by tab id. When both tabs have a vector, titles are compared by cosine. */
   titleEmbeddings?: TitleEmbeddings;
+  /** Projects keyed by tab id. A matrix finds them itself when left out. */
+  projects?: TabProjects;
 }
 
 const DEFAULT_CONFIG: SimilarityConfig = {
@@ -32,12 +44,13 @@ const DEFAULT_CONFIG: SimilarityConfig = {
   domainWeight: 0.25,
   titleWeight: 0.25,
   switchWeight: 0.2,
+  projectWeight: 0.5,
   temporalWindow: 180000, // 3 minutes
 };
 
 // Named so that bench/ can vary them.
 /** Domain score for two pages on one site. */
-const SAME_SITE_SCORE = 0.7;
+const SAME_SITE_SCORE = 0.45;
 /** Added to SAME_SITE_SCORE in proportion to the shared URL path. */
 const SHARED_PATH_SCORE = 0.3;
 /** Domain score for two subdomains of one registrable domain. */
@@ -247,6 +260,10 @@ export function calculateSimilarity(
     ? calculateDomainScoreFromParsed(parsedUrls.tab1, parsedUrls.tab2)
     : calculateDomainScore(tab1, tab2);
   const title = calculateTitleScore(tab1, tab2, cfg.titleEmbeddings);
+  const project = calculateProjectScore(
+    cfg.projects?.get(tab1.id),
+    cfg.projects?.get(tab2.id)
+  );
   const switchScore =
     history.switchCounts.size > 0
       ? calculateSwitchScore(tab1, tab2, history)
@@ -263,13 +280,17 @@ export function calculateSimilarity(
 
   // When creation times are known, keep the original weighted sum so existing
   // weight configs stay comparable. When unknown, renormalise the rest.
-  const score =
+  const withoutProject =
     temporalOrNull !== null
       ? temporal * cfg.temporalWeight +
         domain * cfg.domainWeight +
         title * cfg.titleWeight +
         switchScore * cfg.switchWeight
       : combineScores(parts);
+  const score =
+    project === null
+      ? withoutProject
+      : (1 - cfg.projectWeight) * withoutProject + cfg.projectWeight * project;
 
   return {
     tab1Id: tab1.id,
@@ -280,6 +301,7 @@ export function calculateSimilarity(
       domain,
       title,
       switch: switchScore,
+      ...(project !== null && { project }),
     },
   };
 }
@@ -309,12 +331,19 @@ export function explainSimilarity(
     },
   ].filter(({ weight }) => weight > 0);
   const total = signals.reduce((sum, { weight }) => sum + weight, 0);
+  const { project } = breakdown;
+  const rest = project === undefined ? 1 : 1 - cfg.projectWeight;
   return {
     score,
-    signals: signals.map((signal) => ({
-      ...signal,
-      weight: signal.weight / total,
-    })),
+    signals: [
+      ...(project === undefined
+        ? []
+        : [{ name: 'Project', value: project, weight: cfg.projectWeight }]),
+      ...signals.map((signal) => ({
+        ...signal,
+        weight: (signal.weight / total) * rest,
+      })),
+    ],
   };
 }
 
@@ -340,8 +369,12 @@ export class TabSimilarityStore {
     history: TabActivationHistory,
     config: Partial<SimilarityConfig> = {}
   ): TabSimilarityStore {
-    const cfg = { ...DEFAULT_CONFIG, ...config };
     const parsedUrls = tabs.map((tab) => parseUrl(tab.url));
+    const cfg = {
+      ...DEFAULT_CONFIG,
+      ...config,
+      projects: config.projects ?? findProjects(tabs, parsedUrls),
+    };
     const indexById = new Map(tabs.map((tab, index) => [tab.id, index]));
     const n = tabs.length;
     const scores = new Float64Array(n * n);
@@ -371,6 +404,10 @@ export class TabSimilarityStore {
       cfg,
       pairCount
     );
+  }
+
+  get projects(): TabProjects | undefined {
+    return this.config.projects;
   }
 
   getScore(tab1Id: number, tab2Id: number): number {
