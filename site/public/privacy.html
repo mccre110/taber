@@ -84,39 +84,38 @@
 
       <h2>Summary</h2>
       <p>
-        Taber runs entirely in your browser. It has no account and no Taber
-        server. An optional setting, off by default, counts how often you
-        correct Taber's groups. Those totals stay on your device. Developer
-        mode, also off by default, keeps a log of what Taber does, so you can
-        see why tabs were or were not grouped. The log stays on your device.
-        Taber groups open tabs using titles, sites, and how you switch between
-        them. Tab titles, URLs, and grouping state are used on the device. They
-        are not sold, shared, or uploaded by Taber.
+        Taber runs locally in your browser. It has no account and no Taber
+        server. Tab titles and URLs are used on the device. They are not
+        uploaded by Taber, sold, or shared.
+      </p>
+      <p>
+        <strong>Count my corrections</strong> and
+        <strong>Developer mode</strong> are optional and off by default. If you
+        turn on Count my corrections, Taber keeps totals of how often you
+        correct its groups. If you turn on Developer mode, Taber keeps a log of
+        what it does so you can see why tabs were or were not grouped. Those
+        totals and that log stay on your device.
       </p>
 
       <h2>What Taber reads</h2>
-      <p>To group tabs, Taber uses the <code>tabs</code> permission to read, for open tabs:</p>
+      <p>To group and show tabs, Taber reads:</p>
       <ul>
-        <li>Tab id, window id, and pinned state</li>
-        <li>Page title</li>
-        <li>Page URL</li>
-        <li>When a tab is created, activated, updated, or closed</li>
-      </ul>
-      <p>Taber also uses:</p>
-      <ul>
-        <li><code>tabGroups</code> to create, rename, color, and remove tab groups</li>
-        <li><code>storage</code> to keep settings, grouping state, saved groups, optional usage totals, and the optional developer log in the browser profile</li>
-        <li><code>alarms</code> to run grouping on the interval you choose</li>
+        <li>Page titles</li>
+        <li>Page URLs</li>
         <li>
-          <code>offscreen</code> (Chrome) to run the local MiniLM title model in
-          a hidden extension page. Nothing from that page leaves the device; it
-          only returns embedding vectors to Taber's background script
+          Related tab state needed to group and show tabs, such as which window
+          a tab is in, whether it is pinned, and when tabs are opened, switched,
+          updated, or closed
         </li>
-        <li><code>search</code> so the new tab page can send a query to the browser's default search engine</li>
-        <li><code>sessions</code> to list recently closed tabs and windows on the new tab page</li>
-        <li><code>topSites</code> to list most visited sites on the new tab page</li>
-        <li><code>favicon</code> to show site icons in the popup and on the new tab page</li>
       </ul>
+      <p>
+        Taber also uses related browser features to create and manage tab
+        groups, keep local data, run grouping on a schedule, list recently
+        closed tabs and most visited sites on the new tab page, show site icons,
+        and send a search from the new tab page to the browser's default search
+        engine. On Chrome, a hidden extension page runs a local title model.
+        Nothing from that page is sent off the device.
+      </p>
       <p>
         Taber does not request host permissions. It does not inject scripts into
         web pages, and it does not read page contents beyond the title, URL, and
@@ -128,147 +127,96 @@
       </p>
 
       <h2>What Taber stores</h2>
-      <p>All stored data stays in the local browser profile.</p>
       <p>
-        <strong><code>chrome.storage.local</code></strong> (kept until you clear
-        it or uninstall):
+        All stored data stays in the local browser profile. Taber keeps these
+        kinds of data:
       </p>
       <ul>
         <li>
-          Settings: whether auto-grouping is on, the similarity threshold, the
-          grouping interval, whether grouping is paused, and the sites left out
-          of auto-grouping. The skip-sites list is empty until you add a host.
+          <strong>Settings</strong>, such as grouping preferences and other
+          choices you make in Taber
         </li>
         <li>
-          Cluster state: the current groups Taber is managing, except those in
-          private windows. Each record includes a cluster id, the tab ids in the
-          cluster, the group name (built from words in those tabs' titles), the
-          group color, timestamps, the window id, and whether you renamed the
-          group.
+          <strong>Grouping state</strong>, such as the groups Taber is managing,
+          their names, and which tabs belong to them. Group names can contain
+          words taken from tab titles
         </li>
         <li>
-          Saved groups: groups you minimized, and recently closed groups of two
-          or more tabs. Each saved group stores the group title, color, and each
-          tab's title and URL so the group can be reopened.
+          <strong>Saved groups</strong>, including each tab's title and URL, so
+          a group can be reopened
         </li>
         <li>
-          Grouping choices: address pairs of tabs you put in the same group, the
-          addresses of tabs you moved into a Taber group together with that
-          group's cluster id, and the addresses of tabs you took out of a group.
-          Taber uses the pairs so later similar tabs can join the group you
-          made, and uses the moved-tab addresses to keep those tabs where you
-          put them after a restart. It stores only the addresses involved in
-          those choices, not a copy of every open tab. Choices from private
-          windows are not saved.
+          <strong>Choices you make about groups</strong>, such as putting tabs
+          together, moving a tab into a group, or taking a tab out. These
+          choices can include the addresses of the tabs involved
         </li>
         <li>
-          Usage totals: kept only while <strong>Count my corrections</strong> is
-          on. See <a href="#usage-data">Usage data</a>.
+          <strong>Working data for the current browser session</strong>, such as
+          title vectors used to group tabs, and the titles and URLs of groups
+          that are open so Taber can save a group if it is closed
         </li>
         <li>
-          <strong>Developer mode</strong>: kept only while
-          <strong>Developer mode</strong> is on. See
-          <a href="#developer-mode">Developer mode</a>.
+          <strong>Optional usage totals</strong>, kept only while
+          <strong>Count my corrections</strong> is on
+        </li>
+        <li>
+          <strong>Optional developer logs</strong>, kept only while
+          <strong>Developer mode</strong> is on
         </li>
       </ul>
       <p>
-        Cluster state does not store a separate copy of every tab URL. Group
-        names can contain words taken from tab titles. Saved groups do store tab
-        titles and URLs. Grouping choices store only the addresses of tabs you
-        put together or moved.
+        Some of this data is kept until you clear it or uninstall Taber. Other
+        working data lasts only for the current browser session.
       </p>
       <p>
-        <strong><code>chrome.storage.session</code></strong> (kept for the
-        current browser session): tab creation times, group mappings, the last
-        applied group title and color, tabs you manually added to or removed
-        from a group, and tabs that Taber treats the same way when it finds its
-        earlier groups, tab-id pairs from private windows that you put in the
-        same group, switch counts between pairs of tab ids, the last active
-        tab in each window, the titles and URLs of currently open groups so
-        Taber can save a group if it is closed, title vectors used to group
-        tabs, when Taber last grouped your tabs, and a short code computed from
-        the open tabs, groups and settings at that time. Taber compares the code
-        with the current one so it can skip grouping when nothing changed. The
-        code does not contain titles or addresses. When Taber finds groups it
-        made before an update, a reload, being turned off, or a browser restart,
-        it also holds the cluster ids of those groups and the tab ids of tabs
-        that were in no group. Taber deletes these the next time it groups your
-        tabs. They never include tabs or groups in private windows. While
-        <strong>Count my corrections</strong> is on, it also holds the Taber
-        group id of each tab and the ids of groups you renamed. While
-        <strong>Developer mode</strong> is on, it also holds the developer log.
+        Private-window data is not kept in local storage. Taber may still use
+        private-window tabs while that window is open, including grouping
+        choices for that session.
       </p>
       <p>
-        Taber computes title vectors locally for grouping. Those vectors are
-        kept for the browser session. A vector is dropped when no open tab still
-        uses that title and hostname. They are cleared when the session ends.
-        They stay on the device and are not transmitted.
+        Title vectors are computed locally. They stay on the device and are not
+        transmitted.
       </p>
       <p>
-        The in-memory event log can include tab titles and URLs while the
-        background worker is running. That log is not written to
-        <code>chrome.storage</code>. It is separate from the developer log.
+        While Taber is running, it may also keep tab titles and URLs in memory.
+        That working memory is separate from the optional developer log.
       </p>
 
       <h2 id="usage-data">Usage data (off by default)</h2>
       <p>
-        If you turn on <strong>Count my corrections</strong> under
-        <strong>Usage data</strong> in Settings, Taber counts how often you move
-        tabs in or out of its groups, rename or ungroup its groups, and use
-        <strong>Group tabs now</strong> or <strong>Ungroup all</strong>. It also
-        keeps:
-      </p>
-      <ul>
-        <li>How many tabs and Taber groups you usually have open, and how many tabs Taber has grouped, including tabs already in its groups when the totals started</li>
-        <li>The longest time title matching and grouping took, and whether title matching fell back to keywords</li>
-        <li>Whether your match threshold is below, at, or above the default</li>
-        <li>The Taber version, the grouping version, and when the totals started</li>
-      </ul>
-      <p>Private windows are not counted.</p>
-      <p>
-        The totals never contain tab titles, addresses, sites, group names, or
-        title vectors. While the setting is on, Taber also keeps tab and group
-        ids for the browser session so it can recognize a correction.
-      </p>
-      <p>
-        This version of Taber does not send the totals anywhere or use them to
-        change grouping. The totals cover at most 7 days. After that, Taber
-        replaces them the next time it starts or counts something. They also
-        start over when Taber updates, or when your match threshold moves
-        between below, at, and above the default. <strong>Clear totals</strong>
-        resets them. Turning the setting off deletes the totals and the ids.
+        <strong>Count my corrections</strong> is off by default. If you turn it
+        on, Taber counts how often you correct its groups and keeps related
+        totals on your device. The totals do not include tab titles or URLs.
+        Private windows are not counted. Taber does not send the totals
+        anywhere. Turning the setting off deletes the totals.
       </p>
 
       <h2 id="developer-mode">Developer mode (off by default)</h2>
       <p>
-        If you turn on <strong>Developer mode</strong> in Settings, Taber logs
-        what it does and why: when it starts, each time it groups tabs, which
-        tabs it considered or skipped, the groups it changed, title matching,
-        and errors. The log can include tab titles, addresses, group names, and
-        tab, window, and group ids. Addresses are logged without anything after
-        <code>?</code> or <code>#</code>.
-      </p>
-      <p>
-        For private windows, the log has only ids, counts, and tab states such
-        as pinned or suspended. It never has their tab titles, addresses, or
-        group names.
-      </p>
-      <p>
-        The log holds at most the newest 1,000 entries, in
-        <code>chrome.storage.session</code>. Turning Developer mode off,
-        choosing <strong>Clear</strong>, or closing the browser deletes it.
-        Taber does not send it anywhere. It leaves Taber only if you copy it,
-        and a copy leaves out titles, addresses, and group names unless you
-        choose to include them.
+        <strong>Developer mode</strong> is off by default. If you turn it on,
+        Taber keeps a log of what it does and why, so you can see why tabs were
+        or were not grouped. The log can include tab titles, URLs, and group
+        names. For private windows, the log does not include tab titles, URLs,
+        or group names. The log stays on your device. Taber does not send it
+        anywhere. Turning Developer mode off, clearing the log, or closing the
+        browser deletes it.
       </p>
 
       <h2>What Taber does not do</h2>
       <ul>
-        <li>It does not send tab titles, URLs, title vectors, or grouping history to a Taber server</li>
+        <li>
+          It does not send tab titles, URLs, title vectors, or grouping history
+          to Taber or any other server
+        </li>
         <li>It does not use cookies, advertising, or third-party trackers</li>
         <li>It does not require you to sign in</li>
         <li>It does not sell or share personal data</li>
       </ul>
+      <p>
+        Network requests you see while using the browser are made by the pages
+        you open, or by the browser search engine when you search from the new
+        tab page, not by Taber collecting data.
+      </p>
 
       <h2>Limited Use</h2>
       <p>
@@ -286,14 +234,13 @@
 
       <h2>How to delete the data</h2>
       <ul>
-        <li>Use <strong>Ungroup all</strong> in the popup to remove Taber's groups and delete grouping choices</li>
-        <li>Drag a tab out of a group to drop the pairs that kept it with those tabs</li>
-        <li>Reopen or delete a saved group from the new tab page</li>
-        <li>Change or reset settings in the popup</li>
-        <li>Turn off <strong>Count my corrections</strong> in Settings to delete usage totals, or use <strong>Clear totals</strong> to reset them</li>
-        <li>Turn off <strong>Developer mode</strong> in Settings to delete the developer log, or use <strong>Clear</strong> in the developer menu</li>
+        <li>Change or reset settings in Taber</li>
+        <li>Reopen or delete saved groups</li>
+        <li>Undo a grouping choice, or ungroup tabs to remove Taber's groups</li>
+        <li>Turn off <strong>Count my corrections</strong> to delete usage totals</li>
+        <li>Turn off <strong>Developer mode</strong>, or clear the developer log</li>
         <li>Remove the extension to delete its stored data from that browser profile</li>
-        <li>Closing the browser ends the session storage described above</li>
+        <li>Close the browser to end session storage</li>
       </ul>
 
       <h2>Children</h2>
