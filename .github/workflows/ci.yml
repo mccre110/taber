@@ -17,6 +17,11 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # Key follows the fetch script so a revision or checksum change misses.
+      - uses: actions/cache@v6
+        with:
+          path: public/models
+          key: minilm-${{ hashFiles('scripts/fetch-minilm.sh') }}
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
