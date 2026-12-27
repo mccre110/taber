@@ -1227,35 +1227,28 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   if (message.action === 'regroup') {
     return respond(async () => {
-      manualGroupRemovals.clear();
-      if (recognized) recognized.looseTabIds = [];
-      await countUsage('regroups');
-      await enqueueCycle(true, 'Group tabs now');
+      await groupTabsNow();
       sendResponse({ success: true, clusters });
     });
   }
 
   if (message.action === 'pause') {
     return respond(async () => {
-      isPaused = true;
-      await stopClusteringAlarm();
-      currentSettings.autogroupingPaused = true;
-      await saveSettings(currentSettings);
-      console.log('Auto-grouping paused');
-      log('start', () => 'Auto-grouping was paused');
+      await pauseAutoGrouping();
       sendResponse({ success: true });
     });
   }
 
   if (message.action === 'unpause') {
     return respond(async () => {
-      isPaused = false;
-      currentSettings.enabled = true;
-      currentSettings.autogroupingPaused = false;
-      await saveSettings(currentSettings);
-      await ensureClusteringAlarm();
-      console.log('Auto-grouping resumed');
-      log('start', () => 'Auto-grouping was turned on');
+      await unpauseAutoGrouping();
+      sendResponse({ success: true });
+    });
+  }
+
+  if (message.action === 'renameGroup') {
+    return respond(async () => {
+      await renameGroup(message.groupId, message.title);
       sendResponse({ success: true });
     });
   }
@@ -1281,6 +1274,88 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
   return false;
 });
+
+async function groupTabsNow(): Promise<void> {
+  manualGroupRemovals.clear();
+  if (recognized) recognized.looseTabIds = [];
+  await countUsage('regroups');
+  await enqueueCycle(true, 'Group tabs now');
+}
+
+async function pauseAutoGrouping(): Promise<void> {
+  isPaused = true;
+  await stopClusteringAlarm();
+  currentSettings.autogroupingPaused = true;
+  await saveSettings(currentSettings);
+  console.log('Auto-grouping paused');
+  log('start', () => 'Auto-grouping was paused');
+}
+
+async function unpauseAutoGrouping(): Promise<void> {
+  isPaused = false;
+  currentSettings.enabled = true;
+  currentSettings.autogroupingPaused = false;
+  await saveSettings(currentSettings);
+  await ensureClusteringAlarm();
+  console.log('Auto-grouping resumed');
+  log('start', () => 'Auto-grouping was turned on');
+}
+
+async function renameGroup(groupId: unknown, title: unknown): Promise<void> {
+  if (typeof groupId !== 'number' || !Number.isInteger(groupId)) {
+    throw new Error('Missing group');
+  }
+  if (typeof title !== 'string') {
+    throw new Error('Missing group name');
+  }
+  const name = title.trim();
+  if (!name) {
+    throw new Error('Group name cannot be empty');
+  }
+
+  await chrome.tabGroups.update(groupId, { title: name });
+
+  const clusterId = getGroupMapping().find(
+    (mapping) => mapping.groupId === groupId
+  )?.clusterId;
+  if (!clusterId) {
+    return;
+  }
+
+  const now = Date.now();
+  clusters = clusters.map((cluster) =>
+    cluster.id === clusterId
+      ? { ...cluster, name, userNamed: true, updatedAt: now }
+      : cluster
+  );
+  (globalThis as any).clusters = clusters;
+  // saveClusterState leaves out private windows, so their names stay in memory.
+  await saveClusterState(clusters);
+  log('groups', () => `Renamed group ${groupId}`);
+}
+
+if (chrome.commands?.onCommand) {
+  chrome.commands.onCommand.addListener((command) => {
+    wokenBy ??= `a keyboard shortcut (${command})`;
+    void stateRestored
+      .then(async () => {
+        if (command === 'toggle-pause') {
+          if (isPaused) {
+            await unpauseAutoGrouping();
+          } else {
+            await pauseAutoGrouping();
+          }
+          return;
+        }
+        if (command === 'group-tabs-now') {
+          await groupTabsNow();
+        }
+      })
+      .catch((error) =>
+        reportError(`Keyboard shortcut ${command} failed`, error)
+      );
+  });
+}
 
 chrome.runtime.onStartup?.addListener(() => {
   sawBrowserStart = true;

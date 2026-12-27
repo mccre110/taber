@@ -358,6 +358,26 @@ describe('audit group manager fixes', () => {
     expect(mockGroups.get(groupId)!.color).toBe('red');
   });
 
+  it('does not overwrite a name marked as user-named', async () => {
+    createMockTab(1);
+    createMockTab(2);
+    const cluster: Cluster = {
+      id: 'cluster1',
+      tabIds: [1, 2],
+      name: 'GitHub',
+      color: 'blue',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    await applyGroups([cluster]);
+    const groupId = getGroupMapping()[0].groupId;
+    mockGroups.get(groupId)!.title = 'Portugal trip';
+
+    await applyGroups([{ ...cluster, name: 'Portugal trip', userNamed: true }]);
+
+    expect(mockGroups.get(groupId)!.title).toBe('Portugal trip');
+  });
+
   it('keeps group IDs after restoring a persisted mapping', async () => {
     createMockTab(1);
     createMockTab(2);

@@ -177,6 +177,22 @@ describe('NewTab', () => {
     await waitFor(() => expect(api.tabs.ungroup).toHaveBeenCalledWith(1));
   });
 
+  it('renames a group from the new tab page', async () => {
+    api.runtime.sendMessage.mockResolvedValue({ success: true });
+    render(<NewTab />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Rename Lisbon trip' })
+    );
+    const input = screen.getByRole('textbox', { name: 'Rename Lisbon trip' });
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Portugal trip{Enter}');
+    expect(api.runtime.sendMessage).toHaveBeenCalledWith({
+      action: 'renameGroup',
+      groupId: 10,
+      title: 'Portugal trip',
+    });
+  });
+
   it('asks the background to minimize a group', async () => {
     api.runtime.sendMessage.mockResolvedValue({ success: true });
     render(<NewTab />);

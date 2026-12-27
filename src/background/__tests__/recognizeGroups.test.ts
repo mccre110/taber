@@ -418,6 +418,24 @@ describe.each(EVENTS)('after %s', (_name, happen) => {
     expect(inGroup(falcon.id)).toEqual([guide, map]);
     expect(logText()).toContain('has its name');
   });
+
+  it('keeps a name chosen in Taber after the restart', async () => {
+    const respond = jest.fn();
+    emit(
+      'runtime.onMessage',
+      { action: 'renameGroup', groupId: falcon.id, title: 'Field notes' },
+      {},
+      respond
+    );
+    await wait(500);
+    expect(respond).toHaveBeenCalledWith({ success: true });
+    expect(saved()[0]).toMatchObject({ name: 'Field notes', userNamed: true });
+
+    await happen();
+    await send('regroup');
+    expect(falcon.title).toBe('Field notes');
+    expect(saved()[0]).toMatchObject({ name: 'Field notes', userNamed: true });
+  });
 });
 
 describe('without a browser restart', () => {

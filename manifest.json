@@ -34,6 +34,14 @@
     "favicon",
     "offscreen"
   ],
+  "commands": {
+    "toggle-pause": {
+      "description": "Pause or resume auto-grouping"
+    },
+    "group-tabs-now": {
+      "description": "Group tabs now"
+    }
+  },
   "browser_specific_settings": {
     "gecko": {
       "id": "taber@mccre110.github.io",

@@ -192,6 +192,36 @@ it('deletes groups an earlier version saved, even while paused', async () => {
   expect(saved()).toEqual([]);
 });
 
+it('keeps a private rename out of local storage', async () => {
+  tabs = [...privateTabs(), ...normalTabs()];
+  await startWorker();
+  await send({ action: 'regroup' });
+  const privateGroup = tabs[0].groupId;
+  const normalGroup = tabs[2].groupId;
+
+  await send({
+    action: 'renameGroup',
+    groupId: privateGroup,
+    title: 'Secret quokka plans',
+  });
+  await send({
+    action: 'renameGroup',
+    groupId: normalGroup,
+    title: 'Falcon work',
+  });
+
+  expect(groups.get(privateGroup)!.title).toBe('Secret quokka plans');
+  expect(groups.get(normalGroup)!.title).toBe('Falcon work');
+  expect(saved().map(({ name, userNamed }) => ({ name, userNamed }))).toEqual([
+    { name: 'Falcon work', userNamed: true },
+  ]);
+  expect(JSON.stringify(local)).not.toMatch(/quokka|Secret/i);
+
+  await send({ action: 'regroup' });
+  expect(groups.get(privateGroup)!.title).toBe('Secret quokka plans');
+  expect(groups.get(normalGroup)!.title).toBe('Falcon work');
+});
+
 it('never sends private and normal titles to the title model page together', async () => {
   const batches: string[][] = [];
   chrome.offscreen = {

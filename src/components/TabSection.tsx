@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { GroupRename } from './GroupRename';
 import { TabRow } from './TabRow';
 import {
   Collapsible,
@@ -53,65 +54,73 @@ export const TabSection: React.FC<TabSectionProps> = ({
     []
   );
 
+  const header = (
+    <CollapsibleTrigger
+      data-drop={
+        groupDrop
+          ? dropAttr(
+              reorderDrop && move.dragging?.kind === 'group'
+                ? reorderDrop
+                : groupDrop
+            )
+          : undefined
+      }
+      className={cn(
+        'group/section focus-visible:ring-ring/50 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-medium outline-none focus-visible:ring-3',
+        groupDrop &&
+          dropHighlight(
+            move.dragging?.kind === 'group' && reorderDrop
+              ? move.isDropGroup(reorderDrop)
+              : move.isDropTab(groupDrop)
+          )
+      )}
+      aria-keyshortcuts={
+        groupId !== undefined ? 'Alt+ArrowUp Alt+ArrowDown' : undefined
+      }
+      onPointerDown={(event) => {
+        if (groupId !== undefined) {
+          move.startDrag({ kind: 'group', id: groupId }, event);
+        }
+      }}
+      onDragStart={(event) => event.preventDefault()}
+      onClick={(event) => {
+        if (move.consumeClick()) event.preventDefault();
+      }}
+      onKeyDown={(event) => {
+        if (groupId !== undefined) move.groupKeyDown(groupId, event);
+      }}
+    >
+      <span
+        className={cn(
+          'min-w-0 truncate',
+          color ? 'rounded-md px-2 py-0.5' : 'text-muted-foreground'
+        )}
+        style={
+          color && {
+            backgroundColor: groupColor(color),
+            color: 'var(--group-foreground)',
+          }
+        }
+      >
+        {title}
+      </span>
+      <span className="text-muted-foreground text-xs font-normal tabular-nums">
+        {tabs.length}
+        <span className="sr-only">{tabs.length === 1 ? ' tab' : ' tabs'}</span>
+      </span>
+      <ChevronDown className="text-muted-foreground ml-auto size-4 shrink-0 -rotate-90 transition-transform group-data-panel-open/section:rotate-0" />
+    </CollapsibleTrigger>
+  );
+
   return (
     <Collapsible open={open || forceOpen} onOpenChange={setOpen}>
-      <CollapsibleTrigger
-        data-drop={
-          groupDrop
-            ? dropAttr(
-                reorderDrop && move.dragging?.kind === 'group'
-                  ? reorderDrop
-                  : groupDrop
-              )
-            : undefined
-        }
-        className={cn(
-          'group/section focus-visible:ring-ring/50 flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-medium outline-none focus-visible:ring-3',
-          groupDrop &&
-            dropHighlight(
-              move.dragging?.kind === 'group' && reorderDrop
-                ? move.isDropGroup(reorderDrop)
-                : move.isDropTab(groupDrop)
-            )
-        )}
-        aria-keyshortcuts={
-          groupId !== undefined ? 'Alt+ArrowUp Alt+ArrowDown' : undefined
-        }
-        onPointerDown={(event) => {
-          if (groupId !== undefined) {
-            move.startDrag({ kind: 'group', id: groupId }, event);
-          }
-        }}
-        onDragStart={(event) => event.preventDefault()}
-        onClick={(event) => {
-          if (move.consumeClick()) event.preventDefault();
-        }}
-        onKeyDown={(event) => {
-          if (groupId !== undefined) move.groupKeyDown(groupId, event);
-        }}
-      >
-        <span
-          className={cn(
-            'min-w-0 truncate',
-            color ? 'rounded-md px-2 py-0.5' : 'text-muted-foreground'
-          )}
-          style={
-            color && {
-              backgroundColor: groupColor(color),
-              color: 'var(--group-foreground)',
-            }
-          }
-        >
-          {title}
-        </span>
-        <span className="text-muted-foreground text-xs font-normal tabular-nums">
-          {tabs.length}
-          <span className="sr-only">
-            {tabs.length === 1 ? ' tab' : ' tabs'}
-          </span>
-        </span>
-        <ChevronDown className="text-muted-foreground ml-auto size-4 shrink-0 -rotate-90 transition-transform group-data-panel-open/section:rotate-0" />
-      </CollapsibleTrigger>
+      {groupId !== undefined ? (
+        <GroupRename groupId={groupId} title={title}>
+          {header}
+        </GroupRename>
+      ) : (
+        header
+      )}
       <CollapsibleContent>
         <ul className="space-y-0.5">
           {tabs.map((tab) => (
