@@ -1,6 +1,7 @@
 // Copyright 2024
 // Storage management for cluster state and settings
 
+import { normalizeSkipSites } from '../lib/skip-sites';
 import { reportError } from './developerLog';
 import { Cluster } from './types';
 import { ObserverPersistState } from './observer';
@@ -11,6 +12,7 @@ export interface ClusteringSettings {
   threshold: number; // 0.3 - 0.6
   intervalSeconds: number; // 30 - 300
   autogroupingPaused: boolean;
+  skipSites: string[];
 }
 
 export const DEFAULT_SETTINGS: ClusteringSettings = {
@@ -18,6 +20,7 @@ export const DEFAULT_SETTINGS: ClusteringSettings = {
   threshold: 0.325,
   intervalSeconds: 60,
   autogroupingPaused: false,
+  skipSites: [],
 };
 
 const SETTINGS_KEY = 'clusteringSettings';
@@ -70,6 +73,7 @@ function clampSettings(settings: ClusteringSettings): ClusteringSettings {
     intervalSeconds: Math.max(30, Math.min(300, intervalSeconds)),
     autogroupingPaused:
       settings.autogroupingPaused ?? DEFAULT_SETTINGS.autogroupingPaused,
+    skipSites: normalizeSkipSites(settings.skipSites),
   };
 }
 

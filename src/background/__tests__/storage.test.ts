@@ -66,6 +66,7 @@ describe('storage module', () => {
         threshold: 0.5,
         intervalSeconds: 90,
         autogroupingPaused: true,
+        skipSites: [],
       };
       mockStorage['clusteringSettings'] = savedSettings;
 
@@ -82,6 +83,20 @@ describe('storage module', () => {
       expect(settings.threshold).toBe(0.5);
       expect(settings.enabled).toBe(DEFAULT_SETTINGS.enabled);
       expect(settings.intervalSeconds).toBe(DEFAULT_SETTINGS.intervalSeconds);
+      expect(settings.skipSites).toEqual([]);
+    });
+
+    it('should keep a saved skip-sites list', async () => {
+      mockStorage['clusteringSettings'] = {
+        ...DEFAULT_SETTINGS,
+        skipSites: ['mail.google.com', 'calendar.google.com'],
+      };
+
+      const settings = await loadSettings();
+      expect(settings.skipSites).toEqual([
+        'mail.google.com',
+        'calendar.google.com',
+      ]);
     });
 
     it('should handle storage errors gracefully', async () => {
@@ -101,6 +116,7 @@ describe('storage module', () => {
         threshold: 0.45,
         intervalSeconds: 75,
         autogroupingPaused: false,
+        skipSites: [],
       };
 
       await saveSettings(settings);
@@ -117,6 +133,7 @@ describe('storage module', () => {
         threshold: 0.8, // Too high
         intervalSeconds: 60,
         autogroupingPaused: false,
+        skipSites: [],
       };
 
       await saveSettings(settings);
@@ -130,6 +147,7 @@ describe('storage module', () => {
         threshold: 0.1, // Too low
         intervalSeconds: 60,
         autogroupingPaused: false,
+        skipSites: [],
       };
 
       await saveSettings(settings);
@@ -143,6 +161,7 @@ describe('storage module', () => {
         threshold: 0.4,
         intervalSeconds: 500, // Too high
         autogroupingPaused: false,
+        skipSites: [],
       };
 
       await saveSettings(settings);
@@ -156,6 +175,7 @@ describe('storage module', () => {
         threshold: 0.4,
         intervalSeconds: 10, // Too low
         autogroupingPaused: false,
+        skipSites: [],
       };
 
       await saveSettings(settings);
@@ -173,6 +193,7 @@ describe('storage module', () => {
         threshold: 0.4,
         intervalSeconds: 60,
         autogroupingPaused: false,
+        skipSites: [],
       };
 
       await expect(saveSettings(settings)).rejects.toThrow('Storage error');

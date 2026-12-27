@@ -58,6 +58,7 @@ function cycleOutsidePayload(
       enabled: ctx.settings.enabled,
       threshold: ctx.settings.threshold,
       intervalSeconds: ctx.settings.intervalSeconds,
+      skipSites: [...(ctx.settings.skipSites ?? [])].sort(),
     },
     manualAdditions: sortedNumberRecord(ctx.manualGroupAdditions),
     manualRemovals: Array.from(ctx.manualGroupRemovals).sort((a, b) => a - b),
