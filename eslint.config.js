@@ -18,7 +18,6 @@ export default [
       'node_modules/**',
       'coverage/**',
       '*.cjs',
-      'popup.js',
     ],
   },
   js.configs.recommended,

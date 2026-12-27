@@ -17,7 +17,6 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'popup.html'
-      - 'popup.js'
       - 'globals.css'
       - 'src/**'
       - 'images/**'
