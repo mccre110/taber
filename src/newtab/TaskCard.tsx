@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { ChevronDown, Minus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { GroupColor } from '@/components/GroupColor';
 import { GroupRename } from '@/components/GroupRename';
 import { dropAttr, dropHighlight, useTabMove } from '@/hooks/useTabMove';
-import { groupColor } from '@/lib/group-colors';
 import { cn } from '@/lib/utils';
 import { ExpandableList } from './ExpandableList';
 import { TabRow } from './TabRow';
@@ -44,6 +44,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
       )}
     >
       <div className="flex items-center gap-1 pr-0.5">
+        <GroupColor groupId={task.id} title={task.title} color={task.color} />
         <h3 className="min-w-0 flex-1 font-medium">
           <GroupRename groupId={task.id} title={task.title}>
             <button
@@ -62,11 +63,6 @@ export const TaskCard: React.FC<TaskCardProps> = ({
               onDragStart={(event) => event.preventDefault()}
               onKeyDown={(event) => move.groupKeyDown(task.id, event)}
             >
-              <span
-                aria-hidden
-                className="mx-0.5 size-3 shrink-0 rounded-full"
-                style={{ backgroundColor: groupColor(task.color) }}
-              />
               <span className="min-w-0 truncate">{task.title}</span>
               <ChevronDown
                 className={cn(

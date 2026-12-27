@@ -268,6 +268,9 @@ export const Settings: React.FC<SettingsProps> = ({ onClose, open = true }) => {
           </div>
           <UsageData />
           <DeveloperMode />
+          <p className="text-muted-foreground text-xs">
+            Version {chrome.runtime.getManifest().version}
+          </p>
           {saveFailed && (
             <Alert variant="destructive">
               <AlertDescription>

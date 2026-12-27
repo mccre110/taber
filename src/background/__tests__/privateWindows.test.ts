@@ -222,6 +222,35 @@ it('keeps a private rename out of local storage', async () => {
   expect(groups.get(normalGroup)!.title).toBe('Falcon work');
 });
 
+it('keeps a private recolor out of local storage', async () => {
+  tabs = [...privateTabs(), ...normalTabs()];
+  await startWorker();
+  await send({ action: 'regroup' });
+  const privateGroup = tabs[0].groupId;
+  const normalGroup = tabs[2].groupId;
+
+  await send({
+    action: 'recolorGroup',
+    groupId: privateGroup,
+    color: 'pink',
+  });
+  await send({
+    action: 'recolorGroup',
+    groupId: normalGroup,
+    color: 'green',
+  });
+
+  expect(groups.get(privateGroup)!.color).toBe('pink');
+  expect(groups.get(normalGroup)!.color).toBe('green');
+  expect(
+    saved().map(({ color, userColored }) => ({ color, userColored }))
+  ).toEqual([{ color: 'green', userColored: true }]);
+
+  await send({ action: 'regroup' });
+  expect(groups.get(privateGroup)!.color).toBe('pink');
+  expect(groups.get(normalGroup)!.color).toBe('green');
+});
+
 it('never sends private and normal titles to the title model page together', async () => {
   const batches: string[][] = [];
   chrome.offscreen = {

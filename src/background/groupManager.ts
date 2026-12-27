@@ -294,7 +294,8 @@ export function planGroupOperations(input: PlanInput): GroupOperation[] {
       const userRenamed = Boolean(last && group.title !== last.title);
       const userRecoloured = Boolean(last && group.color !== last.color);
       const title = userRenamed || cluster.userNamed ? undefined : desiredTitle;
-      const color = userRecoloured ? undefined : desiredColor;
+      const color =
+        userRecoloured || cluster.userColored ? undefined : desiredColor;
 
       const titleChanged = title !== undefined && group.title !== title;
       const colorChanged = color !== undefined && group.color !== color;
@@ -915,11 +916,15 @@ export async function readPrivateClusters(): Promise<Cluster[]> {
     }
     const style = lastAppliedStyles.get(groupId);
     let title = style?.title ?? '';
+    let color = style?.color ?? 'grey';
     let userNamed = false;
+    let userColored = false;
     try {
       const group = await chrome.tabGroups.get(groupId);
       title = group.title || title;
+      color = group.color || color;
       userNamed = Boolean(style && (group.title || '') !== style.title);
+      userColored = Boolean(style && group.color !== style.color);
     } catch {
       // The group closed while the worker was starting.
     }
@@ -927,11 +932,12 @@ export async function readPrivateClusters(): Promise<Cluster[]> {
       id: clusterId,
       tabIds: members.map((tab) => tab.id!),
       name: title,
-      color: style?.color ?? 'grey',
+      color,
       createdAt: now,
       updatedAt: now,
       windowId: members[0].windowId,
       userNamed: userNamed || undefined,
+      userColored: userColored || undefined,
       incognito: true,
     });
   }
@@ -945,6 +951,18 @@ export function getLastAppliedStyles(): Record<string, AppliedGroupStyle> {
       style,
     ])
   );
+}
+
+export function rememberAppliedColor(
+  groupId: number,
+  color: chrome.tabGroups.ColorEnum,
+  title?: string
+): void {
+  const previous = lastAppliedStyles.get(groupId);
+  lastAppliedStyles.set(groupId, {
+    title: title ?? previous?.title ?? '',
+    color,
+  });
 }
 
 export function loadLastAppliedStyles(

@@ -35,6 +35,8 @@ describe('Settings component', () => {
     jest.clearAllMocks();
     set.mockResolvedValue(undefined);
     sendMessage.mockResolvedValue({ success: true });
+    chrome.runtime.getManifest = () =>
+      ({ version: '1.0.0' }) as chrome.runtime.Manifest;
   });
 
   it('should show defaults when nothing is saved', async () => {
@@ -44,6 +46,7 @@ describe('Settings component', () => {
     expect(interval()).toHaveValue('60');
     expect(screen.getByText('1 minute')).toBeInTheDocument();
     expect(screen.getByText('No sites skipped.')).toBeInTheDocument();
+    expect(screen.getByText('Version 1.0.0')).toBeInTheDocument();
   });
 
   it('should save a skip-sites list', async () => {

@@ -509,6 +509,39 @@ describe('Clustering Engine', () => {
       expect(updated[0].userNamed).toBe(true);
     });
 
+    test('should keep a color the user picked', () => {
+      const now = Date.now();
+      const tabs: TabMetadata[] = [
+        {
+          ...createTab(1, 'Lisbon hotels', 'https://booking.com/lisbon', now),
+          keywords: ['lisbon', 'hotels'],
+        },
+        {
+          ...createTab(2, 'Lisbon flights', 'https://fly.com/lisbon', now),
+          keywords: ['lisbon', 'flights'],
+        },
+      ];
+      const history = createHistory([[1, 2, 3]]);
+      const existingClusters: Cluster[] = [
+        {
+          id: 'cluster-1',
+          tabIds: [1, 2],
+          name: 'Lisbon',
+          color: 'pink',
+          createdAt: now - 10000,
+          updatedAt: now - 10000,
+          userColored: true,
+        },
+      ];
+
+      const updated = updateClusters(existingClusters, tabs, history, {
+        threshold: 0.4,
+      });
+
+      expect(updated[0].color).toBe('pink');
+      expect(updated[0].userColored).toBe(true);
+    });
+
     test('should add new tabs to existing clusters', () => {
       const now = Date.now();
       const tabs: TabMetadata[] = [

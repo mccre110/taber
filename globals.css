@@ -155,3 +155,14 @@
     @apply bg-background font-sans text-foreground antialiased;
   }
 }
+
+/* Show the six-dot handle when the tab row is hovered or being dragged. */
+.tab-drag-handle {
+  opacity: 0;
+}
+.group\/tab:hover .tab-drag-handle,
+.group\/row:hover .tab-drag-handle,
+.group\/tab.cursor-grabbing .tab-drag-handle,
+.group\/row.cursor-grabbing .tab-drag-handle {
+  opacity: 1;
+}

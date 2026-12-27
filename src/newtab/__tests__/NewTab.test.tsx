@@ -177,6 +177,22 @@ describe('NewTab', () => {
     await waitFor(() => expect(api.tabs.ungroup).toHaveBeenCalledWith(1));
   });
 
+  it('recolors a group from the new tab page', async () => {
+    api.runtime.sendMessage.mockResolvedValue({ success: true });
+    render(<NewTab />);
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'Change color of Lisbon trip',
+      })
+    );
+    await userEvent.click(screen.getByRole('option', { name: 'green' }));
+    expect(api.runtime.sendMessage).toHaveBeenCalledWith({
+      action: 'recolorGroup',
+      groupId: 10,
+      color: 'green',
+    });
+  });
+
   it('renames a group from the new tab page', async () => {
     api.runtime.sendMessage.mockResolvedValue({ success: true });
     render(<NewTab />);
