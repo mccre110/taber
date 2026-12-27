@@ -30,7 +30,89 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Same headed Chrome suite as CI. Packaging waits for this and Firefox.
+  e2e-chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      # Key follows the fetch script so a revision or checksum change misses.
+      - uses: actions/cache@v6
+        with:
+          path: public/models
+          key: minilm-${{ hashFiles('scripts/fetch-minilm.sh') }}
+      - run: npm ci
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-chromium
+      - name: Install Chromium and a display
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb
+          npx playwright install --with-deps chromium
+      - name: Run Chrome Playwright suite
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" npm run test:e2e:chrome
+      - name: Upload Chrome Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-playwright-chrome
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+
+  # Same Selenium Firefox suite as CI.
+  e2e-firefox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      # Key follows the fetch script so a revision or checksum change misses.
+      - uses: actions/cache@v6
+        with:
+          path: public/models
+          key: minilm-${{ hashFiles('scripts/fetch-minilm.sh') }}
+      - run: npm ci
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-firefox
+      - name: Install Firefox, geckodriver, and a display
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends xvfb
+          npx playwright install --with-deps firefox
+          npx geckodriver --version
+      - name: Run Firefox Playwright suite
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" npm run test:e2e:firefox
+      - name: Upload Firefox Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-playwright-firefox
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+
   package:
+    needs: [e2e-chrome, e2e-firefox]
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.version.outputs.tag }}
