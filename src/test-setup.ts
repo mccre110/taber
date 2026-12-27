@@ -42,6 +42,7 @@ global.chrome = {
     query: jest.fn(),
     get: jest.fn(),
     update: jest.fn(),
+    move: jest.fn().mockResolvedValue([]),
     group: jest.fn(),
     ungroup: jest.fn(),
     onCreated: {
@@ -90,6 +91,7 @@ global.chrome = {
     update: jest.fn(),
     query: jest.fn().mockResolvedValue([]),
     get: jest.fn(),
+    move: jest.fn().mockResolvedValue({}),
     TAB_GROUP_ID_NONE: -1,
   },
   storage: {

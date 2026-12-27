@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NewTab } from '../NewTab';
 
@@ -7,12 +13,22 @@ const event = () => ({ addListener: jest.fn(), removeListener: jest.fn() });
 const TABS = [
   {
     id: 1,
+    index: 0,
     windowId: 1,
     groupId: 10,
+    pinned: false,
     title: 'Flights',
     url: 'https://flights.com/',
   },
-  { id: 2, windowId: 2, groupId: -1, title: 'News', url: 'https://news.com/' },
+  {
+    id: 2,
+    index: 0,
+    windowId: 2,
+    groupId: -1,
+    pinned: false,
+    title: 'News',
+    url: 'https://news.com/',
+  },
 ];
 
 const originalChrome = globalThis.chrome;
@@ -26,7 +42,11 @@ beforeEach(() => {
     tabs: {
       ...originalChrome.tabs,
       query: jest.fn().mockResolvedValue(TABS),
+      get: jest.fn(async (id: number) => TABS.find((tab) => tab.id === id)),
       update: jest.fn().mockResolvedValue({}),
+      move: jest.fn().mockResolvedValue([]),
+      group: jest.fn().mockResolvedValue(10),
+      ungroup: jest.fn().mockResolvedValue(undefined),
       remove: jest.fn().mockResolvedValue(undefined),
       getCurrent: jest.fn().mockResolvedValue({ id: 99 }),
       onMoved: event(),
@@ -43,6 +63,13 @@ beforeEach(() => {
       onCreated: event(),
       onRemoved: event(),
       onUpdated: event(),
+      get: jest.fn().mockResolvedValue({
+        id: 10,
+        title: 'Lisbon trip',
+        color: 'blue',
+        windowId: 1,
+      }),
+      move: jest.fn().mockResolvedValue({}),
     },
     windows: {
       update: jest.fn().mockResolvedValue({}),
@@ -139,6 +166,15 @@ describe('NewTab', () => {
       expect(api.tabs.update).toHaveBeenCalledWith(1, { active: true })
     );
     expect(api.search.query).not.toHaveBeenCalled();
+  });
+
+  it('moves a grouped tab out from the keyboard', async () => {
+    render(<NewTab />);
+    fireEvent.keyDown(await screen.findByRole('button', { name: /^Flights/ }), {
+      key: 'ArrowLeft',
+      altKey: true,
+    });
+    await waitFor(() => expect(api.tabs.ungroup).toHaveBeenCalledWith(1));
   });
 
   it('asks the background to minimize a group', async () => {
