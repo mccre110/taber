@@ -1363,7 +1363,6 @@ async function renameGroup(groupId: unknown, title: unknown): Promise<void> {
       ? { ...cluster, name, userNamed: true, updatedAt: now }
       : cluster
   );
-  (globalThis as any).clusters = clusters;
   // saveClusterState leaves out private windows, so their names stay in memory.
   await saveClusterState(clusters);
   log('groups', () => `Renamed group ${groupId}`);
