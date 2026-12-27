@@ -5,6 +5,7 @@ import {
   applyGroups,
   groupInWindow,
   ungroupAll,
+  releaseManagedGroups,
   getGroupMapping,
   clearGroupMapping,
 } from '../groupManager';
@@ -575,6 +576,32 @@ describe('Group Manager', () => {
       expect(mockTabs.get(4)!.groupId).toBe(7);
       expect(mockGroups.get(7)!.title).toBe('MY GROUP');
       expect(taberGroupId).not.toBe(7);
+    });
+
+    it('should release Taber groups and leave a group the user made', async () => {
+      createMockTab(1, 'https://github.com/repo1', 'Repo 1');
+      createMockTab(2, 'https://github.com/repo2', 'Repo 2');
+      createMockTab(3, 'https://violin.example/lesson', 'Violin lesson', 7);
+      createMockTab(4, 'https://violin.example/bow', 'Violin bow', 7);
+      mockGroups.set(7, {
+        id: 7,
+        collapsed: false,
+        color: 'red',
+        title: 'MY GROUP',
+        windowId: 1,
+      });
+
+      await applyGroups([createCluster('github', [1, 2], 'GitHub', 'blue')]);
+      (chrome.tabs.ungroup as jest.Mock).mockClear();
+
+      await releaseManagedGroups();
+
+      expect(chrome.tabs.ungroup).toHaveBeenCalledWith([1, 2]);
+      expect(mockTabs.get(1)!.groupId).toBe(chrome.tabGroups.TAB_GROUP_ID_NONE);
+      expect(mockTabs.get(2)!.groupId).toBe(chrome.tabGroups.TAB_GROUP_ID_NONE);
+      expect(mockTabs.get(3)!.groupId).toBe(7);
+      expect(mockTabs.get(4)!.groupId).toBe(7);
+      expect(getGroupMapping()).toEqual([]);
     });
 
     it('should not ungroup when only user-made groups exist', async () => {

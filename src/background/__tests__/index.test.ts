@@ -43,6 +43,7 @@ jest.mock('../embeddings', () => ({
 jest.mock('../groupManager', () => ({
   applyGroups: jest.fn().mockResolvedValue(undefined),
   ungroupAll: jest.fn().mockResolvedValue(undefined),
+  releaseManagedGroups: jest.fn().mockResolvedValue(undefined),
   getGroupMapping: jest.fn(() => []),
   clearGroupMapping: jest.fn(),
   loadGroupMapping: jest.fn(),

@@ -290,7 +290,7 @@ export const ResetSession: React.FC = () => {
     <Tool
       id="reset-session"
       title="Reset session data"
-      hint="Makes Taber forget which groups are its own, the tabs you moved, how you switch between tabs, and title vectors."
+      hint="Makes Taber forget which groups are its own, the tabs you moved, how you switch between tabs, and title vectors. Taber's groups come apart so those tabs can be grouped again."
       status={status}
     >
       <Button
@@ -306,7 +306,7 @@ export const ResetSession: React.FC = () => {
         open={isOpen}
         onOpenChange={setIsOpen}
         title="Reset session data?"
-        description="Open groups stay, but Taber will treat them as yours and stop changing them. To have it group those tabs again, use Ungroup all afterwards. Your settings, saved groups and the log stay."
+        description="Taber's groups come apart so the next grouping run can group those tabs again. Groups you made stay as they are. Your settings, saved groups and the log stay."
         action="Reset"
         onConfirm={reset}
       />
