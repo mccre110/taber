@@ -11,6 +11,7 @@ import {
 } from './similarity';
 import { WeightedGraph } from './utils/graph';
 import { siteNameFromUrl } from './utils/keywords';
+import { sharedProjectName } from './utils/project';
 
 /**
  * Configuration for clustering
@@ -99,6 +100,10 @@ const SITE_NAME_KEYWORDS = new Set([
   'notion',
   'figma',
   'slack',
+  'linear',
+  'jira',
+  'atlassian',
+  'gitlab',
 ]);
 
 export function buildGlobalKeywordCount(
@@ -159,11 +164,36 @@ export function generateClusterName(
     0,
     3
   );
-  if (topKeywords.length > 0) {
-    return topKeywords.map(capitalize).join(' ');
+  const clusterTabs = tabIds
+    .map((id) => tabMap.get(id))
+    .filter((tab): tab is TabMetadata => Boolean(tab));
+  const hosts = new Set(
+    clusterTabs.map((tab) => {
+      try {
+        return new URL(tab.url).hostname.replace(/^www\./i, '');
+      } catch {
+        return tab.url;
+      }
+    })
+  );
+  const projectName = sharedProjectName(clusterTabs);
+  const keywordName =
+    topKeywords.length > 0 ? topKeywords.map(capitalize).join(' ') : '';
+  const keywordIsSite =
+    topKeywords.length > 0 &&
+    topKeywords.every((keyword) => SITE_NAME_KEYWORDS.has(keyword));
+
+  if (projectName && (hosts.size > 1 || !keywordName || keywordIsSite)) {
+    return projectName;
+  }
+  if (keywordName) {
+    return keywordName;
+  }
+  if (projectName) {
+    return projectName;
   }
 
-  const firstTab = tabIds.map((id) => tabMap.get(id)).find(Boolean);
+  const firstTab = clusterTabs[0];
   if (firstTab) {
     return siteNameFromUrl(firstTab.url);
   }

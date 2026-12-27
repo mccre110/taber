@@ -126,3 +126,43 @@ vote | 19 | <8 | https://www.electoralcommission.org.uk/i-am-a/voter/voter-id | 
 - | 22 | t | https://www.goodreads.com/review/list/11 | Books on my shelf - Goodreads
 - | 25 | t | https://www.twitch.tv/ | Twitch
 - | 28 | t | https://www.tfl.gov.uk/tube-dlr-overground/status/ | Tube, Overground, Elizabeth line status - Transport for London
+
+# D14 | project | Two GitHub repos with Linear tickets for each
+bill | 0 | t | https://github.com/northstar/ledger/pull/88 | Cap tax on split invoices by mei · Pull Request #88 · northstar/ledger
+bill | 2 | <1 | https://github.com/northstar/ledger/issues/71 | Split invoices ignore tax caps · Issue #71 · northstar/ledger
+bill | 4 | t | https://linear.app/northstar/issue/LED-88/cap-tax-on-split-invoices | LED-88 Cap tax on split invoices
+bill | 6 | <3 | https://linear.app/northstar/issue/LED-71/split-invoices-ignore-tax-caps | LED-71 Split invoices ignore tax caps
+ship | 20 | t | https://github.com/northstar/harbor/pull/14 | Retry failed warehouse picks by omar · Pull Request #14 · northstar/harbor
+ship | 22 | <5 | https://github.com/northstar/harbor/issues/9 | Warehouse pick retries stop after one attempt · Issue #9 · northstar/harbor
+ship | 24 | t | https://linear.app/northstar/issue/HAR-14/retry-failed-warehouse-picks | HAR-14 Retry failed warehouse picks
+ship | 26 | <7 | https://linear.app/northstar/issue/HAR-9/warehouse-pick-retries-stop-early | HAR-9 Warehouse pick retries stop early
+- | 28 | t | https://github.com/northstar/ledger/pulse | Pulse
+- | 29 | t | https://linear.app/northstar/inbox | Inbox · Linear
+
+# D15 | project | Same two projects with docs, CI and a local server mixed in
+bill | 0 | t | https://github.com/northstar/ledger/actions/runs/4401 | Cap tax on split invoices · northstar/ledger@9f3a1c2
+bill | 1 | t | http://localhost:3000/invoices | Ledger invoices · local
+bill | 3 | t | https://ledger.northstar.example/docs/tax-caps | Tax caps | Ledger docs
+bill | 5 | t | https://linear.app/northstar/issue/LED-90/show-tax-cap-on-invoice-pdf | LED-90 Show tax cap on invoice PDF
+ship | 18 | t | https://github.com/northstar/harbor/actions/runs/4408 | Retry failed warehouse picks · northstar/harbor@11ab90e
+ship | 19 | t | http://localhost:4173/picks | Harbor picks · local
+ship | 21 | t | https://harbor.northstar.example/docs/retries | Pick retries | Harbor docs
+ship | 23 | t | https://linear.app/northstar/issue/HAR-16/log-each-pick-retry | HAR-16 Log each pick retry
+- | 40 | t | https://mail.google.com/mail/u/0/#inbox | Inbox (4) - mei@northstar.example - Gmail
+
+# D16 | project | Linear titles share few words with the repo name
+pay | 0 | t | https://github.com/orbitlabs/keel/pull/201 | Handle webhook retries by ana · Pull Request #201 · orbitlabs/keel
+pay | 2 | t | https://linear.app/orbitlabs/issue/KEEL-44/timeout-on-callback | KEEL-44 Timeout on callback
+pay | 4 | t | https://linear.app/orbitlabs/issue/KEEL-51/blank-screen-after-save | KEEL-51 Blank screen after save
+auth | 16 | t | https://github.com/orbitlabs/mast/issues/77 | Session cookie dropped on refresh · Issue #77 · orbitlabs/mast
+auth | 18 | t | https://linear.app/orbitlabs/issue/MAST-12/login-loop | MAST-12 Login loop
+auth | 20 | t | https://linear.app/orbitlabs/issue/MAST-19/sso-redirect | MAST-19 SSO redirect
+- | 22 | t | https://linear.app/orbitlabs/issue/OPS-3/renew-office-wifi | OPS-3 Renew office wifi
+
+# D17 | project | Unrelated tabs on GitHub and Linear that should not merge
+- | 0 | t | https://github.com/facebook/react | GitHub - facebook/react: The library for web and native user interfaces
+- | 2 | t | https://github.com/python/cpython | GitHub - python/cpython: The Python programming language
+- | 4 | t | https://github.com/torvalds/linux | GitHub - torvalds/linux: Linux kernel source tree
+- | 6 | t | https://linear.app/acme/issue/HR-12/order-standing-desks | HR-12 Order standing desks
+- | 8 | t | https://linear.app/acme/issue/FIN-4/renew-domain-names | FIN-4 Renew domain names
+- | 10 | t | https://github.com/trending | Trending repositories on GitHub today

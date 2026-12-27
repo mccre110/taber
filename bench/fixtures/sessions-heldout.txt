@@ -253,3 +253,51 @@ passport | 20 | t | https://www.gov.uk/renew-adult-passport | Renew or replace y
 passport | 22 | <8 | https://www.photo-id.example/passport | Passport photo code online | Photo ID
 - | 26 | t | https://www.lichess.org/ | lichess.org • Free Online Chess
 - | 29 | t | https://www.spotify.com/account/overview/ | Account overview - Spotify
+
+# T24 | project | Two GitLab projects with Jira tickets for each
+maps | 0 | t | https://gitlab.com/cedar/atlas/-/merge_requests/31 | Show trail closures on the park map · cedar/atlas
+maps | 2 | <1 | https://gitlab.com/cedar/atlas/-/issues/22 | Park map missing seasonal trail closures
+maps | 4 | t | https://cedar.atlassian.net/browse/ATL-31 | [ATL-31] Show trail closures on the park map
+maps | 6 | <3 | https://cedar.atlassian.net/browse/ATL-22 | [ATL-22] Park map missing seasonal trail closures
+shop | 18 | t | https://gitlab.com/cedar/bazaar/-/merge_requests/8 | Keep gift cards after a refund · cedar/bazaar
+shop | 20 | <5 | https://gitlab.com/cedar/bazaar/-/issues/5 | Gift card balance cleared on refund
+shop | 22 | t | https://cedar.atlassian.net/browse/BAZ-8 | [BAZ-8] Keep gift cards after a refund
+shop | 24 | <7 | https://cedar.atlassian.net/browse/BAZ-5 | [BAZ-5] Gift card balance cleared on refund
+- | 26 | t | https://gitlab.com/dashboard/todos | To-Do List · GitLab
+
+# T25 | project | Mixed docs, CI and local servers for two products
+maps | 0 | t | https://gitlab.com/cedar/atlas/-/pipelines/901 | Show trail closures · cedar/atlas
+maps | 1 | t | http://localhost:5174/map | Atlas map · local
+maps | 3 | t | https://atlas.cedar.example/guide/trails | Trail layers | Atlas guide
+maps | 5 | t | https://cedar.atlassian.net/browse/ATL-40 | [ATL-40] Print the park map as PDF
+shop | 16 | t | https://gitlab.com/cedar/bazaar/-/pipelines/908 | Keep gift cards · cedar/bazaar
+shop | 17 | t | http://127.0.0.1:4174/checkout | Bazaar checkout · local
+shop | 19 | t | https://bazaar.cedar.example/help/gift-cards | Gift cards | Bazaar help
+shop | 21 | t | https://cedar.atlassian.net/browse/BAZ-11 | [BAZ-11] Email a gift card receipt
+- | 30 | t | https://calendar.google.com/calendar/u/0/r | Google Calendar - April 2026
+
+# T26 | project | Ticket titles share few words with the product name
+inv | 0 | t | https://github.com/lumen/quartz/blob/main/src/index.ts | quartz/src/index.ts at main · lumen/quartz
+inv | 2 | t | https://linear.app/lumen/issue/QTZ-18/slow-first-load | QTZ-18 Slow first load
+inv | 4 | t | https://linear.app/lumen/issue/QTZ-21/export-fails | QTZ-21 Export fails
+note | 14 | t | https://github.com/lumen/mica/issues/6 | Search misses archived notes · Issue #6 · lumen/mica
+note | 16 | t | https://linear.app/lumen/issue/MICA-2/empty-sidebar | MICA-2 Empty sidebar
+note | 18 | t | https://linear.app/lumen/issue/MICA-9/sync-stuck | MICA-9 Sync stuck
+- | 20 | t | https://linear.app/lumen/issue/HR-1/update-headshot | HR-1 Update headshot
+
+# T27 | project | Unrelated pages on one code host and one tracker
+- | 0 | t | https://github.com/microsoft/vscode | GitHub - microsoft/vscode: Visual Studio Code
+- | 2 | t | https://github.com/golang/go | GitHub - golang/go: The Go programming language
+- | 4 | t | https://github.com/rust-lang/rust | GitHub - rust-lang/rust: Empowering everyone to build reliable and efficient software.
+- | 6 | t | https://cedar.atlassian.net/browse/IT-3 | [IT-3] Replace lobby printer
+- | 8 | t | https://cedar.atlassian.net/browse/FAC-7 | [FAC-7] Book the all-hands room
+- | 10 | t | https://github.com/explore | Explore GitHub
+
+# T28 | project | Tickets whose titles and keys do not name the repo
+app | 0 | t | https://github.com/nimbus/fieldkit/pull/3 | Ship offline maps by rio · Pull Request #3 · nimbus/fieldkit
+app | 2 | t | https://linear.app/nimbus/issue/DES-44/button-stays-grey | DES-44 Button stays grey
+app | 4 | t | https://linear.app/nimbus/issue/DES-45/copy-is-cut-off | DES-45 Copy is cut off
+ops | 12 | t | https://github.com/nimbus/relay/issues/8 | Queue worker exits on idle · Issue #8 · nimbus/relay
+ops | 14 | t | https://linear.app/nimbus/issue/QA-12/crash-on-startup | QA-12 Crash on startup
+ops | 16 | t | https://linear.app/nimbus/issue/QA-13/blank-page-after-login | QA-13 Blank page after login
+- | 18 | t | https://linear.app/nimbus/inbox | Inbox · Nimbus Linear

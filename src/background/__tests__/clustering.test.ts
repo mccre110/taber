@@ -254,6 +254,28 @@ describe('Clustering Engine', () => {
       expect(name.toLowerCase()).not.toContain('facebook');
     });
 
+    test('names a cross-host project group after the project', () => {
+      const tabs: TabMetadata[] = [
+        createTab(
+          1,
+          'Fix invoice rounding · acme/billing',
+          'https://github.com/acme/billing/pull/12'
+        ),
+        createTab(
+          2,
+          'BILL-12 Invoice rounding',
+          'https://linear.app/acme/issue/BILL-12/invoice-rounding'
+        ),
+      ].map((tab) => ({ ...tab, keywords: extractKeywords(tab.title) }));
+
+      const tabMap = new Map(tabs.map((t) => [t.id, t]));
+      const name = generateClusterName([1, 2], tabMap, tabs);
+
+      expect(name.toLowerCase()).toContain('billing');
+      expect(name.toLowerCase()).not.toBe('github');
+      expect(name.toLowerCase()).not.toBe('linear');
+    });
+
     test('should name unrelated GitHub tabs from extracted titles as the site', () => {
       const tabs: TabMetadata[] = [
         createTab(

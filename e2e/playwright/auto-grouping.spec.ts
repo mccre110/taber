@@ -29,13 +29,13 @@ test.describe('Automatic Grouping E2E', () => {
     await wait(100);
     const tab2 = await createTab(
       page,
-      'https://github.com/microsoft/TypeScript',
+      'https://github.com/microsoft/vscode/issues',
       false
     );
     await wait(100);
     const tab3 = await createTab(
       page,
-      'https://github.com/microsoft/playwright',
+      'https://github.com/microsoft/vscode/pulls',
       false
     );
     await wait(100);
@@ -109,7 +109,7 @@ test.describe('Automatic Grouping E2E', () => {
     await wait(100);
     const githubTab2 = await createTab(
       page,
-      'https://github.com/microsoft/TypeScript',
+      'https://github.com/microsoft/vscode/issues',
       false
     );
     await wait(100);
@@ -199,7 +199,11 @@ test.describe('Automatic Grouping E2E', () => {
     // Create initial GitHub tabs
     const tab1 = await createTab(page, 'https://github.com/user/repo1', false);
     await wait(100);
-    const tab2 = await createTab(page, 'https://github.com/user/repo2', false);
+    const tab2 = await createTab(
+      page,
+      'https://github.com/user/repo1/issues',
+      false
+    );
     await wait(100);
 
     // Switch between tabs
@@ -220,7 +224,11 @@ test.describe('Automatic Grouping E2E', () => {
     const initialGroupId = initialGroup.id;
 
     // Add a new related tab
-    const tab3 = await createTab(page, 'https://github.com/user/repo3', false);
+    const tab3 = await createTab(
+      page,
+      'https://github.com/user/repo1/pulls',
+      false
+    );
     await wait(100);
 
     // Switch to new tab
@@ -257,9 +265,17 @@ test.describe('Automatic Grouping E2E', () => {
     // Create GitHub tabs
     const tab1 = await createTab(page, 'https://github.com/user/repo1', false);
     await wait(100);
-    const tab2 = await createTab(page, 'https://github.com/user/repo2', false);
+    const tab2 = await createTab(
+      page,
+      'https://github.com/user/repo1/issues',
+      false
+    );
     await wait(100);
-    const tab3 = await createTab(page, 'https://github.com/user/repo3', false);
+    const tab3 = await createTab(
+      page,
+      'https://github.com/user/repo1/pulls',
+      false
+    );
     await wait(100);
 
     // Switch between tabs
@@ -317,7 +333,11 @@ test.describe('Automatic Grouping E2E', () => {
     // Create and group tabs
     const tab1 = await createTab(page, 'https://github.com/user/repo1', false);
     await wait(100);
-    const tab2 = await createTab(page, 'https://github.com/user/repo2', false);
+    const tab2 = await createTab(
+      page,
+      'https://github.com/user/repo1/issues',
+      false
+    );
     await wait(100);
 
     await activateTab(page, tab1);

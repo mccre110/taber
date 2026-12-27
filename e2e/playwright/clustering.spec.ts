@@ -26,13 +26,13 @@ test.describe('Clustering Engine E2E', () => {
     await wait(100);
     const githubTab2 = await createTab(
       page,
-      'https://github.com/actions/checkout',
+      'https://github.com/actions/setup-node/issues',
       false
     );
     await wait(100);
     const githubTab3 = await createTab(
       page,
-      'https://github.com/actions/upload-artifact',
+      'https://github.com/actions/setup-node/pulls',
       false
     );
     await wait(100);
@@ -103,7 +103,9 @@ test.describe('Clustering Engine E2E', () => {
     if (githubCluster) {
       expect(githubCluster.tabIds).toContain(githubTab1);
       expect(githubCluster.tabIds).toContain(githubTab2);
-      expect(githubCluster.name.toLowerCase()).toMatch(/github|actions/);
+      expect(githubCluster.name.toLowerCase()).toMatch(
+        /github|actions|setup-node/
+      );
     }
 
     // Verify AWS tabs are clustered together
@@ -126,19 +128,19 @@ test.describe('Clustering Engine E2E', () => {
     // Create tabs with clear keywords
     const tab1 = await createTab(
       page,
-      'https://github.com/microsoft/TypeScript',
+      'https://github.com/microsoft/vscode',
       false
     );
     await wait(100);
     const tab2 = await createTab(
       page,
-      'https://github.com/microsoft/vscode',
+      'https://github.com/microsoft/vscode/issues',
       false
     );
     await wait(100);
     const tab3 = await createTab(
       page,
-      'https://github.com/microsoft/playwright',
+      'https://github.com/microsoft/vscode/pulls',
       false
     );
     await wait(500);
@@ -162,7 +164,9 @@ test.describe('Clustering Engine E2E', () => {
       // Name should contain relevant keywords
       const nameLower = mainCluster.name.toLowerCase();
       expect(
-        nameLower.includes('github') || nameLower.includes('microsoft')
+        nameLower.includes('github') ||
+          nameLower.includes('microsoft') ||
+          nameLower.includes('vscode')
       ).toBe(true);
     }
 
@@ -184,7 +188,7 @@ test.describe('Clustering Engine E2E', () => {
     await wait(100);
     const tab2 = await createTab(
       page,
-      'https://github.com/facebook/jest',
+      'https://github.com/facebook/react/issues',
       false
     );
     await wait(100);
@@ -407,7 +411,7 @@ test.describe('Clustering Engine E2E', () => {
     await wait(100);
     const tab2 = await createTab(
       page,
-      'https://github.com/rust-lang/cargo',
+      'https://github.com/rust-lang/rust/issues',
       false
     );
     await wait(100);
@@ -438,7 +442,7 @@ test.describe('Clustering Engine E2E', () => {
     // Add a new related tab
     const tab3 = await createTab(
       page,
-      'https://github.com/rust-lang/rustlings',
+      'https://github.com/rust-lang/rust/pulls',
       false
     );
     await wait(100);

@@ -19,6 +19,8 @@ Each line is one tab: `label | minute opened | how opened | url | title`.
 
 Two tabs share a label when a person would want them in one tab group because they serve one goal. Sharing a site, a language, or a topic is not enough. Mail, calendar, chat, and music are `-` unless they were opened for the task.
 
+Sessions in the `project` category cover one task spread across a code host and a tracker: two repos with tickets for each, the same mix with docs, CI or a local server, tickets whose titles share few words with the repo name, and unrelated tabs on one host that should stay apart. Some of those sessions are held out.
+
 ## Topics
 
 Each line is one task: `kind | name | phrase; phrase; ...`. `fixtures.ts` puts the phrases into page titles from typical sites for that kind. Lines starting with `single` become tabs that should stay ungrouped.

@@ -27,9 +27,9 @@ test.describe('Usage data E2E', () => {
 
   test('should count corrections only while on', async ({ page }) => {
     const tabIds: number[] = [];
-    for (const repo of ['vscode', 'TypeScript', 'playwright']) {
+    for (const path of ['vscode', 'vscode/issues', 'vscode/pulls']) {
       tabIds.push(
-        await createTab(page, `https://github.com/microsoft/${repo}`, false)
+        await createTab(page, `https://github.com/microsoft/${path}`, false)
       );
     }
     await wait(1000);

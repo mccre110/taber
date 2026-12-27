@@ -8,6 +8,11 @@ import {
   ParsedUrl,
 } from './utils/keywords';
 import { cosineTitleScore, TitleEmbeddings } from './embeddings';
+import {
+  projectAffinity,
+  projectsConflict,
+  projectsDiverge,
+} from './utils/project';
 
 /**
  * Configuration for similarity calculation
@@ -42,6 +47,19 @@ const SAME_SITE_SCORE = 0.7;
 const SHARED_PATH_SCORE = 0.3;
 /** Domain score for two subdomains of one registrable domain. */
 const SAME_DOMAIN_SCORE = 0.5;
+/** Same host, but the tabs name different projects. */
+const DIFFERENT_PROJECT_SCORE = 0.15;
+/** Cross-host tabs that share a project key. */
+const PROJECT_MATCH_SCORE = 0.9;
+/** Pair score when two tabs share a repo slug or ticket prefix. */
+const PROJECT_LINK_SCORE = 0.34;
+/**
+ * Title score below which a project conflict keeps the pair under the default
+ * threshold. A stronger title can still join two repos that belong to one task.
+ */
+const PROJECT_CONFLICT_TITLE = 0.55;
+/** Score cap for a weak-title pair whose project keys disagree. */
+const PROJECT_CONFLICT_CAP = 0.3;
 /** Decayed switch count at which the switch score reaches 1. */
 const FULL_SWITCH_COUNT = 5;
 
@@ -151,14 +169,62 @@ function calculateDomainScoreFromParsed(
   return 0;
 }
 
+function applyProjectScore(
+  hostScore: number,
+  tab1: TabMetadata,
+  tab2: TabMetadata,
+  parsed1?: ParsedUrl,
+  parsed2?: ParsedUrl
+): number {
+  const affinity = projectAffinity(
+    tab1.url,
+    tab1.title,
+    tab2.url,
+    tab2.title,
+    parsed1,
+    parsed2
+  );
+  if (affinity > 0) {
+    const local =
+      parsed1?.isIp ||
+      parsed2?.isIp ||
+      parsed1?.hostKey.startsWith('localhost') ||
+      parsed2?.hostKey.startsWith('localhost');
+    const matched = Math.max(hostScore, PROJECT_MATCH_SCORE * affinity);
+    return local ? Math.max(matched, 1) : matched;
+  }
+  if (
+    projectsConflict(
+      tab1.url,
+      tab1.title,
+      tab2.url,
+      tab2.title,
+      parsed1,
+      parsed2
+    )
+  ) {
+    return Math.min(hostScore, DIFFERENT_PROJECT_SCORE);
+  }
+  return hostScore;
+}
+
 /**
- * Calculates domain affinity score based on URLs
+ * Calculates domain affinity score based on URLs, then lets a shared project
+ * outweigh a shared hostname.
  */
 export function calculateDomainScore(
   tab1: TabMetadata,
   tab2: TabMetadata
 ): number {
-  return calculateDomainScoreFromParsed(parseUrl(tab1.url), parseUrl(tab2.url));
+  const parsed1 = parseUrl(tab1.url);
+  const parsed2 = parseUrl(tab2.url);
+  return applyProjectScore(
+    calculateDomainScoreFromParsed(parsed1, parsed2),
+    tab1,
+    tab2,
+    parsed1,
+    parsed2
+  );
 }
 
 /**
@@ -243,9 +309,10 @@ export function calculateSimilarity(
 
   const temporalOrNull = calculateTemporalScore(tab1, tab2, cfg.temporalWindow);
   const temporal = temporalOrNull ?? 0;
-  const domain = parsedUrls
-    ? calculateDomainScoreFromParsed(parsedUrls.tab1, parsedUrls.tab2)
-    : calculateDomainScore(tab1, tab2);
+  const parsed1 = parsedUrls?.tab1 ?? parseUrl(tab1.url);
+  const parsed2 = parsedUrls?.tab2 ?? parseUrl(tab2.url);
+  const hostScore = calculateDomainScoreFromParsed(parsed1, parsed2);
+  const domain = applyProjectScore(hostScore, tab1, tab2, parsed1, parsed2);
   const title = calculateTitleScore(tab1, tab2, cfg.titleEmbeddings);
   const switchScore =
     history.switchCounts.size > 0
@@ -263,13 +330,55 @@ export function calculateSimilarity(
 
   // When creation times are known, keep the original weighted sum so existing
   // weight configs stay comparable. When unknown, renormalise the rest.
-  const score =
+  let score =
     temporalOrNull !== null
       ? temporal * cfg.temporalWeight +
         domain * cfg.domainWeight +
         title * cfg.titleWeight +
         switchScore * cfg.switchWeight
       : combineScores(parts);
+
+  const affinity = projectAffinity(
+    tab1.url,
+    tab1.title,
+    tab2.url,
+    tab2.title,
+    parsed1,
+    parsed2
+  );
+  const local =
+    parsed1.isIp ||
+    parsed2.isIp ||
+    parsed1.hostKey.startsWith('localhost') ||
+    parsed2.hostKey.startsWith('localhost');
+  if (affinity >= 0.9 || (local && affinity >= 0.85)) {
+    score = Math.max(score, PROJECT_LINK_SCORE);
+  } else if (
+    projectsConflict(
+      tab1.url,
+      tab1.title,
+      tab2.url,
+      tab2.title,
+      parsed1,
+      parsed2
+    )
+  ) {
+    if (title < PROJECT_CONFLICT_TITLE) {
+      score = Math.min(score, PROJECT_CONFLICT_CAP);
+    }
+  } else if (
+    projectsDiverge(
+      tab1.url,
+      tab1.title,
+      tab2.url,
+      tab2.title,
+      parsed1,
+      parsed2
+    )
+  ) {
+    // A repo page and a host landing page share site words in the title.
+    score = Math.min(score, PROJECT_CONFLICT_CAP);
+  }
 
   return {
     tab1Id: tab1.id,

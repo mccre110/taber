@@ -123,12 +123,41 @@ describe('calculateDomainScore', () => {
     expect(score).toBeGreaterThan(0.9);
   });
 
-  it('should return 0.7+ for same domain with different base paths', () => {
-    const tab1 = createTab(1, 'https://github.com/user1/repo1', 'Tab 1', 0, []);
-    const tab2 = createTab(2, 'https://github.com/user2/repo2', 'Tab 2', 0, []);
+  it('lowers the site score when two tabs on one host name different projects', () => {
+    const tab1 = createTab(
+      1,
+      'https://github.com/user1/repo1',
+      'GitHub - user1/repo1',
+      0,
+      []
+    );
+    const tab2 = createTab(
+      2,
+      'https://github.com/user2/repo2',
+      'GitHub - user2/repo2',
+      0,
+      []
+    );
     const score = calculateDomainScore(tab1, tab2);
-    expect(score).toBeGreaterThanOrEqual(0.7);
-    expect(score).toBeLessThan(1.0);
+    expect(score).toBeLessThan(0.3);
+  });
+
+  it('raises the site score when tabs on different hosts share a project', () => {
+    const repo = createTab(
+      1,
+      'https://github.com/acme/billing/pull/12',
+      'Fix invoice rounding · acme/billing',
+      0,
+      []
+    );
+    const ticket = createTab(
+      2,
+      'https://linear.app/acme/issue/BILL-12/invoice-rounding',
+      'BILL-12 Invoice rounding',
+      0,
+      []
+    );
+    expect(calculateDomainScore(repo, ticket)).toBeGreaterThanOrEqual(0.8);
   });
 
   it('should return 0.5 for related subdomains', () => {
@@ -291,7 +320,7 @@ describe('calculateSimilarity', () => {
     expect(result.breakdown.switch).toBe(1.0);
   });
 
-  it('scores unrelated same-host tabs opened together above the default threshold', () => {
+  it('does not treat unrelated same-host projects as a match from the host alone', () => {
     const tab1 = createTab(
       1,
       'https://github.com/microsoft/vscode',
@@ -308,10 +337,9 @@ describe('calculateSimilarity', () => {
     );
     const result = calculateSimilarity(tab1, tab2, createHistory());
 
-    // Domain 0.7 * 0.25 + temporal 1.0 * 0.30 = 0.475, even with title 0.
-    expect(result.breakdown.domain).toBeGreaterThanOrEqual(0.7);
+    expect(result.breakdown.domain).toBeLessThan(0.3);
     expect(result.breakdown.title).toBe(0);
-    expect(result.score).toBeGreaterThanOrEqual(0.4);
+    expect(result.score).toBeLessThan(0.325);
   });
 
   it('should calculate high similarity for related tabs within temporal window', () => {
