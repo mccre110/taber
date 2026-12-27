@@ -6,6 +6,7 @@ import { reportError } from './developerLog';
 import { Cluster } from './types';
 import { ObserverPersistState } from './observer';
 import type { RecognizedGroups } from './recognizeGroups';
+import { USER_GROUPING_KEY } from './userGrouping';
 
 export interface ClusteringSettings {
   enabled: boolean;
@@ -48,6 +49,8 @@ export interface SessionState {
   lastCycleCompletedAt?: number;
   /** Set until the first run after groups were recognized at a start. */
   recognized?: RecognizedGroups;
+  /** Must-link tab-id pairs from private windows, kept for this session only. */
+  privateMustLink?: string[];
 }
 
 export const EMPTY_SESSION_STATE: SessionState = {
@@ -261,7 +264,11 @@ export async function clearSessionState(): Promise<void> {
  */
 export async function clearStorage(): Promise<void> {
   try {
-    await chrome.storage.local.remove([SETTINGS_KEY, CLUSTER_STATE_KEY]);
+    await chrome.storage.local.remove([
+      SETTINGS_KEY,
+      CLUSTER_STATE_KEY,
+      USER_GROUPING_KEY,
+    ]);
     await clearSessionState();
     console.log('Storage cleared');
   } catch (error) {

@@ -41,10 +41,11 @@ All stored data stays in the local browser profile.
 - **Settings** (`clusteringSettings`): whether auto-grouping is on, the similarity threshold, the grouping interval, whether grouping is paused, and the sites left out of auto-grouping. The skip-sites list is empty until you add a host.
 - **Cluster state** (`clusterState`): the current groups Taber is managing, except those in private windows. Each record includes a cluster id, the tab ids in the cluster, the group name (built from words in those tabs' titles), the group color, timestamps, the window id, and whether you renamed the group.
 - **Saved groups** (`savedGroups`): groups you minimized, and recently closed groups of two or more tabs. Each saved group stores the group title, color, and each tab's title and URL so the group can be reopened.
+- **Grouping choices** (`userGrouping`): address pairs of tabs you put in the same group, the addresses of tabs you moved into a Taber group together with that group's cluster id, and the addresses of tabs you took out of a group. Taber uses the pairs so later similar tabs can join the group you made, and uses the moved-tab addresses to keep those tabs where you put them after a restart. It stores only the addresses involved in those choices, not a copy of every open tab. Choices from private windows are not saved.
 - **Usage totals** (`usageData`): kept only while **Count my corrections** is on. See [Usage data](#usage-data-off-by-default).
 - **Developer mode** (`developerMode`): kept only while **Developer mode** is on. See [Developer mode](#developer-mode-off-by-default).
 
-Cluster state does not store a separate copy of every tab URL. Group names can contain words taken from tab titles. Saved groups do store tab titles and URLs.
+Cluster state does not store a separate copy of every tab URL. Group names can contain words taken from tab titles. Saved groups do store tab titles and URLs. Grouping choices store only the addresses of tabs you put together or moved.
 
 ### `chrome.storage.session` (kept for the current browser session)
 
@@ -52,6 +53,7 @@ Cluster state does not store a separate copy of every tab URL. Group names can c
 - Which Chrome group belongs to which cluster
 - The last group title and color Taber applied
 - Tabs you manually added to or removed from a group, and tabs that Taber treats the same way when it finds its earlier groups
+- Tab-id pairs from private windows that you put in the same group. These stay for the current browser session and are not written to `chrome.storage.local`
 - When Taber finds groups it made before an update, a reload, being turned off, or a browser restart: the cluster ids of those groups, and the tab ids of tabs that were in no group. Taber deletes these the next time it groups your tabs. They never include tabs or groups in private windows
 - Switch counts between pairs of tab ids, and the last active tab in each window
 - Open groups (`openGroups`): the current title, color, tab ids, titles, and URLs of groups that are open, so Taber can save a group if it is closed
@@ -104,7 +106,8 @@ Taber reads tab titles and URLs to group, show, and reopen your tabs. This happe
 
 ## How to delete the data
 
-- Use **Ungroup all** in the popup to remove Taber's groups
+- Use **Ungroup all** in the popup to remove Taber's groups and delete grouping choices
+- Drag a tab out of a group to drop the pairs that kept it with those tabs
 - Reopen or delete a saved group from the new tab page
 - Change or reset settings in the popup
 - Turn off **Count my corrections** in Settings to delete usage totals, or use **Clear totals** to reset them

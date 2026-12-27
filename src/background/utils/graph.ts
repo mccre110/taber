@@ -223,11 +223,13 @@ export class WeightedGraph {
   /**
    * Average-linkage clustering: merge the two clusters whose mean pairwise
    * score is highest, and only while that mean meets the threshold.
+   * Must-link pairs merge first, even when their score is below the threshold.
    */
   findAverageLinkageClusters(
     threshold: number,
     getScore: (a: number, b: number) => number,
-    canMerge?: (clusterA: number[], clusterB: number[]) => boolean
+    canMerge?: (clusterA: number[], clusterB: number[]) => boolean,
+    mustMerge?: (clusterA: number[], clusterB: number[]) => boolean
   ): number[][] {
     const ids = this.getNodeIds();
     const n = ids.length;
@@ -259,7 +261,10 @@ export class WeightedGraph {
           if (blocked[i * n + j]) {
             continue;
           }
-          const mean = sums[i * n + j] / (sizeI * members[j].length);
+          const linked = mustMerge?.(members[i], members[j]) ?? false;
+          const mean = linked
+            ? Number.POSITIVE_INFINITY
+            : sums[i * n + j] / (sizeI * members[j].length);
           if (mean > bestMean) {
             bestMean = mean;
             bestX = x;
@@ -267,7 +272,10 @@ export class WeightedGraph {
           }
         }
       }
-      if (bestX === -1 || bestMean < threshold) {
+      if (
+        bestX === -1 ||
+        (bestMean < threshold && bestMean !== Number.POSITIVE_INFINITY)
+      ) {
         break;
       }
       const i = active[bestX];

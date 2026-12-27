@@ -34,6 +34,20 @@ import {
   type RecognizedGroups,
 } from './recognizeGroups';
 import {
+  addMustLink,
+  clearDragOut,
+  clearUserGrouping,
+  lastingUrlsFromTabs,
+  loadUserGrouping,
+  mustLinkPairsForTabs,
+  recordDragIn,
+  recordDragOut,
+  restoreDragDecisions,
+  saveUserGrouping,
+  type UserGrouping,
+  EMPTY_USER_GROUPING,
+} from './userGrouping';
+import {
   loadSettings,
   saveSettings,
   loadClusterState,
@@ -74,6 +88,7 @@ import {
   clearDeveloperLog,
   errorText,
   isDeveloperModeOn,
+  isPrivate,
   loadDeveloperLog,
   log,
   logNewTabId,
@@ -106,6 +121,8 @@ const tabCreationTimes = new Map<number, number>();
 let isPaused = false;
 const manualGroupAdditions = new Map<number, number>();
 const manualGroupRemovals = new Set<number>();
+let lastingChoices: UserGrouping = { ...EMPTY_USER_GROUPING };
+const privateMustLink = new Set<string>();
 let applyingGroupsCount = 0;
 let currentSettings: ClusteringSettings = { ...DEFAULT_SETTINGS };
 
@@ -192,6 +209,7 @@ async function persistSessionState(): Promise<void> {
     lastCycleFingerprint,
     lastCycleCompletedAt,
     recognized,
+    privateMustLink: Array.from(privateMustLink),
   };
   await saveSessionState(state);
 }
@@ -215,6 +233,10 @@ async function restoreSessionState(state: SessionState): Promise<void> {
   }
   observer.importPersistState(state.observer);
   recognized = state.recognized;
+  privateMustLink.clear();
+  for (const pair of state.privateMustLink || []) {
+    privateMustLink.add(pair);
+  }
   followNewTabIds();
   lastCycleFingerprint = state.lastCycleFingerprint;
   lastCycleCompletedAt = state.lastCycleCompletedAt;
@@ -227,6 +249,12 @@ function followNewTabIds(): void {
   const removals = [...manualGroupRemovals].map(currentTabId);
   manualGroupRemovals.clear();
   removals.forEach((tabId) => manualGroupRemovals.add(tabId));
+  const privatePairs = [...privateMustLink].map((pair) => {
+    const [left, right] = pair.split('-').map(Number);
+    return pairKey(currentTabId(left), currentTabId(right));
+  });
+  privateMustLink.clear();
+  privatePairs.forEach((pair) => privateMustLink.add(pair));
   clusters = clusters.map((cluster) => ({
     ...cluster,
     tabIds: cluster.tabIds.map(currentTabId),
@@ -258,7 +286,117 @@ function fingerprintContext() {
     settings: currentSettings,
     manualGroupAdditions,
     manualGroupRemovals,
+    mustLinkUrls: lastingChoices.mustLink,
+    privateMustLink,
   };
+}
+
+function applyLastingDragDecisions(tabs: chrome.tabs.Tab[]): void {
+  restoreDragDecisions(
+    tabs,
+    lastingChoices,
+    getGroupMapping(),
+    manualGroupAdditions,
+    manualGroupRemovals
+  );
+}
+
+let lastingWrites: Promise<unknown> = Promise.resolve();
+function writeLasting(work: () => Promise<void>): Promise<void> {
+  const result = lastingWrites.then(work);
+  lastingWrites = result.catch(() => {});
+  return result;
+}
+
+async function persistLastingChoices(): Promise<void> {
+  await saveUserGrouping(lastingChoices);
+}
+
+async function rememberPrivateMustLink(
+  tabId: number,
+  groupId: number
+): Promise<void> {
+  const currentId = currentTabId(tabId);
+  const members = await chrome.tabs.query({});
+  for (const member of members) {
+    if (member.id === undefined || member.groupId !== groupId) {
+      continue;
+    }
+    const memberId = currentTabId(member.id);
+    if (memberId === currentId) continue;
+    privateMustLink.add(pairKey(currentId, memberId));
+  }
+}
+
+function forgetPrivateMustLink(tabId: number): void {
+  for (const pair of [...privateMustLink]) {
+    const [left, right] = pair.split('-').map(Number);
+    if (left === tabId || right === tabId) privateMustLink.delete(pair);
+  }
+}
+
+async function rememberUserMove(
+  tabId: number,
+  groupId: number,
+  tab: chrome.tabs.Tab
+): Promise<void> {
+  await writeLasting(async () => {
+    const currentId = currentTabId(tabId);
+    if (isPrivate(tab)) {
+      if (groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE) {
+        await rememberPrivateMustLink(currentId, groupId);
+      } else {
+        forgetPrivateMustLink(currentId);
+        forgetPrivateMustLink(tabId);
+      }
+      await persistSessionState();
+      return;
+    }
+    const url = tab.url;
+    if (!url) return;
+    if (groupId === chrome.tabGroups.TAB_GROUP_ID_NONE) {
+      lastingChoices = recordDragOut(lastingChoices, url);
+      await persistLastingChoices();
+      return;
+    }
+    const clusterId = getGroupMapping().find(
+      (mapping) => mapping.groupId === groupId
+    )?.clusterId;
+    const members = await chrome.tabs.query({});
+    const others = lastingUrlsFromTabs(
+      members.filter(
+        (member) =>
+          member.groupId === groupId &&
+          member.id !== tabId &&
+          currentTabId(member.id ?? -1) !== currentId
+      )
+    );
+    if (clusterId) {
+      lastingChoices = recordDragIn(lastingChoices, url, clusterId);
+    } else {
+      lastingChoices = {
+        ...lastingChoices,
+        draggedOut: lastingChoices.draggedOut.filter((entry) => entry !== url),
+      };
+    }
+    if (others.length > 0) {
+      lastingChoices = addMustLink(lastingChoices, url, others);
+    }
+    await persistLastingChoices();
+  });
+}
+
+async function restoreLastingDragDecisions(
+  tabs?: chrome.tabs.Tab[]
+): Promise<void> {
+  lastingChoices = await loadUserGrouping();
+  restoreDragDecisions(
+    tabs ?? (await chrome.tabs.query({})),
+    lastingChoices,
+    getGroupMapping(),
+    manualGroupAdditions,
+    manualGroupRemovals
+  );
 }
 
 function handleObserverEvent(event: TabEvent): void {
@@ -274,6 +412,7 @@ function handleObserverEvent(event: TabEvent): void {
     tabCreationTimes.delete(event.tabId);
     manualGroupAdditions.delete(event.tabId);
     manualGroupRemovals.delete(event.tabId);
+    forgetPrivateMustLink(event.tabId);
     persistSessionState().catch(console.error);
   }
 
@@ -285,7 +424,7 @@ const tabUpdateBuffer: Array<{
   tabId: number;
   changeInfo: chrome.tabs.TabChangeInfo;
   applyingGroupsAtEvent: boolean;
-  incognito: boolean;
+  tab: chrome.tabs.Tab;
 }> = [];
 let stateRestoredDone = false;
 let resolveStateRestored!: () => void;
@@ -301,7 +440,8 @@ function flushBufferedEvents(): void {
       currentTabId(update.tabId),
       update.changeInfo,
       update.applyingGroupsAtEvent,
-      update.incognito
+      update.tab,
+      Boolean(update.tab.incognito)
     );
   }
   tabUpdateBuffer.length = 0;
@@ -329,6 +469,7 @@ function handleTabUpdated(
   tabId: number,
   changeInfo: chrome.tabs.TabChangeInfo,
   applyingGroupsAtEvent: boolean,
+  tab: chrome.tabs.Tab,
   clustersIncludeMove = false
 ): void {
   if (changeInfo.groupId !== undefined && !applyingGroupsAtEvent) {
@@ -366,6 +507,7 @@ function handleTabUpdated(
         manualGroupAdditions.set(tabId, groupId);
         manualGroupRemovals.delete(tabId);
         persistSessionState().catch(console.error);
+        rememberUserMove(tabId, groupId, tab).catch(console.error);
       }
     } else {
       const cluster = clusters.find((c) => c.tabIds.includes(tabId));
@@ -381,6 +523,9 @@ function handleTabUpdated(
             `Tab ${tabId} was taken out of its group, not by Taber, so Taber leaves it out`
         );
         manualGroupRemovals.add(tabId);
+        rememberUserMove(tabId, chrome.tabGroups.TAB_GROUP_ID_NONE, tab).catch(
+          console.error
+        );
       }
       manualGroupAdditions.delete(tabId);
       persistSessionState().catch(console.error);
@@ -401,16 +546,17 @@ chrome.tabs.onUpdated.addListener(
         tabId,
         changeInfo,
         applyingGroupsAtEvent,
-        incognito: tab.incognito,
+        tab,
       });
       return;
     }
-    handleTabUpdated(tabId, changeInfo, applyingGroupsAtEvent);
+    handleTabUpdated(tabId, changeInfo, applyingGroupsAtEvent, tab);
   }
 );
 
 async function getTabMetadata(isRun = false): Promise<TabMetadata[]> {
   const tabs = await chrome.tabs.query({});
+  applyLastingDragDecisions(tabs);
   const managed = managedGroupIds();
   if (isRun && isDeveloperModeOn()) {
     logConsideredTabs(tabs, managed, currentSettings.skipSites ?? []);
@@ -548,6 +694,7 @@ function nextClusters(
     groupedClusterIds: new Set(
       getGroupMapping().map((mapping) => mapping.clusterId)
     ),
+    manualTabIds: new Set(manualGroupAdditions.keys()),
   };
   // Names and colors depend on every tab in a pass, so private tabs get their
   // own and cannot shape what is saved for normal windows.
@@ -562,8 +709,18 @@ function nextClusters(
     );
     const next =
       existing.length === 0
-        ? clusterTabs(tabs, history, clusteringConfig)
-        : updateClusters(existing, tabs, history, clusteringConfig);
+        ? clusterTabs(tabs, history, {
+            ...clusteringConfig,
+            mustLink: incognito
+              ? privateMustLink
+              : mustLinkPairsForTabs(tabs, lastingChoices.mustLink),
+          })
+        : updateClusters(existing, tabs, history, {
+            ...clusteringConfig,
+            mustLink: incognito
+              ? privateMustLink
+              : mustLinkPairsForTabs(tabs, lastingChoices.mustLink),
+          });
     return next.map((cluster) => ({ ...cluster, incognito }));
   });
 }
@@ -894,6 +1051,7 @@ async function initializeAutoGrouping(): Promise<void> {
     syncDebugHooks();
     const hadPersistedSession = sessionHadPersistedState(sessionState);
     await restoreSessionState(sessionState);
+    lastingChoices = await loadUserGrouping();
     await loadUsageData();
 
     currentSettings = await loadSettings();
@@ -914,6 +1072,7 @@ async function initializeAutoGrouping(): Promise<void> {
       } catch (error) {
         reportError('Failed to recognize earlier groups', error);
       }
+      await restoreLastingDragDecisions(await chrome.tabs.query({}));
     }
     const savedClusters = await loadClusterState();
     if (savedClusters.length > 0) {
@@ -1036,6 +1195,7 @@ async function forgetSession(): Promise<void> {
   tabCreationTimes.clear();
   manualGroupAdditions.clear();
   manualGroupRemovals.clear();
+  privateMustLink.clear();
   clearGroupMapping();
   recognized = undefined;
   lastCycleFingerprint = undefined;
@@ -1125,6 +1285,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         clusters = [];
         manualGroupAdditions.clear();
         manualGroupRemovals.clear();
+        privateMustLink.clear();
+        lastingChoices = {
+          mustLink: [],
+          draggedIn: [],
+          draggedOut: [],
+        };
+        await clearUserGrouping();
         await saveClusterState([]);
         await persistSessionState();
       } finally {
@@ -1319,6 +1486,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
 async function groupTabsNow(): Promise<void> {
   manualGroupRemovals.clear();
+  lastingChoices = clearDragOut(lastingChoices);
+  await persistLastingChoices();
   if (recognized) recognized.looseTabIds = [];
   await countUsage('regroups');
   await enqueueCycle(true, 'Group tabs now');

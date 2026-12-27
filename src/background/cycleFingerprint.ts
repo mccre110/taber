@@ -1,6 +1,7 @@
 import { ClusteringSettings, SessionState } from './storage';
 import { getGroupMapping, getLastAppliedStyles } from './groupManager';
 import { getObserver } from './observer';
+import { mustLinkPairsForTabs } from './userGrouping';
 
 export const CYCLE_FINGERPRINT_MAX_AGE_MS = 10 * 60 * 1000;
 
@@ -8,6 +9,8 @@ export interface CycleFingerprintContext {
   settings: ClusteringSettings;
   manualGroupAdditions: Map<number, number>;
   manualGroupRemovals: Set<number>;
+  mustLinkUrls?: Array<[string, string]>;
+  privateMustLink?: Set<string>;
 }
 
 function sortedRecord(
@@ -62,6 +65,21 @@ function cycleOutsidePayload(
     },
     manualAdditions: sortedNumberRecord(ctx.manualGroupAdditions),
     manualRemovals: Array.from(ctx.manualGroupRemovals).sort((a, b) => a - b),
+    mustLink: Array.from(
+      new Set([
+        ...(ctx.privateMustLink ?? []),
+        ...mustLinkPairsForTabs(
+          tabs
+            .filter((tab) => tab.id !== undefined && tab.incognito === false)
+            .map((tab) => ({
+              id: tab.id!,
+              url: tab.url,
+              windowId: tab.windowId,
+            })),
+          ctx.mustLinkUrls ?? []
+        ),
+      ])
+    ).sort(),
     switchCounts: switchPartsFromObserver(),
   };
 }
@@ -136,6 +154,7 @@ export function sessionHadPersistedState(state: SessionState): boolean {
     Object.keys(state.manualGroupAdditions).length > 0 ||
     Object.keys(state.observer.switchCounts).length > 0 ||
     Object.keys(state.observer.lastActivatedByWindow).length > 0 ||
+    (state.privateMustLink?.length ?? 0) > 0 ||
     state.lastCycleCompletedAt !== undefined
   );
 }

@@ -617,4 +617,58 @@ describe('Clustering Engine', () => {
       expect(updated[0].tabIds).toEqual([1]); // Tab 2 removed
     });
   });
+
+  describe('must-link rules', () => {
+    test('puts must-linked tabs together before scoring the rest', () => {
+      const now = Date.now();
+      const tabs: TabMetadata[] = [
+        {
+          ...createTab(
+            1,
+            'Falcon Migration Guide',
+            'https://falcon.example/1',
+            now
+          ),
+          keywords: ['falcon', 'migration'],
+        },
+        {
+          ...createTab(
+            2,
+            'Falcon Migration Map',
+            'https://falcon.example/2',
+            now
+          ),
+          keywords: ['falcon', 'migration'],
+        },
+        {
+          ...createTab(3, 'Sourdough Bread', 'https://bread.example/3', now),
+          keywords: ['sourdough', 'bread'],
+        },
+        {
+          ...createTab(4, 'Sourdough Starter', 'https://bread.example/4', now),
+          keywords: ['sourdough', 'starter'],
+        },
+      ];
+      const history = createHistory();
+      const similarityMatrix = TabSimilarityStore.fromTabs(tabs, history);
+
+      const withoutRule = clusterTabs(tabs, history, {
+        threshold: 0.325,
+        similarityMatrix,
+      });
+      const recipeAlone = withoutRule.find((cluster) =>
+        cluster.tabIds.includes(3)
+      );
+      expect(recipeAlone?.tabIds).not.toEqual(expect.arrayContaining([1, 2]));
+
+      const withRule = clusterTabs(tabs, history, {
+        threshold: 0.325,
+        similarityMatrix,
+        mustLink: new Set(['1-3', '2-3']),
+      });
+      const together = withRule.find((cluster) => cluster.tabIds.includes(3));
+      expect(together?.tabIds).toEqual(expect.arrayContaining([1, 2, 3]));
+      expect(together?.tabIds).toEqual(expect.arrayContaining([4]));
+    });
+  });
 });
