@@ -527,17 +527,72 @@ describe('Group Manager', () => {
   });
 
   describe('ungroupAll', () => {
-    it('should ungroup all grouped tabs', async () => {
-      // Create grouped tabs
-      createMockTab(1, 'https://github.com/repo1', 'Repo 1', 1);
-      createMockTab(2, 'https://github.com/repo2', 'Repo 2', 1);
-      createMockTab(3, 'https://aws.amazon.com', 'AWS', 2);
-      createMockTab(4, 'https://example.com', 'Example'); // Not grouped
+    it('should ungroup tabs in groups Taber made', async () => {
+      createMockTab(1, 'https://github.com/repo1', 'Repo 1');
+      createMockTab(2, 'https://github.com/repo2', 'Repo 2');
+      createMockTab(3, 'https://aws.amazon.com', 'AWS');
+      createMockTab(4, 'https://docs.aws.amazon.com', 'AWS Docs');
+      createMockTab(5, 'https://example.com', 'Example');
+
+      await applyGroups([
+        createCluster('github', [1, 2], 'GitHub', 'blue'),
+        createCluster('aws', [3, 4], 'AWS', 'orange'),
+      ]);
 
       await ungroupAll();
 
-      // Verify all grouped tabs were ungrouped
-      expect(chrome.tabs.ungroup).toHaveBeenCalledWith([1, 2, 3]);
+      expect(chrome.tabs.ungroup).toHaveBeenCalledWith([1, 2, 3, 4]);
+      expect(mockTabs.get(1)!.groupId).toBe(chrome.tabGroups.TAB_GROUP_ID_NONE);
+      expect(mockTabs.get(2)!.groupId).toBe(chrome.tabGroups.TAB_GROUP_ID_NONE);
+      expect(mockTabs.get(3)!.groupId).toBe(chrome.tabGroups.TAB_GROUP_ID_NONE);
+      expect(mockTabs.get(4)!.groupId).toBe(chrome.tabGroups.TAB_GROUP_ID_NONE);
+      expect(mockTabs.get(5)!.groupId).toBe(chrome.tabGroups.TAB_GROUP_ID_NONE);
+    });
+
+    it('should leave a group the user made', async () => {
+      createMockTab(1, 'https://github.com/repo1', 'Repo 1');
+      createMockTab(2, 'https://github.com/repo2', 'Repo 2');
+      createMockTab(3, 'https://violin.example/lesson', 'Violin lesson', 7);
+      createMockTab(4, 'https://violin.example/bow', 'Violin bow', 7);
+      mockGroups.set(7, {
+        id: 7,
+        collapsed: false,
+        color: 'red',
+        title: 'MY GROUP',
+        windowId: 1,
+      });
+
+      await applyGroups([createCluster('github', [1, 2], 'GitHub', 'blue')]);
+      const taberGroupId = mockTabs.get(1)!.groupId;
+      (chrome.tabs.ungroup as jest.Mock).mockClear();
+
+      await ungroupAll();
+
+      expect(chrome.tabs.ungroup).toHaveBeenCalledWith([1, 2]);
+      expect(mockTabs.get(1)!.groupId).toBe(chrome.tabGroups.TAB_GROUP_ID_NONE);
+      expect(mockTabs.get(2)!.groupId).toBe(chrome.tabGroups.TAB_GROUP_ID_NONE);
+      expect(mockTabs.get(3)!.groupId).toBe(7);
+      expect(mockTabs.get(4)!.groupId).toBe(7);
+      expect(mockGroups.get(7)!.title).toBe('MY GROUP');
+      expect(taberGroupId).not.toBe(7);
+    });
+
+    it('should not ungroup when only user-made groups exist', async () => {
+      createMockTab(1, 'https://violin.example/lesson', 'Violin lesson', 7);
+      createMockTab(2, 'https://violin.example/bow', 'Violin bow', 7);
+      mockGroups.set(7, {
+        id: 7,
+        collapsed: false,
+        color: 'red',
+        title: 'MY GROUP',
+        windowId: 1,
+      });
+
+      await ungroupAll();
+
+      expect(chrome.tabs.ungroup).not.toHaveBeenCalled();
+      expect(mockTabs.get(1)!.groupId).toBe(7);
+      expect(mockTabs.get(2)!.groupId).toBe(7);
     });
 
     it('should clear group mapping', async () => {

@@ -58,8 +58,8 @@ describe('Settings Persistence E2E', () => {
 
   beforeEach(async () => {
     await popup.evaluate(() => chrome.storage.local.clear());
-    await send({ action: 'clear' });
     await send({ action: 'ungroupAll' });
+    await send({ action: 'clear' });
     await sleep(500);
   });
 
