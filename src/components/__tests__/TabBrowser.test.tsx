@@ -135,6 +135,25 @@ describe('TabBrowser', () => {
     await waitFor(() => expect(chrome.tabs.ungroup).toHaveBeenCalledWith(4));
   });
 
+  it('renames a group from the popup', async () => {
+    (chrome.runtime.sendMessage as jest.Mock).mockResolvedValue({
+      success: true,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rename Lisbon' }));
+    const input = screen.getByRole('textbox', { name: 'Rename Lisbon' });
+    fireEvent.change(input, { target: { value: 'Portugal trip' } });
+    fireEvent.submit(input.closest('form')!);
+
+    await waitFor(() =>
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+        action: 'renameGroup',
+        groupId: 9,
+        title: 'Portugal trip',
+      })
+    );
+  });
+
   it('should update when a tab is removed', async () => {
     jest.useFakeTimers();
     try {

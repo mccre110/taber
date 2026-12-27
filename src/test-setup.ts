@@ -157,4 +157,10 @@ global.chrome = {
     update: jest.fn(),
     getCurrent: jest.fn().mockResolvedValue({ id: 1 }),
   },
+  commands: {
+    onCommand: {
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+    },
+  },
 } as any;

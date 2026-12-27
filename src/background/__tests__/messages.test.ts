@@ -26,6 +26,7 @@ const mockStorageSet = jest.fn();
   tabGroups: {
     update: mockTabGroupsUpdate,
     query: mockTabGroupsQuery,
+    get: jest.fn(),
   },
   storage: {
     local: {
@@ -49,6 +50,11 @@ const mockStorageSet = jest.fn();
       addListener: jest.fn(),
     },
     onInstalled: {
+      addListener: jest.fn(),
+    },
+  },
+  commands: {
+    onCommand: {
       addListener: jest.fn(),
     },
   },
@@ -219,5 +225,56 @@ describe('Background Message Handlers', () => {
 
     expect(result).toBe(false);
     expect(sendResponse).not.toHaveBeenCalled();
+  });
+
+  it('renames a group and rejects an empty name', async () => {
+    mockTabGroupsUpdate.mockResolvedValue(undefined);
+    const sendResponse = jest.fn();
+
+    messageHandler(
+      { action: 'renameGroup', groupId: 9, title: '  Portugal trip  ' },
+      {},
+      sendResponse
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(mockTabGroupsUpdate).toHaveBeenCalledWith(9, {
+      title: 'Portugal trip',
+    });
+    expect(sendResponse).toHaveBeenCalledWith({ success: true });
+
+    const emptyResponse = jest.fn();
+    messageHandler(
+      { action: 'renameGroup', groupId: 9, title: '   ' },
+      {},
+      emptyResponse
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(emptyResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false })
+    );
+  });
+
+  it('pauses and groups from keyboard commands', async () => {
+    const commandListener = (chrome.commands.onCommand.addListener as jest.Mock)
+      .mock.calls[0][0];
+
+    commandListener('toggle-pause');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      clusteringSettings: expect.objectContaining({
+        autogroupingPaused: true,
+      }),
+    });
+
+    commandListener('toggle-pause');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      clusteringSettings: expect.objectContaining({
+        autogroupingPaused: false,
+      }),
+    });
+
+    commandListener('group-tabs-now');
+    await new Promise((resolve) => setTimeout(resolve, 100));
   });
 });

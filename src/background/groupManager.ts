@@ -885,23 +885,35 @@ export async function readPrivateClusters(): Promise<Cluster[]> {
     (tab) => tab.incognito && tab.id !== undefined
   );
   const now = Date.now();
-  return mappings.flatMap(({ clusterId, groupId }) => {
+  const clusters: Cluster[] = [];
+  for (const { clusterId, groupId } of mappings) {
     const members = privateTabs.filter((tab) => tab.groupId === groupId);
     if (members.length === 0) {
-      return [];
+      continue;
     }
     const style = lastAppliedStyles.get(groupId);
-    return {
+    let title = style?.title ?? '';
+    let userNamed = false;
+    try {
+      const group = await chrome.tabGroups.get(groupId);
+      title = group.title || title;
+      userNamed = Boolean(style && (group.title || '') !== style.title);
+    } catch {
+      // The group closed while the worker was starting.
+    }
+    clusters.push({
       id: clusterId,
       tabIds: members.map((tab) => tab.id!),
-      name: style?.title ?? '',
+      name: title,
       color: style?.color ?? 'grey',
       createdAt: now,
       updatedAt: now,
       windowId: members[0].windowId,
+      userNamed: userNamed || undefined,
       incognito: true,
-    };
-  });
+    });
+  }
+  return clusters;
 }
 
 export function getLastAppliedStyles(): Record<string, AppliedGroupStyle> {

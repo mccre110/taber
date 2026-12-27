@@ -123,6 +123,7 @@ export async function recognizeGroups(
         createdAt: record.createdAt,
         updatedAt: Date.now(),
         windowId: group.windowId,
+        userNamed: record.userNamed,
         incognito: false,
       });
       result.mappings.push({ clusterId: record.id, groupId: group.id });
