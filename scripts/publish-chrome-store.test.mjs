@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -9,10 +9,20 @@ import { fileURLToPath } from 'node:url';
 import {
   compareChromeVersions,
   decideStoreAction,
+  fetchChromeStoreStatus,
   missingStoreVars,
   planStoreJob,
   publishChromeStore,
+  requireStoreConfig,
+  summarizeStoreStatus,
 } from './publish-chrome-store.mjs';
+
+const statusWorkflow = fileURLToPath(
+  new URL('../.github/workflows/chrome-store-status.yml', import.meta.url),
+);
+const releaseWorkflow = fileURLToPath(
+  new URL('../.github/workflows/release.yml', import.meta.url),
+);
 
 const script = fileURLToPath(new URL('./publish-chrome-store.mjs', import.meta.url));
 
@@ -257,5 +267,193 @@ describe('CLI skip path', () => {
     });
     assert.equal(result.status, 0);
     assert.match(result.stdout, /Skipping Chrome Web Store publish: missing repository variables/);
+  });
+});
+
+describe('requireStoreConfig', () => {
+  it('fails clearly when repository variables are missing', () => {
+    assert.throws(
+      () => requireStoreConfig({ CWS_PUBLISHER_ID: 'publisher-1' }),
+      /Chrome Web Store sign-in failed: missing repository variables CWS_EXTENSION_ID, CWS_WIF_PROVIDER, CWS_SERVICE_ACCOUNT/,
+    );
+  });
+});
+
+describe('summarizeStoreStatus', () => {
+  it('prints the published version and submitted review state', () => {
+    assert.deepEqual(
+      summarizeStoreStatus(
+        status({
+          published: '1.0.1',
+          submittedState: 'PENDING_REVIEW',
+          submittedVersion: '1.0.2',
+        }),
+      ),
+      { publishedVersion: '1.0.1', reviewState: 'PENDING_REVIEW' },
+    );
+  });
+
+  it('uses the published state when nothing is in review', () => {
+    assert.deepEqual(summarizeStoreStatus(status({ published: '1.0.1' })), {
+      publishedVersion: '1.0.1',
+      reviewState: 'PUBLISHED',
+    });
+  });
+});
+
+describe('fetchChromeStoreStatus', () => {
+  it('calls only fetchStatus and prints version and review state', async () => {
+    const calls = [];
+    const { server, base } = await listen(async (req, res) => {
+      calls.push({ method: req.method, url: req.url });
+      res.setHeader('Content-Type', 'application/json');
+      if (req.url.endsWith(':fetchStatus')) {
+        res.end(
+          JSON.stringify(
+            status({
+              published: '1.0.1',
+              submittedState: 'PENDING_REVIEW',
+              submittedVersion: '1.0.2',
+            }),
+          ),
+        );
+        return;
+      }
+      res.statusCode = 404;
+      res.end('{}');
+    });
+
+    try {
+      const result = await fetchChromeStoreStatus({
+        apiBase: base,
+        env: { ...configured, CWS_ACCESS_TOKEN: 'test-token' },
+      });
+      assert.equal(
+        result.message,
+        'Published version: 1.0.1\nReview state: PENDING_REVIEW',
+      );
+      assert.deepEqual(calls, [
+        {
+          method: 'GET',
+          url: '/v2/publishers/publisher-1/items/pcchmnanagcpncilcncnpphcpljiojii:fetchStatus',
+        },
+      ]);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('fails clearly when sign-in did not provide a token', async () => {
+    await assert.rejects(
+      () => fetchChromeStoreStatus({ env: configured }),
+      /Chrome Web Store sign-in failed: CWS_ACCESS_TOKEN is missing/,
+    );
+  });
+
+  it('fails clearly when the status call fails', async () => {
+    const { server, base } = await listen(async (_req, res) => {
+      res.statusCode = 403;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ error: { message: 'caller cannot read item' } }));
+    });
+
+    try {
+      await assert.rejects(
+        () =>
+          fetchChromeStoreStatus({
+            apiBase: base,
+            env: { ...configured, CWS_ACCESS_TOKEN: 'test-token' },
+          }),
+        /Chrome Web Store status call failed: .*403.*caller cannot read item/,
+      );
+    } finally {
+      server.close();
+    }
+  });
+});
+
+describe('CLI status path', () => {
+  it('prints version and review state without printing the access token', async () => {
+    const token = 'super-secret-access-token';
+    const { server, base } = await listen(async (req, res) => {
+      res.setHeader('Content-Type', 'application/json');
+      if (req.url.endsWith(':fetchStatus')) {
+        res.end(JSON.stringify(status({ published: '1.0.1' })));
+        return;
+      }
+      res.statusCode = 500;
+      res.end('unexpected store call');
+    });
+
+    try {
+      const result = await new Promise((resolve, reject) => {
+        const child = spawn(process.execPath, [script, '--status'], {
+          env: {
+            ...process.env,
+            ...configured,
+            CWS_ACCESS_TOKEN: token,
+            CWS_API_BASE: base,
+          },
+        });
+        let stdout = '';
+        let stderr = '';
+        child.stdout.on('data', (chunk) => {
+          stdout += chunk;
+        });
+        child.stderr.on('data', (chunk) => {
+          stderr += chunk;
+        });
+        child.on('error', reject);
+        child.on('close', (status) => resolve({ status, stdout, stderr }));
+      });
+      assert.equal(result.status, 0);
+      assert.equal(
+        result.stdout.trim(),
+        'Published version: 1.0.1\nReview state: PUBLISHED',
+      );
+      assert.equal(result.stdout.includes(token), false);
+      assert.equal(result.stderr.includes(token), false);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('exits 1 when repository variables are missing', () => {
+    const result = spawnSync(process.execPath, [script, '--require-config'], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        CWS_PUBLISHER_ID: '',
+        CWS_EXTENSION_ID: '',
+        CWS_WIF_PROVIDER: '',
+        CWS_SERVICE_ACCOUNT: '',
+      },
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Chrome Web Store sign-in failed: missing repository variables/);
+  });
+});
+
+describe('status workflow', () => {
+  it('is manual only and reuses the release sign-in settings', () => {
+    const workflow = fs.readFileSync(statusWorkflow, 'utf8');
+    const release = fs.readFileSync(releaseWorkflow, 'utf8');
+    assert.match(workflow, /\non:\n {2}workflow_dispatch:\n/);
+    assert.doesNotMatch(workflow, /\n {2}(push|pull_request|release|schedule):/);
+    assert.match(workflow, /publish-chrome-store\.mjs --status/);
+    assert.doesNotMatch(workflow, /:upload|:publish|publish-chrome-store\.mjs\n/);
+    for (const setting of [
+      'google-github-actions/auth@v3',
+      'workload_identity_provider: ${{ vars.CWS_WIF_PROVIDER }}',
+      'service_account: ${{ vars.CWS_SERVICE_ACCOUNT }}',
+      'token_format: access_token',
+      'access_token_scopes: https://www.googleapis.com/auth/chromewebstore',
+      'access_token_lifetime: 1800s',
+      'create_credentials_file: false',
+      'export_environment_variables: false',
+    ]) {
+      assert.equal(workflow.includes(setting), true);
+      assert.equal(release.includes(setting), true);
+    }
   });
 });

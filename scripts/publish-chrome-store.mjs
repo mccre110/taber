@@ -3,9 +3,14 @@
 // Usage:
 //   node scripts/publish-chrome-store.mjs --check
 //   node scripts/publish-chrome-store.mjs
+//   node scripts/publish-chrome-store.mjs --status
+//   node scripts/publish-chrome-store.mjs --require-config
 //
 // --check decides whether the store job should run. Missing repository
 // variables or a tag that is not vX.Y.Z skip with a message and exit 0.
+// --require-config fails if a repository variable is missing.
+// --status signs in with CWS_ACCESS_TOKEN, calls only fetchStatus, and prints
+// the published version and review state. It does not upload or publish.
 // The publish path needs CWS_ACCESS_TOKEN and talks to the Chrome Web Store API.
 
 import { execFileSync } from 'node:child_process';
@@ -122,6 +127,27 @@ export function planStoreJob({ tag, env = process.env } = {}) {
     proceed: true,
     message: `Chrome Web Store publish is configured for ${tag}.`,
   };
+}
+
+export function requireStoreConfig(env = process.env) {
+  const missing = missingStoreVars(env);
+  if (missing.length > 0) {
+    throw new Error(
+      `Chrome Web Store sign-in failed: missing repository variable${
+        missing.length === 1 ? '' : 's'
+      } ${missing.join(', ')}.`,
+    );
+  }
+}
+
+export function summarizeStoreStatus(status) {
+  const published = status?.publishedItemRevisionStatus;
+  const submitted = status?.submittedItemRevisionStatus;
+  const publishedVersion = channelVersion(published) || (published ? 'unknown' : 'none');
+  const submittedState = String(submitted?.state ?? '').trim();
+  const publishedState = String(published?.state ?? '').trim();
+  const reviewState = submittedState || publishedState || 'none';
+  return { publishedVersion, reviewState };
 }
 
 function writeOutput(name, value) {
@@ -279,7 +305,52 @@ export async function publishChromeStore({
   };
 }
 
+export async function fetchChromeStoreStatus({
+  env = process.env,
+  apiBase = env.CWS_API_BASE || STORE_HOST,
+} = {}) {
+  requireStoreConfig(env);
+
+  const token = String(env.CWS_ACCESS_TOKEN ?? '').trim();
+  if (!token) {
+    throw new Error(
+      'Chrome Web Store sign-in failed: CWS_ACCESS_TOKEN is missing.',
+    );
+  }
+
+  let status;
+  try {
+    status = await fetchStatus({
+      token,
+      publisherId: env.CWS_PUBLISHER_ID.trim(),
+      extensionId: env.CWS_EXTENSION_ID.trim(),
+      apiBase,
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `Chrome Web Store status call failed: ${detail.split(token).join('[redacted]')}`,
+    );
+  }
+
+  const summary = summarizeStoreStatus(status);
+  return {
+    ...summary,
+    message: `Published version: ${summary.publishedVersion}\nReview state: ${summary.reviewState}`,
+  };
+}
+
 async function main(argv = process.argv.slice(2)) {
+  if (argv.includes('--status')) {
+    const result = await fetchChromeStoreStatus({ env: process.env });
+    console.log(result.message);
+    return;
+  }
+  if (argv.includes('--require-config')) {
+    requireStoreConfig(process.env);
+    console.log('Chrome Web Store configuration is present.');
+    return;
+  }
   const checkOnly = argv.includes('--check');
   const tag = process.env.TAG || process.env.GITHUB_REF_NAME || '';
   const plan = planStoreJob({ tag, env: process.env });
@@ -297,7 +368,9 @@ const invokedDirectly =
 
 if (invokedDirectly) {
   main().catch((error) => {
-    console.error(error instanceof Error ? error.message : error);
+    const message = error instanceof Error ? error.message : String(error);
+    const token = String(process.env.CWS_ACCESS_TOKEN ?? '').trim();
+    console.error(token ? message.split(token).join('[redacted]') : message);
     process.exit(1);
   });
 }
