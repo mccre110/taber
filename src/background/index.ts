@@ -125,12 +125,46 @@ const DEBOUNCE_MAX_MS = 15000;
 let lastCycleFingerprint: string | undefined;
 let lastCycleCompletedAt: number | undefined;
 
-(globalThis as any).observer = observer;
-(globalThis as any).similarityScores = similarityScores;
-(globalThis as any).clusters = clusters;
-(globalThis as any).runClustering = runClustering;
-(globalThis as any).calculateSimilarities = calculateSimilarities;
-(globalThis as any).isPaused = () => isPaused;
+const DEBUG_HOOK_NAMES = [
+  'observer',
+  'similarityScores',
+  'clusters',
+  'runClustering',
+  'calculateSimilarities',
+  'isPaused',
+] as const;
+
+function clearDebugHooks(): void {
+  const worker = globalThis as Record<string, unknown>;
+  for (const name of DEBUG_HOOK_NAMES) {
+    delete worker[name];
+  }
+}
+
+/** Console handles for grouping internals. Present only while Developer mode is on. */
+function syncDebugHooks(): void {
+  if (!isDeveloperModeOn()) {
+    clearDebugHooks();
+    return;
+  }
+  const worker = globalThis as Record<string, unknown>;
+  worker.observer = observer;
+  Object.defineProperty(worker, 'similarityScores', {
+    configurable: true,
+    enumerable: true,
+    get: () => similarityScores,
+  });
+  Object.defineProperty(worker, 'clusters', {
+    configurable: true,
+    enumerable: true,
+    get: () => clusters,
+  });
+  worker.runClustering = runClustering;
+  worker.calculateSimilarities = calculateSimilarities;
+  worker.isPaused = () => isPaused;
+}
+
+clearDebugHooks();
 
 function isApplyingGroups(): boolean {
   return applyingGroupsCount > 0;
@@ -196,7 +230,6 @@ function followNewTabIds(): void {
     ...cluster,
     tabIds: cluster.tabIds.map(currentTabId),
   }));
-  (globalThis as any).clusters = clusters;
   if (recognized) {
     recognized.looseTabIds = recognized.looseTabIds.map(currentTabId);
   }
@@ -470,7 +503,6 @@ async function calculateSimilarities(): Promise<void> {
     const snapshot = await computeSimilaritySnapshot();
     lastSimilarityMatrix = snapshot.matrix;
     similarityScores = similarityScoresFromMatrix(snapshot.matrix);
-    (globalThis as any).similarityScores = similarityScores;
   } catch (error) {
     reportError('Error calculating similarities', error);
     throw error;
@@ -577,8 +609,6 @@ async function runClustering(
     recognized = undefined;
     for (const line of kept) log('groups', () => line);
   }
-
-  (globalThis as any).clusters = clusters;
 
   console.log(
     `Created/updated ${clusters.length} clusters with threshold ${threshold}`
@@ -855,6 +885,7 @@ async function initializeAutoGrouping(): Promise<void> {
       loadSessionState(),
       loadDeveloperLog(),
     ]);
+    syncDebugHooks();
     const hadPersistedSession = sessionHadPersistedState(sessionState);
     await restoreSessionState(sessionState);
     await loadUsageData();
@@ -894,12 +925,10 @@ async function initializeAutoGrouping(): Promise<void> {
             .filter((tabId) => liveIds.has(tabId)),
         }))
         .filter((cluster) => cluster.tabIds.length > 0);
-      (globalThis as any).clusters = clusters;
       console.log(`Restored ${clusters.length} clusters from storage`);
     }
     const privateClusters = await readPrivateClusters();
     clusters = [...clusters, ...privateClusters];
-    (globalThis as any).clusters = clusters;
 
     isPaused = currentSettings.autogroupingPaused ?? false;
     console.log('Auto-grouping paused:', isPaused);
@@ -1007,8 +1036,6 @@ async function forgetSession(): Promise<void> {
   lastCycleCompletedAt = undefined;
   await clearSessionState();
   await clearEmbeddingCache();
-  (globalThis as any).similarityScores = similarityScores;
-  (globalThis as any).clusters = clusters;
 }
 
 void initializeAutoGrouping();
@@ -1050,7 +1077,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return respond(() => {
       if (lastSimilarityMatrix) {
         similarityScores = lastSimilarityMatrix.toSimilarityScores();
-        (globalThis as any).similarityScores = similarityScores;
       }
       sendResponse({ scores: similarityScores });
     });
@@ -1095,7 +1121,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         manualGroupRemovals.clear();
         await saveClusterState([]);
         await persistSessionState();
-        (globalThis as any).clusters = clusters;
       } finally {
         applyingGroupsCount = Math.max(0, applyingGroupsCount - 1);
       }
@@ -1127,6 +1152,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.action === 'setDeveloperMode') {
     return respond(async () => {
       await setDeveloperMode(message.enabled === true);
+      syncDebugHooks();
       log('start', describeSettings);
       sendResponse({ success: true });
     });

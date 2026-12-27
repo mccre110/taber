@@ -604,6 +604,70 @@ describe('developer tools', () => {
   });
 });
 
+describe('worker debug hooks', () => {
+  const hookNames = [
+    'observer',
+    'similarityScores',
+    'clusters',
+    'runClustering',
+    'calculateSimilarities',
+    'isPaused',
+  ] as const;
+
+  afterEach(() => {
+    for (const name of hookNames) {
+      delete (globalThis as Record<string, unknown>)[name];
+    }
+  });
+
+  it('keeps grouping internals off globalThis unless Developer mode is on', async () => {
+    tabs = falcons();
+    await startWorker();
+    for (const name of hookNames) {
+      expect(globalThis).not.toHaveProperty(name);
+    }
+  });
+
+  it('publishes the hooks with Developer mode and removes them when it turns off', async () => {
+    tabs = falcons();
+    await startWorker();
+    await turn(true);
+
+    const worker = globalThis as typeof globalThis & {
+      observer: unknown;
+      similarityScores: unknown[];
+      clusters: unknown[];
+      runClustering: unknown;
+      calculateSimilarities: unknown;
+      isPaused: () => boolean;
+    };
+    expect(worker.observer).toBeDefined();
+    expect(Array.isArray(worker.similarityScores)).toBe(true);
+    expect(Array.isArray(worker.clusters)).toBe(true);
+    expect(typeof worker.runClustering).toBe('function');
+    expect(typeof worker.calculateSimilarities).toBe('function');
+    expect(worker.isPaused()).toBe(false);
+
+    await send({ action: 'regroup' });
+    expect(worker.clusters.length).toBeGreaterThan(0);
+
+    await turn(false);
+    for (const name of hookNames) {
+      expect(globalThis).not.toHaveProperty(name);
+    }
+  });
+
+  it('restores the hooks when Developer mode was already on', async () => {
+    tabs = falcons();
+    local.developerMode = true;
+    await startWorker();
+    expect(globalThis).toHaveProperty('clusters');
+    expect(
+      typeof (globalThis as { runClustering?: unknown }).runClustering
+    ).toBe('function');
+  });
+});
+
 function escape(text: string): RegExp {
   return new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 }
