@@ -10,6 +10,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/release.yml'
+      - 'scripts/fetch-minilm.sh'
       - 'scripts/package-release.sh'
       - 'scripts/publish-chrome-store.mjs'
       - 'scripts/publish-chrome-store.test.mjs'
@@ -43,6 +44,11 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # Key follows the fetch script so a revision or checksum change misses.
+      - uses: actions/cache@v6
+        with:
+          path: public/models
+          key: minilm-${{ hashFiles('scripts/fetch-minilm.sh') }}
       - run: npm ci
       - run: npm test
       - name: Resolve release version
