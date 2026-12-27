@@ -10,7 +10,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
+import { normalizeSkipSite, normalizeSkipSites } from '@/lib/skip-sites';
 import { DeveloperMode } from './developer/DeveloperMode';
 import { UsageData } from './UsageData';
 
@@ -24,6 +27,7 @@ export interface ClusteringSettings {
   threshold: number;
   intervalSeconds: number;
   autogroupingPaused: boolean;
+  skipSites: string[];
 }
 
 const DEFAULT_THRESHOLD = 0.325;
@@ -86,6 +90,8 @@ const SettingSlider: React.FC<SettingSliderProps> = ({
 export const Settings: React.FC<SettingsProps> = ({ onClose, open = true }) => {
   const [threshold, setThreshold] = useState(DEFAULT_THRESHOLD);
   const [intervalSeconds, setIntervalSeconds] = useState(DEFAULT_INTERVAL);
+  const [skipSites, setSkipSites] = useState<string[]>([]);
+  const [skipDraft, setSkipDraft] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
 
@@ -104,6 +110,8 @@ export const Settings: React.FC<SettingsProps> = ({ onClose, open = true }) => {
         setIntervalSeconds(
           clusteringSettings?.intervalSeconds ?? DEFAULT_INTERVAL
         );
+        setSkipSites(normalizeSkipSites(clusteringSettings?.skipSites));
+        setSkipDraft('');
         setSaveFailed(false);
       } catch (error) {
         console.error('Failed to load settings:', error);
@@ -129,6 +137,7 @@ export const Settings: React.FC<SettingsProps> = ({ onClose, open = true }) => {
         threshold: clamp(threshold, 0.3, 0.6),
         intervalSeconds: clamp(intervalSeconds, 30, 300),
         autogroupingPaused: existing?.autogroupingPaused ?? false,
+        skipSites: normalizeSkipSites(skipSites),
       };
 
       await chrome.storage.local.set({ clusteringSettings: settings });
@@ -149,9 +158,20 @@ export const Settings: React.FC<SettingsProps> = ({ onClose, open = true }) => {
     }
   };
 
+  const addSkipSite = () => {
+    const host = normalizeSkipSite(skipDraft);
+    if (!host) return;
+    setSkipSites((current) =>
+      current.includes(host) ? current : [...current, host]
+    );
+    setSkipDraft('');
+  };
+
   const handleReset = () => {
     setThreshold(DEFAULT_THRESHOLD);
     setIntervalSeconds(DEFAULT_INTERVAL);
+    setSkipSites([]);
+    setSkipDraft('');
   };
 
   return (
@@ -190,6 +210,62 @@ export const Settings: React.FC<SettingsProps> = ({ onClose, open = true }) => {
             format={formatInterval}
             onChange={setIntervalSeconds}
           />
+          <div className="space-y-2.5">
+            <Label htmlFor="skip-sites">
+              Leave these sites out of grouping
+            </Label>
+            <p className="text-muted-foreground text-xs">
+              Tabs on these hosts stay ungrouped. The list starts empty.
+            </p>
+            <div className="flex gap-2">
+              <Input
+                id="skip-sites"
+                value={skipDraft}
+                placeholder="mail.google.com"
+                onChange={(event) => setSkipDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    addSkipSite();
+                  }
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={addSkipSite}
+                disabled={!normalizeSkipSite(skipDraft)}
+              >
+                Add
+              </Button>
+            </div>
+            {skipSites.length === 0 ? (
+              <p className="text-muted-foreground text-xs">No sites skipped.</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {skipSites.map((site) => (
+                  <li
+                    key={site}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <span className="truncate">{site}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        setSkipSites((current) =>
+                          current.filter((entry) => entry !== site)
+                        )
+                      }
+                    >
+                      Remove
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <UsageData />
           <DeveloperMode />
           {saveFailed && (

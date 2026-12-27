@@ -411,10 +411,15 @@ chrome.tabs.onUpdated.addListener(
 async function getTabMetadata(isRun = false): Promise<TabMetadata[]> {
   const tabs = await chrome.tabs.query({});
   const managed = managedGroupIds();
-  if (isRun && isDeveloperModeOn()) logConsideredTabs(tabs, managed);
+  if (isRun && isDeveloperModeOn()) {
+    logConsideredTabs(tabs, managed, currentSettings.skipSites ?? []);
+  }
 
   return tabs
-    .filter((tab) => skipReason(tab, managed) === undefined)
+    .filter(
+      (tab) =>
+        skipReason(tab, managed, currentSettings.skipSites ?? []) === undefined
+    )
     .map((tab) => {
       const knownTime = tabCreationTimes.get(tab.id!);
       return {
@@ -1199,7 +1204,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return respond(async () => {
       sendResponse({
         success: true,
-        result: await compareTabs(await planRun(), message.tabIds),
+        result: await compareTabs(
+          await planRun(),
+          message.tabIds,
+          currentSettings.skipSites ?? []
+        ),
       });
     });
   }

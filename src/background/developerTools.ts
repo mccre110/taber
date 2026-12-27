@@ -28,16 +28,19 @@ import {
 } from './similarity';
 import type { ClusteringSettings } from './storage';
 import type { Cluster, TabActivationHistory, TabMetadata } from './types';
+import { isSkippedSite } from '../lib/skip-sites';
 
 /** Why Taber leaves a tab out of grouping, or nothing if it does not. */
 export function skipReason(
   tab: chrome.tabs.Tab,
-  managedGroups: Set<number>
+  managedGroups: Set<number>,
+  skipSites: readonly string[] = []
 ): string | undefined {
   if (tab.id === undefined) return 'no tab id';
   if (!tab.url) return 'no address yet';
   if (!tab.title) return 'no title yet';
   if (tab.pinned) return 'pinned';
+  if (isSkippedSite(tab.url, skipSites)) return 'on a skipped site';
   const groupId = tab.groupId ?? chrome.tabGroups.TAB_GROUP_ID_NONE;
   return groupId === chrome.tabGroups.TAB_GROUP_ID_NONE ||
     managedGroups.has(groupId)
@@ -72,10 +75,13 @@ function countStates(tabs: chrome.tabs.Tab[]): string {
 /** Logs every tab of a run by window, with the reason when it is skipped. */
 export function logConsideredTabs(
   tabs: chrome.tabs.Tab[],
-  managedGroups: Set<number>
+  managedGroups: Set<number>,
+  skipSites: readonly string[] = []
 ): void {
   for (const [windowId, members] of byWindow(tabs)) {
-    const reasons = members.map((tab) => skipReason(tab, managedGroups));
+    const reasons = members.map((tab) =>
+      skipReason(tab, managedGroups, skipSites)
+    );
     const skipped = reasons.filter(Boolean).length;
     const states = countStates(members);
     log(
@@ -176,7 +182,8 @@ export async function describeRun(run: PlannedRun): Promise<LogLine[]> {
 
 export async function compareTabs(
   run: PlannedRun,
-  tabIds: [number, number]
+  tabIds: [number, number],
+  skipSites: readonly string[] = []
 ): Promise<TabComparison> {
   const { threshold, manualAdditions, manualRemovals } = run;
   const notCompared = (verdict: string) => ({
@@ -190,7 +197,7 @@ export async function compareTabs(
   for (const tabId of tabIds) {
     const tab = open.find(({ id }) => id === tabId);
     if (!tab) return notCompared(`Tab ${tabId} is closed.`);
-    const reason = skipReason(tab, managed);
+    const reason = skipReason(tab, managed, skipSites);
     if (reason) return notCompared(`Taber skips tab ${tabId}: ${reason}.`);
   }
   const [first, second] = tabIds.map((tabId) =>
@@ -291,7 +298,7 @@ export async function describeState(state: {
       const taberGroups = [...groups].filter((id) => managed.has(id)).length;
       const reasons = new Map<string, number>();
       for (const tab of members) {
-        const reason = skipReason(tab, managed);
+        const reason = skipReason(tab, managed, settings.skipSites ?? []);
         if (reason) reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
       }
       const isFocused = focused !== 'unknown' && focused.id === windowId;

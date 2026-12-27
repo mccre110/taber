@@ -28,6 +28,7 @@ describe('Settings component', () => {
     threshold: 0.5,
     intervalSeconds: 90,
     autogroupingPaused: true,
+    skipSites: [] as string[],
   };
 
   beforeEach(() => {
@@ -42,6 +43,27 @@ describe('Settings component', () => {
     expect(threshold()).toHaveValue('0.325');
     expect(interval()).toHaveValue('60');
     expect(screen.getByText('1 minute')).toBeInTheDocument();
+    expect(screen.getByText('No sites skipped.')).toBeInTheDocument();
+  });
+
+  it('should save a skip-sites list', async () => {
+    await renderWith(saved);
+    await waitFor(() => expect(threshold()).toHaveValue('0.5'));
+
+    fireEvent.change(
+      screen.getByLabelText('Leave these sites out of grouping'),
+      {
+        target: { value: 'https://mail.google.com/mail' },
+      }
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByText('mail.google.com')).toBeInTheDocument();
+    save();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(set.mock.calls[0][0].clusteringSettings.skipSites).toEqual([
+      'mail.google.com',
+    ]);
   });
 
   it('should show saved settings', async () => {
@@ -89,6 +111,7 @@ describe('Settings component', () => {
 
     expect(threshold()).toHaveValue('0.325');
     expect(interval()).toHaveValue('60');
+    expect(screen.getByText('No sites skipped.')).toBeInTheDocument();
     expect(set).not.toHaveBeenCalled();
   });
 
