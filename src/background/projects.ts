@@ -67,6 +67,8 @@ function ticketKeys(text: string): Ticket[] {
 
 /** The leading path that the title repeats, as in "owner/name" or "owner / name". */
 function repoPath(segments: string[], title: string): string[] | undefined {
+  if (!segments[1] || !title.toLowerCase().includes(segments[1].toLowerCase()))
+    return undefined;
   let found: string[] | undefined;
   for (let length = 2; length <= Math.min(segments.length, 5); length++) {
     const path = segments.slice(0, length);

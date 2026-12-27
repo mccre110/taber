@@ -212,8 +212,8 @@ export function App() {
 
         <Section
           id="how"
-          title="Three signals decide what goes together"
-          intro="Taber scores every pair of open tabs, then builds groups whose tabs match well enough on average. Each group is named after words its titles share."
+          title="What decides which tabs go together"
+          intro="Taber scores every pair of open tabs, then builds groups whose tabs match well enough on average. When both tabs show a project, such as a repo or a ticket key, that decides half the score. Each group is named after its project or words its titles share."
         >
           <Signals />
         </Section>

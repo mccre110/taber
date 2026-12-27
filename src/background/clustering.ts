@@ -135,6 +135,10 @@ function mainProject(
   return first.count * 2 >= tabs.length ? first.project : undefined;
 }
 
+const spansSites = (tabs: TabMetadata[]) =>
+  tabs.length > 1 &&
+  new Set(tabs.map((tab) => parseUrl(tab.url).hostKey)).size > 1;
+
 /**
  * Generates a cluster name. Tabs of several sites are named after their project
  * if they show one. Otherwise the name comes from keywords shared by every tab,
@@ -152,9 +156,8 @@ export function generateClusterName(
   const tabs = tabIds.flatMap((id) => tabMap.get(id) ?? []);
   if (tabs.length === 0) return 'Untitled Group';
 
-  const hosts = new Set(tabs.map((tab) => parseUrl(tab.url).hostKey));
   const project = mainProject(tabs, projects);
-  if (project && hosts.size > 1) return project.name;
+  if (project && spansSites(tabs)) return project.name;
 
   const keywordTabCount = buildGlobalKeywordCount(tabs);
   const globalTabCount =
@@ -181,7 +184,7 @@ export function generateClusterName(
   if (project) return project.name;
   if (ranked.length > 0) return nameFrom(ranked);
 
-  if (hosts.size > 1) {
+  if (spansSites(tabs)) {
     const common = sharedBy(Math.max(2, Math.ceil(tabs.length / 2))).filter(
       (keyword) => !isSiteName(keyword)
     );
