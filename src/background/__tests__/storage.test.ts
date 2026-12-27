@@ -438,6 +438,7 @@ describe('storage module', () => {
       expect(chrome.storage.local.remove).toHaveBeenCalledWith([
         'clusteringSettings',
         'clusterState',
+        'userGrouping',
       ]);
       expect(mockStorage['clusteringSettings']).toBeUndefined();
       expect(mockStorage['clusterState']).toBeUndefined();

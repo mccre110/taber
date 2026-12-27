@@ -152,6 +152,16 @@
           tab's title and URL so the group can be reopened.
         </li>
         <li>
+          Grouping choices: address pairs of tabs you put in the same group, the
+          addresses of tabs you moved into a Taber group together with that
+          group's cluster id, and the addresses of tabs you took out of a group.
+          Taber uses the pairs so later similar tabs can join the group you
+          made, and uses the moved-tab addresses to keep those tabs where you
+          put them after a restart. It stores only the addresses involved in
+          those choices, not a copy of every open tab. Choices from private
+          windows are not saved.
+        </li>
+        <li>
           Usage totals: kept only while <strong>Count my corrections</strong> is
           on. See <a href="#usage-data">Usage data</a>.
         </li>
@@ -164,14 +174,16 @@
       <p>
         Cluster state does not store a separate copy of every tab URL. Group
         names can contain words taken from tab titles. Saved groups do store tab
-        titles and URLs.
+        titles and URLs. Grouping choices store only the addresses of tabs you
+        put together or moved.
       </p>
       <p>
         <strong><code>chrome.storage.session</code></strong> (kept for the
         current browser session): tab creation times, group mappings, the last
         applied group title and color, tabs you manually added to or removed
         from a group, and tabs that Taber treats the same way when it finds its
-        earlier groups, switch counts between pairs of tab ids, the last active
+        earlier groups, tab-id pairs from private windows that you put in the
+        same group, switch counts between pairs of tab ids, the last active
         tab in each window, the titles and URLs of currently open groups so
         Taber can save a group if it is closed, title vectors used to group
         tabs, when Taber last grouped your tabs, and a short code computed from
@@ -274,7 +286,8 @@
 
       <h2>How to delete the data</h2>
       <ul>
-        <li>Use <strong>Ungroup all</strong> in the popup to remove Taber's groups</li>
+        <li>Use <strong>Ungroup all</strong> in the popup to remove Taber's groups and delete grouping choices</li>
+        <li>Drag a tab out of a group to drop the pairs that kept it with those tabs</li>
         <li>Reopen or delete a saved group from the new tab page</li>
         <li>Change or reset settings in the popup</li>
         <li>Turn off <strong>Count my corrections</strong> in Settings to delete usage totals, or use <strong>Clear totals</strong> to reset them</li>

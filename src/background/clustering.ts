@@ -26,6 +26,10 @@ export interface ClusteringConfig {
   groupedClusterIds?: Set<string>;
   /** Manual cannot-link pairs, keyed as "id1-id2" with id1 < id2 */
   cannotLink?: Set<string>;
+  /** Manual must-link pairs, keyed as "id1-id2" with id1 < id2 */
+  mustLink?: Set<string>;
+  /** Tabs the user placed by hand; used only as a matching tie-break */
+  manualTabIds?: Set<number>;
 }
 
 const DEFAULT_CONFIG: ClusteringConfig = {
@@ -204,11 +208,57 @@ function scoreLookup(
   return (a, b) => scoreForTabPair(matrix, a, b);
 }
 
+function pairsMeet(
+  a: number[],
+  b: number[],
+  pairs: Set<string> | undefined
+): boolean {
+  if (!pairs) return false;
+  for (const idA of a) {
+    for (const idB of b) {
+      if (pairs.has(pairKey(idA, idB))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Tabs that match a must-linked tab can join that pair on this run. */
+function expandMustLink(
+  tabs: TabMetadata[],
+  matrix: TabSimilarityStore,
+  threshold: number,
+  mustLink: Set<string> | undefined,
+  cannotLink: Set<string> | undefined
+): Set<string> | undefined {
+  if (!mustLink || mustLink.size === 0) return mustLink;
+  const next = new Set(mustLink);
+  const linked = new Set<number>();
+  for (const key of mustLink) {
+    const [left, right] = key.split('-').map(Number);
+    linked.add(left);
+    linked.add(right);
+  }
+  const getScore = scoreLookup(matrix);
+  for (const tab of tabs) {
+    if (linked.has(tab.id)) continue;
+    for (const id of linked) {
+      if (cannotLink?.has(pairKey(tab.id, id))) continue;
+      if (getScore(tab.id, id) >= threshold) {
+        next.add(pairKey(tab.id, id));
+      }
+    }
+  }
+  return next;
+}
+
 function clusterWindow(
   tabs: TabMetadata[],
   matrix: TabSimilarityStore,
   threshold: number,
-  cannotLink?: Set<string>
+  cannotLink?: Set<string>,
+  mustLink?: Set<string>
 ): number[][] {
   if (tabs.length === 0) {
     return [];
@@ -221,24 +271,21 @@ function clusterWindow(
 
   const getScore = scoreLookup(matrix);
   const tabWindow = new Map(tabs.map((tab) => [tab.id, tab.windowId]));
+  const linked = expandMustLink(tabs, matrix, threshold, mustLink, cannotLink);
 
-  return graph.findAverageLinkageClusters(threshold, getScore, (a, b) => {
-    const windowA = tabWindow.get(a[0]);
-    const windowB = tabWindow.get(b[0]);
-    if (windowA !== windowB) {
-      return false;
-    }
-    if (cannotLink) {
-      for (const idA of a) {
-        for (const idB of b) {
-          if (cannotLink.has(pairKey(idA, idB))) {
-            return false;
-          }
-        }
+  return graph.findAverageLinkageClusters(
+    threshold,
+    getScore,
+    (a, b) => {
+      const windowA = tabWindow.get(a[0]);
+      const windowB = tabWindow.get(b[0]);
+      if (windowA !== windowB) {
+        return false;
       }
-    }
-    return true;
-  });
+      return !pairsMeet(a, b, cannotLink);
+    },
+    (a, b) => pairsMeet(a, b, linked)
+  );
 }
 
 function componentsForTabs(
@@ -269,7 +316,13 @@ function componentsForTabs(
   const components: number[][] = [];
   for (const windowTabs of byWindow.values()) {
     components.push(
-      ...clusterWindow(windowTabs, matrix, cfg.threshold, cfg.cannotLink)
+      ...clusterWindow(
+        windowTabs,
+        matrix,
+        cfg.threshold,
+        cfg.cannotLink,
+        cfg.mustLink
+      )
     );
   }
 
@@ -344,6 +397,7 @@ export function updateClusters(
     clusterIndex: number;
     componentIndex: number;
     overlap: number;
+    autoOverlap: number;
     hasGroup: boolean;
   }> = [];
 
@@ -359,14 +413,18 @@ export function updateClusters(
       componentIndex < components.length;
       componentIndex++
     ) {
-      const overlap = components[componentIndex].filter((tabId) =>
+      const overlapping = components[componentIndex].filter((tabId) =>
         clusterTabsSet.has(tabId)
-      ).length;
+      );
+      const overlap = overlapping.length;
       if (overlap > 0) {
         pairs.push({
           clusterIndex,
           componentIndex,
           overlap,
+          autoOverlap: overlapping.filter(
+            (tabId) => !cfg.manualTabIds?.has(tabId)
+          ).length,
           hasGroup: cfg.groupedClusterIds?.has(cluster.id) ?? false,
         });
       }
@@ -376,6 +434,7 @@ export function updateClusters(
   pairs.sort((a, b) => {
     if (b.overlap !== a.overlap) return b.overlap - a.overlap;
     if (a.hasGroup !== b.hasGroup) return a.hasGroup ? -1 : 1;
+    if (b.autoOverlap !== a.autoOverlap) return b.autoOverlap - a.autoOverlap;
     return 0;
   });
 

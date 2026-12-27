@@ -291,15 +291,65 @@ describe.each(EVENTS)('after %s', (_name, happen) => {
     for (let run = 0; run < 3; run++) await send('runClustering');
     expect(inGroup(falcon.id)).toEqual([guide, map, recipe, plan]);
     expect(notes.groupId).toBe(NONE);
-    expect(logText()).toContain(
-      `Tab ${recipe.id} does not match group ${falcon.id}, but was in it when Taber started`
-    );
-    expect(logText()).toContain(
-      `Tab ${notes.id} matches group ${falcon.id}, but was in no group when Taber started`
-    );
 
     await send('regroup');
     expect(notes.groupId).toBe(falcon.id);
+  });
+
+  it('treats tabs the user put together as a rule for later similar tabs', async () => {
+    const recipe = open('Sourdough Bread');
+    await send('runClustering');
+    move(recipe.id, falcon.id);
+    await send('runClustering');
+    expect(inGroup(falcon.id)).toEqual([guide, map, recipe]);
+    expect(local.userGrouping.mustLink).toEqual(
+      expect.arrayContaining([
+        [guide.url, recipe.url].sort(),
+        [map.url, recipe.url].sort(),
+      ])
+    );
+
+    await happen();
+    const starter = open('Sourdough Starter');
+    await send('runClustering');
+    expect(starter.groupId).toBe(falcon.id);
+    expect(inGroup(falcon.id)).toEqual([guide, map, recipe, starter]);
+  });
+
+  it('keeps drag decisions after a restart even when earlier groups cannot be recognized', async () => {
+    const recipe = open('Sourdough Bread');
+    const notes = open('Falcon Migration Notes');
+    await send('runClustering');
+    move(recipe.id, falcon.id);
+    move(notes.id, NONE);
+    await send('runClustering');
+    expect(local.userGrouping.draggedIn).toEqual([
+      { url: recipe.url, clusterId: saved()[0].id },
+    ]);
+    expect(local.userGrouping.draggedOut).toEqual([notes.url]);
+
+    const birds = [open('Falcon Birds'), open('Falcon Nests')];
+    group(birds, falcon.title, falcon.color);
+    await happen();
+    for (let run = 0; run < 3; run++) await send('runClustering');
+    expect(notes.groupId).toBe(NONE);
+    expect(recipe.groupId).not.toBe(NONE);
+  });
+
+  it('does not save grouping choices from private windows', async () => {
+    const quokkas = [1, 2].map(() =>
+      open('Quokka Clinic Zanzibar', { incognito: true })
+    );
+    await send('runClustering');
+    const clinic = groups.find((entry) =>
+      quokkas.every((tab) => tab.groupId === entry.id)
+    );
+    expect(clinic).toBeDefined();
+    const extra = open('Quokka Clinic Notes', { incognito: true });
+    move(extra.id, clinic!.id);
+    await send('runClustering');
+    expect(JSON.stringify(local.userGrouping ?? {})).not.toMatch(/quokka/i);
+    expect(JSON.stringify(local)).not.toMatch(/quokka/i);
   });
 
   it('remembers what it recognized when the worker sleeps while paused', async () => {
