@@ -6,6 +6,8 @@ Everything here is made up. No real browsing data was used, and none should be a
 | --------------------------------------- | ---------------------------------------------------------------------------- |
 | `sessions-tune.txt`                     | Hand-labeled sessions to tune against                                        |
 | `sessions-heldout.txt`                  | Hand-labeled sessions to check a tuned setting. Do not tune against these.   |
+| `projects-tune.txt`                     | Projects spread over several sites, in the same format, to tune against      |
+| `projects-heldout.txt`                  | The same kind of sessions to check a tuned setting. Do not tune on these.    |
 | `topics-tune.txt`, `topics-heldout.txt` | Subjects for generated tab sets of any size. The two files share no subject. |
 | `minilm-vectors.json`                   | MiniLM vectors recorded for every title in the fixtures                      |
 
@@ -18,6 +20,14 @@ Each line is one tab: `label | minute opened | how opened | url | title`.
 - **`#` lines** start a session: `# id | category | what is going on`.
 
 Two tabs share a label when a person would want them in one tab group because they serve one goal. Sharing a site, a language, or a topic is not enough. Mail, calendar, chat, and music are `-` unless they were opened for the task.
+
+## Projects
+
+`projects-*.txt` has sessions in which a site name says little about what belongs together: two repos on one code host, each with its own tickets on another site. The categories are:
+
+- **`project`**: a repo or client name, a ticket key or a word ties the sites together.
+- **`project-unlinked`**: nothing in the titles or addresses says which ticket belongs to which repo. Expect mistakes here.
+- **`same-host`**: tabs on one site that have nothing to do with each other.
 
 ## Topics
 

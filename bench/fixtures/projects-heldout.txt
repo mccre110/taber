@@ -1,0 +1,87 @@
+# Q01 | project | Two GitHub repos, each with its Linear tickets
+pay | 0 | t | https://github.com/northwind/payroll/pull/233 | Fix overtime for split shifts by mori · Pull Request #233 · northwind/payroll
+pay | 2 | t | https://linear.app/northwind/issue/PAY-61/overtime-is-paid-twice-on-split-shifts | PAY-61 Overtime is paid twice on split shifts
+pay | 5 | <1 | https://github.com/northwind/payroll/commits/main | Commits · northwind/payroll
+sched | 9 | t | https://github.com/northwind/scheduler/issues/88 | Dragging a shift loses its notes · Issue #88 · northwind/scheduler
+sched | 11 | t | https://linear.app/northwind/issue/SCH-204/notes-vanish-when-a-shift-moves | SCH-204 Notes vanish when a shift moves
+pay | 17 | t | https://linear.app/northwind/issue/PAY-66/year-end-forms-for-contractors | PAY-66 Year-end forms for contractors
+sched | 21 | <4 | https://github.com/northwind/scheduler/pull/95 | Keep notes on drag by ivo · Pull Request #95 · northwind/scheduler
+sched | 25 | t | https://linear.app/northwind/issue/SCH-210/week-view-is-slow-with-200-people | SCH-210 Week view is slow with 200 people
+
+# Q02 | project | Two GitLab projects with Jira tickets, docs, pipelines and local dev
+maps | 0 | t | https://gitlab.com/fieldkit/maps/-/merge_requests/41 | Draft: Cluster markers at low zoom (!41) · Merge requests · fieldkit / maps · GitLab
+maps | 1 | <1 | https://gitlab.com/fieldkit/maps/-/pipelines/88120 | Pipeline · fieldkit / maps · GitLab
+maps | 4 | t | https://fieldkit.atlassian.net/browse/MAPS-73 | [MAPS-73] Too many markers when zoomed out - Jira
+maps | 7 | t | https://docs.mapbox.com/mapbox-gl-js/example/cluster/ | Create and style clusters | Mapbox GL JS | Mapbox
+maps | 9 | t | http://localhost:8080/map | Field map
+sync | 20 | t | https://gitlab.com/fieldkit/offline-sync/-/merge_requests/17 | Resolve edit conflicts by timestamp (!17) · Merge requests · fieldkit / offline-sync · GitLab
+sync | 22 | t | https://fieldkit.atlassian.net/browse/SYNC-29 | [SYNC-29] Edits made offline are lost - Jira
+sync | 25 | <6 | https://gitlab.com/fieldkit/offline-sync/-/jobs/552012 | test:integration (#552012) · Jobs · fieldkit / offline-sync · GitLab
+sync | 29 | t | https://developer.mozilla.org/en-US/docs/Web/API/Background_Synchronization_API | Background Synchronization API - Web APIs | MDN
+maps | 34 | t | https://fieldkit.atlassian.net/browse/MAPS-80 | [MAPS-80] Satellite layer is blurry on tablets - Jira
+- | 40 | t | https://outlook.office.com/mail/ | Mail - Ines Prat - Outlook
+
+# Q03 | project | Tickets share few words with the repo, but pull requests and branches name them
+lark | 0 | t | https://acme.atlassian.net/browse/CORE-812 | [CORE-812] Emails show the wrong sender - Jira
+lark | 2 | t | https://github.com/acme/lark/pull/19 | CORE-812: use tenant from address by raj · Pull Request #19 · acme/lark
+lark | 5 | <2 | https://github.com/acme/lark/issues | Issues · acme/lark
+wren | 13 | t | https://acme.atlassian.net/browse/CORE-799 | [CORE-799] Totals differ from finance report - Jira
+wren | 15 | t | https://github.com/acme/wren/tree/core-799-fix-rounding | acme/wren at core-799-fix-rounding
+wren | 18 | <5 | https://github.com/acme/wren/pull/140 | Use decimals for sums by mia · Pull Request #140 · acme/wren
+lark | 27 | <2 | https://github.com/acme/lark/pull/19/files | CORE-812: use tenant from address by raj · Pull Request #19 · acme/lark
+wren | 33 | <5 | https://github.com/acme/wren/actions/runs/8123 | Use decimals for sums · acme/wren@5d0ce11
+
+# Q04 | project-unlinked | Code-named repos and tickets that never mention them
+juno | 0 | t | https://github.com/pella/juno/pull/8 | Batch writes by eli · Pull Request #8 · pella/juno
+juno | 2 | t | https://linear.app/pella/issue/OPS-140/imports-time-out-for-big-customers | OPS-140 Imports time out for big customers
+juno | 5 | <1 | https://github.com/pella/juno/blob/main/README.md | juno/README.md at main · pella/juno
+vega | 15 | t | https://github.com/pella/vega/pull/51 | Swap chart library by fay · Pull Request #51 · pella/vega
+vega | 17 | t | https://linear.app/pella/issue/EXP-32/dashboards-unreadable-in-dark-mode | EXP-32 Dashboards unreadable in dark mode
+vega | 21 | <4 | https://github.com/pella/vega/issues/47 | Legend overlaps axis labels · Issue #47 · pella/vega
+juno | 28 | t | https://linear.app/pella/issue/OPS-144/retry-failed-rows-only | OPS-144 Retry failed rows only
+
+# Q05 | same-host | Unrelated projects on GitLab and packages on npm
+- | 0 | t | https://gitlab.com/inkscape/inkscape | Inkscape / inkscape · GitLab
+- | 2 | t | https://gitlab.com/fdroid/fdroiddata/-/issues/3012 | Request: weather app without trackers (#3012) · Issues · F-Droid / Data · GitLab
+- | 5 | t | https://gitlab.com/veloren/veloren/-/releases | Releases · Veloren / veloren · GitLab
+- | 8 | t | https://www.npmjs.com/package/date-fns | date-fns - npm
+- | 11 | t | https://www.npmjs.com/package/sharp | sharp - npm
+- | 15 | t | https://www.npmjs.com/package/commander | commander - npm
+
+# Q06 | same-host | Work items and pages on one tenant, each for its own reason, and one real pair
+- | 0 | x | https://globex.atlassian.net/browse/FAC-9 | [FAC-9] Broken blinds in room 4 - Jira
+- | 4 | x | https://globex.atlassian.net/browse/MKT-310 | [MKT-310] Translate brochure to Dutch - Jira
+- | 9 | x | https://globex.atlassian.net/wiki/spaces/HR/pages/71 | Parental leave policy - People - Confluence
+vpn | 15 | x | https://globex.atlassian.net/browse/NET-55 | [NET-55] VPN drops after ten minutes - Jira
+vpn | 18 | t | https://community.cisco.com/t5/vpn/anyconnect-idle-timeout/td-p/4401 | AnyConnect VPN disconnects after idle timeout - Cisco Community
+- | 24 | t | https://globex.atlassian.net/jira/your-work | Your work - Jira
+
+# Q07 | project | One repo and its tickets among everyday tabs
+- | 0 | t | https://calendar.google.com/calendar/u/0/r/day | Google Calendar - Thursday, March 12, 2026
+- | 1 | t | https://open.spotify.com/ | Spotify – Web Player
+rec | 5 | t | https://github.com/saffron/recipes-api/pull/72 | Scale ingredients by servings by lena · Pull Request #72 · saffron/recipes-api
+rec | 7 | t | https://linear.app/saffron/issue/REC-18/half-portions-round-to-zero-eggs | REC-18 Half portions round to zero eggs
+rec | 10 | <3 | https://github.com/saffron/recipes-api/issues/69 | Fractions printed as decimals · Issue #69 · saffron/recipes-api
+rec | 16 | t | https://linear.app/saffron/issue/REC-22/import-from-photo | REC-22 Import from photo
+- | 23 | t | https://www.bbcgoodfood.com/recipes/lentil-soup | Lentil soup recipe | Good Food
+- | 27 | t | https://github.com/notifications | Notifications
+
+# Q08 | project | A project split over two repos, next to a project with one
+chat | 0 | t | https://acme.atlassian.net/browse/CHAT-44 | [CHAT-44] Show who is typing - Jira
+chat | 2 | t | https://bitbucket.org/acme/chat-server/pull-requests/61 | acme / chat-server / Pull Request #61: CHAT-44 broadcast typing events — Bitbucket
+chat | 5 | t | https://bitbucket.org/acme/chat-client/pull-requests/90 | acme / chat-client / Pull Request #90: CHAT-44 typing indicator — Bitbucket
+chat | 8 | <3 | https://bitbucket.org/acme/chat-client/pipelines/results/310 | acme / chat-client / Pipelines #310 — Bitbucket
+backup | 19 | t | https://bitbucket.org/acme/backups/src/main/ | acme / backups — Bitbucket
+backup | 21 | t | https://acme.atlassian.net/browse/BKP-7 | [BKP-7] Restore drill failed in staging - Jira
+backup | 24 | t | https://jenkins.acme.example/job/backups/118/console | backups #118 Console [Jenkins]
+chat | 31 | <2 | https://bitbucket.org/acme/chat-server/src/main/README.md | acme / chat-server / README.md — Bitbucket
+
+# Q09 | project | Two events planned in shared tools, no code
+gala | 0 | t | https://trello.com/b/k2Lp/winter-gala | Winter gala | Trello
+gala | 3 | t | https://docs.google.com/spreadsheets/d/8gA/edit | Winter gala guest list - Google Sheets
+gala | 6 | t | https://www.canva.com/design/DAF1/edit | Winter gala invitation - Canva
+run | 15 | t | https://trello.com/b/x9Qe/charity-run | Charity run | Trello
+run | 18 | t | https://docs.google.com/spreadsheets/d/8rA/edit | Charity run volunteers - Google Sheets
+run | 22 | t | https://www.canva.com/design/DAF2/edit | Charity run poster - Canva
+gala | 29 | t | https://docs.google.com/document/d/8gB/edit | Winter gala speeches - Google Docs
+- | 34 | t | https://trello.com/u/samr/boards | Boards | Trello

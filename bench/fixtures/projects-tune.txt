@@ -1,0 +1,93 @@
+# P01 | project | Two GitHub repos, each with its Linear tickets
+bill | 0 | t | https://github.com/acme/billing | acme/billing: Invoicing and payments service
+bill | 2 | t | https://linear.app/acme/issue/BIL-142/invoice-totals-off-by-a-cent | BIL-142 Invoice totals off by a cent
+bill | 4 | <1 | https://github.com/acme/billing/pull/418 | Round invoice lines before summing by jlee · Pull Request #418 · acme/billing
+mob | 9 | t | https://github.com/acme/mobile-app/pulls | Pull requests · acme/mobile-app
+mob | 11 | t | https://linear.app/acme/issue/MOB-77/push-notifications-arrive-twice | MOB-77 Push notifications arrive twice
+bill | 15 | t | https://linear.app/acme/issue/BIL-150/add-vat-number-to-invoice-pdf | BIL-150 Add VAT number to invoice PDF
+mob | 18 | <4 | https://github.com/acme/mobile-app/pull/903 | Deduplicate push tokens on login by sana · Pull Request #903 · acme/mobile-app
+bill | 22 | <1 | https://github.com/acme/billing/issues/401 | Credit notes ignore discounts · Issue #401 · acme/billing
+mob | 25 | t | https://linear.app/acme/issue/MOB-81/crash-when-opening-camera-on-android-15 | MOB-81 Crash when opening camera on Android 15
+mob | 27 | <4 | https://github.com/acme/mobile-app/blob/main/ios/Podfile | mobile-app/ios/Podfile at main · acme/mobile-app
+
+# P02 | project | Two repos with tickets, docs, CI and local dev mixed in
+search | 0 | t | https://github.com/lumen/search-api/pull/77 | Cache synonym lookups by oskar · Pull Request #77 · lumen/search-api
+search | 1 | <1 | https://github.com/lumen/search-api/actions/runs/90211 | Cache synonym lookups · lumen/search-api@4be1f02
+search | 3 | t | https://linear.app/lumen/issue/SEA-31/synonyms-slow-down-every-query | SEA-31 Synonyms slow down every query
+search | 6 | t | https://www.elastic.co/guide/en/elasticsearch/reference/current/search-with-synonyms.html | Search with synonyms | Elasticsearch Guide | Elastic
+search | 8 | t | http://localhost:9200/_cat/indices | localhost:9200/_cat/indices
+check | 20 | t | https://github.com/lumen/checkout-web/pull/512 | Show saved cards first by priya · Pull Request #512 · lumen/checkout-web
+check | 21 | <6 | https://github.com/lumen/checkout-web/actions/runs/90388 | Show saved cards first · lumen/checkout-web@d10c9aa
+check | 23 | t | https://linear.app/lumen/issue/CHK-208/returning-customers-retype-their-card | CHK-208 Returning customers retype their card
+check | 25 | t | http://localhost:3000/checkout/payment | Payment | Lumen Checkout
+check | 28 | t | https://docs.stripe.com/payments/save-and-reuse | Save a payment method and reuse it | Stripe Documentation
+search | 33 | t | https://linear.app/lumen/issue/SEA-35/rank-exact-matches-above-synonyms | SEA-35 Rank exact matches above synonyms
+check | 36 | t | https://vercel.com/lumen/checkout-web/deployments | checkout-web – Deployments – Vercel
+- | 40 | t | https://mail.google.com/mail/u/0/#inbox | Inbox (6) - oskar@lumen.example - Gmail
+
+# P03 | project | One Linear team for both repos, and pull requests that name their ticket
+atlas | 0 | t | https://linear.app/orbit/issue/ENG-311/regions-show-the-wrong-currency | ENG-311 Regions show the wrong currency
+atlas | 1 | t | https://github.com/orbit/atlas/pull/64 | ENG-311 Read locale from the tenant by kim · Pull Request #64 · orbit/atlas
+atlas | 4 | <2 | https://github.com/orbit/atlas/blob/main/src/locale.ts | atlas/src/locale.ts at main · orbit/atlas
+harbor | 12 | t | https://linear.app/orbit/issue/ENG-298/nightly-job-never-finishes | ENG-298 Nightly job never finishes
+harbor | 13 | t | https://github.com/orbit/harbor/pull/129 | [ENG-298] Stream rows instead of loading them by theo · Pull Request #129 · orbit/harbor
+harbor | 16 | <5 | https://github.com/orbit/harbor/actions/runs/5501 | [ENG-298] Stream rows instead of loading them · orbit/harbor@77ac210
+atlas | 24 | t | https://linear.app/orbit/issue/ENG-320/onboarding-asks-for-country-twice | ENG-320 Onboarding asks for country twice
+atlas | 25 | t | https://github.com/orbit/atlas/pull/66 | Skip step two when known (ENG-320) by kim · Pull Request #66 · orbit/atlas
+harbor | 31 | <5 | https://github.com/orbit/harbor/issues/118 | Out of memory on large exports · Issue #118 · orbit/harbor
+
+# P04 | project-unlinked | Code-named repos and tickets that never mention them
+kes | 0 | t | https://github.com/fable/kestrel | fable/kestrel
+kes | 2 | t | https://linear.app/fable/issue/PLT-19/users-get-logged-out-every-hour | PLT-19 Users get logged out every hour
+kes | 5 | <1 | https://github.com/fable/kestrel/pull/40 | Refresh session before expiry by dana · Pull Request #40 · fable/kestrel
+osp | 14 | t | https://github.com/fable/osprey/pulls | Pull requests · fable/osprey
+osp | 16 | t | https://linear.app/fable/issue/GRW-54/spring-campaign-landing-page | GRW-54 Spring campaign landing page
+osp | 19 | <4 | https://github.com/fable/osprey/pull/212 | Add hero variant B by lou · Pull Request #212 · fable/osprey
+kes | 26 | t | https://linear.app/fable/issue/PLT-23/audit-log-for-admin-actions | PLT-23 Audit log for admin actions
+osp | 30 | t | https://linear.app/fable/issue/GRW-57/signup-form-drop-off | GRW-57 Signup form drop-off
+
+# P05 | same-host | Unrelated repos opened from a list, nothing belongs together
+- | 0 | t | https://github.com/ggml-org/llama.cpp | GitHub - ggml-org/llama.cpp: LLM inference in C/C++
+- | 1 | t | https://github.com/pi-hole/pi-hole | GitHub - pi-hole/pi-hole: A black hole for Internet advertisements
+- | 2 | t | https://github.com/godotengine/godot/issues/70110 | Tilemap flickers when zooming · Issue #70110 · godotengine/godot
+- | 4 | t | https://github.com/home-assistant/core/releases | Releases · home-assistant/core
+- | 7 | t | https://github.com/sharkdp/bat | GitHub - sharkdp/bat: A cat(1) clone with wings.
+- | 9 | t | https://github.com/settings/keys | SSH and GPG keys
+
+# P06 | same-host | Tickets of three teams, each opened for its own reason, and one real pair
+- | 0 | x | https://linear.app/acme/issue/HR-12/order-laptops-for-new-starters | HR-12 Order laptops for new starters
+- | 3 | x | https://linear.app/acme/issue/WEB-340/footer-links-go-to-old-blog | WEB-340 Footer links go to old blog
+- | 7 | x | https://linear.app/acme/issue/DATA-88/warehouse-costs-doubled-in-march | DATA-88 Warehouse costs doubled in March
+sso | 12 | x | https://linear.app/acme/issue/SEC-61/okta-login-loops-on-safari | SEC-61 Okta login loops on Safari
+sso | 14 | t | https://help.okta.com/en-us/content/topics/security/troubleshoot-sign-in.htm | Troubleshoot sign-in loops | Okta Help Center
+- | 20 | t | https://linear.app/acme/inbox | Inbox
+
+# P07 | project | One repo and its tickets among everyday tabs
+- | 0 | t | https://mail.google.com/mail/u/0/#inbox | Inbox (11) - ruth@quill.example - Gmail
+- | 0 | t | https://app.slack.com/client/T44/C9 | general (Channel) - Quill - Slack
+ed | 4 | t | https://github.com/quill/editor/issues/1290 | Cursor jumps to the end after paste · Issue #1290 · quill/editor
+ed | 6 | t | https://linear.app/quill/issue/EDI-410/cursor-jumps-after-paste | EDI-410 Cursor jumps after paste
+ed | 9 | <3 | https://github.com/quill/editor/pull/1302 | Keep selection when pasting by noor · Pull Request #1302 · quill/editor
+ed | 12 | t | https://linear.app/quill/issue/EDI-415/tables-lose-column-widths-in-export | EDI-415 Tables lose column widths in export
+- | 20 | t | https://www.theguardian.com/uk | News, sport and opinion from the Guardian's UK edition | The Guardian
+- | 24 | t | https://github.com/trending | Trending repositories on GitHub today
+
+# P08 | project | A project split over two repos, next to a project with one
+shop | 0 | t | https://linear.app/tern/issue/SHOP-90/gift-cards-at-checkout | SHOP-90 Gift cards at checkout
+shop | 2 | t | https://github.com/tern/shop-web/pull/301 | SHOP-90 Gift card field by ana · Pull Request #301 · tern/shop-web
+shop | 4 | t | https://github.com/tern/shop-api/pull/188 | SHOP-90 Redeem gift cards by ben · Pull Request #188 · tern/shop-api
+shop | 9 | <3 | https://github.com/tern/shop-api/blob/main/openapi.yaml | shop-api/openapi.yaml at main · tern/shop-api
+infra | 20 | t | https://github.com/tern/infra/pull/77 | Move Postgres to the new subnet by ola · Pull Request #77 · tern/infra
+infra | 22 | t | https://linear.app/tern/issue/INF-15/retire-the-old-vpc | INF-15 Retire the old VPC
+infra | 24 | t | https://app.terraform.io/app/tern/workspaces/infra-prod/runs | Runs | infra-prod | tern | HCP Terraform
+shop | 30 | <2 | https://github.com/tern/shop-web/actions/runs/6120 | SHOP-90 Gift card field · tern/shop-web@09fe31b
+
+# P09 | project | Two client projects in shared tools, no code
+bright | 0 | t | https://www.notion.so/studio/Brightside-rebrand-8c1f20ab | Brightside rebrand | Notion
+bright | 2 | t | https://www.figma.com/design/a81K/Brightside-logo-explorations | Brightside logo explorations – Figma
+bright | 5 | t | https://docs.google.com/document/d/9bA/edit | Brightside brand voice - Google Docs
+harlow | 14 | t | https://www.notion.so/studio/Harlow-website-1d77e0c2 | Harlow website | Notion
+harlow | 16 | t | https://www.figma.com/design/c02Q/Harlow-homepage | Harlow homepage – Figma
+harlow | 19 | t | https://docs.google.com/spreadsheets/d/9hB/edit | Harlow content inventory - Google Sheets
+bright | 27 | t | https://docs.google.com/presentation/d/9bC/edit | Brightside presentation round 2 - Google Slides
+- | 31 | t | https://www.figma.com/files/recents-and-sharing | Recents – Figma
