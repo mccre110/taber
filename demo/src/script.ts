@@ -11,7 +11,7 @@ export const CAPTIONS: { at: number; text: string }[] = [
   { at: marks.pause, text: 'Turn auto-grouping off any time' },
   {
     at: marks.ungroup,
-    text: '“Ungroup all” removes every group, yours included',
+    text: '“Ungroup all” removes Taber’s groups. Groups you made stay',
   },
   { at: marks.ungrouped, text: 'The tabs themselves stay open' },
   { at: marks.again, text: '“Group tabs now” sorts them again' },

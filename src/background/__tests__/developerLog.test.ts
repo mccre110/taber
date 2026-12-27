@@ -599,8 +599,47 @@ describe('developer tools', () => {
     expect(local.clusterState).toEqual([]);
     expect(local.usageData).toEqual({ kept: true });
     expect(local.clusteringSettings ?? {}).toEqual(settings);
-    expect(tabs[0].groupId).toBe(10);
+    expect(tabs[0].groupId).toBe(NONE);
+    expect(tabs[1].groupId).toBe(NONE);
     expect(asText(await readLog())).toContain('Session data was reset');
+  });
+
+  it('lets the next grouping run regroup tabs after Reset session', async () => {
+    tabs = falcons();
+    await logOfRun();
+    expect(tabs[0].groupId).toBe(10);
+    await send({ action: 'resetSession' });
+    expect(tabs[0].groupId).toBe(NONE);
+    expect(tabs[1].groupId).toBe(NONE);
+
+    await send({ action: 'regroup' });
+    expect(tabs[0].groupId).not.toBe(NONE);
+    expect(tabs[0].groupId).toBe(tabs[1].groupId);
+    expect((await send({ action: 'getGroupMapping' })).mapping).toHaveLength(1);
+  });
+
+  it('leaves a group the user made when resetting the session', async () => {
+    tabs = [
+      ...falcons(),
+      makeTab(3, 'Violin lesson', { groupId: 7 }),
+      makeTab(4, 'Violin bow', { groupId: 7 }),
+    ];
+    groups.set(7, { id: 7, title: 'MY GROUP', color: 'red', windowId: 1 });
+    await logOfRun();
+    expect(tabs[0].groupId).not.toBe(7);
+
+    await send({ action: 'resetSession' });
+    expect(tabs[0].groupId).toBe(NONE);
+    expect(tabs[1].groupId).toBe(NONE);
+    expect(tabs[2].groupId).toBe(7);
+    expect(tabs[3].groupId).toBe(7);
+    expect(groups.get(7)?.title).toBe('MY GROUP');
+
+    await send({ action: 'regroup' });
+    expect(tabs[2].groupId).toBe(7);
+    expect(tabs[3].groupId).toBe(7);
+    expect(tabs[0].groupId).not.toBe(NONE);
+    expect(tabs[0].groupId).toBe(tabs[1].groupId);
   });
 });
 

@@ -230,6 +230,11 @@ describe('developer tools', () => {
     fireEvent.click(button('Reset'));
     const dialog = await screen.findByRole('alertdialog');
     expect(sendMessage).not.toHaveBeenCalled();
+    expect(dialog).toHaveTextContent(
+      "Taber's groups come apart so the next grouping run can group those tabs again"
+    );
+    expect(dialog).toHaveTextContent('Groups you made stay as they are');
+    expect(dialog).not.toHaveTextContent('use Ungroup all afterwards');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Reset' }));
     await screen.findByText('Session data was reset.');
     expect(sendMessage).toHaveBeenCalledWith({ action: 'resetSession' });

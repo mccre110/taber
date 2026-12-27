@@ -825,11 +825,11 @@ async function cleanupStaleMappings(): Promise<void> {
 }
 
 /**
- * Ungroups tabs in groups this extension created.
+ * Takes tabs out of groups this extension created and forgets those groups.
  * Leaves groups Taber did not create. Does not record the result as a user
  * removal.
  */
-export async function ungroupAll(): Promise<void> {
+async function ungroupManagedTabs(): Promise<number> {
   const managed = getManagedGroupIds();
   const tabs = await chrome.tabs.query({});
   const groupedTabIds = tabs
@@ -846,14 +846,36 @@ export async function ungroupAll(): Promise<void> {
     await chrome.tabs.ungroup(groupedTabIds);
     console.log(`Ungrouped ${groupedTabIds.length} tabs`);
   }
-  log(
-    'groups',
-    () =>
-      `Ungroup all: took ${plural(groupedTabIds.length, 'tab')} out of Taber's groups`
-  );
 
   groupMapping.clear();
   lastAppliedStyles.clear();
+  return groupedTabIds.length;
+}
+
+/**
+ * Ungroups tabs in groups this extension created.
+ * Leaves groups Taber did not create. Does not record the result as a user
+ * removal.
+ */
+export async function ungroupAll(): Promise<void> {
+  const count = await ungroupManagedTabs();
+  log(
+    'groups',
+    () => `Ungroup all: took ${plural(count, 'tab')} out of Taber's groups`
+  );
+}
+
+/**
+ * Releases Taber's claim on its groups by taking those tabs out, so a later
+ * grouping run can group them again. Leaves groups the user made.
+ */
+export async function releaseManagedGroups(): Promise<void> {
+  const count = await ungroupManagedTabs();
+  log(
+    'groups',
+    () =>
+      `Reset session: took ${plural(count, 'tab')} out of Taber's groups so they can be grouped again`
+  );
 }
 
 export function getGroupMapping(): Array<{

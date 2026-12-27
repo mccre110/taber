@@ -20,6 +20,7 @@ import { clusterTabs, updateClusters } from './clustering';
 import {
   applyGroups,
   ungroupAll,
+  releaseManagedGroups,
   getGroupMapping,
   clearGroupMapping,
   loadGroupMapping,
@@ -1216,12 +1217,18 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.action === 'resetSession') {
     return respond(async () => {
       await whenIdle();
-      await forgetSession();
-      await saveClusterState([]);
+      applyingGroupsCount++;
+      try {
+        await releaseManagedGroups();
+        await forgetSession();
+        await saveClusterState([]);
+      } finally {
+        applyingGroupsCount = Math.max(0, applyingGroupsCount - 1);
+      }
       log(
         'start',
         () =>
-          'Session data was reset. Taber no longer manages the groups that are open'
+          "Session data was reset. Taber's groups were taken apart so the next grouping run can group those tabs again"
       );
       sendResponse({ success: true });
     });
