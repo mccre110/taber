@@ -91,3 +91,14 @@ harlow | 16 | t | https://www.figma.com/design/c02Q/Harlow-homepage | Harlow hom
 harlow | 19 | t | https://docs.google.com/spreadsheets/d/9hB/edit | Harlow content inventory - Google Sheets
 bright | 27 | t | https://docs.google.com/presentation/d/9bC/edit | Brightside presentation round 2 - Google Slides
 - | 31 | t | https://www.figma.com/files/recents-and-sharing | Recents – Figma
+
+# P10 | project | Repos named after everyday words, and other tabs that use those words
+find | 0 | t | https://github.com/acme/search/pull/58 | Boost recent documents by kai · Pull Request #58 · acme/search
+find | 2 | t | https://linear.app/acme/issue/FND-12/old-documents-rank-first | FND-12 Old documents rank first
+find | 5 | <1 | https://github.com/acme/search/blob/main/ranking.py | search/ranking.py at main · acme/search
+edit | 11 | t | https://github.com/acme/editor/issues/31 | Undo loses the caret · Issue #31 · acme/editor
+edit | 13 | t | https://linear.app/acme/issue/EDT-90/undo-moves-the-caret-to-the-top | EDT-90 Undo moves the caret to the top
+- | 20 | t | https://www.google.com/search?q=weather+oslo | weather oslo - Google Search
+- | 23 | t | https://www.photopea.com/ | Photopea | Online Photo Editor
+- | 26 | t | https://jobs.guardian.example/search | Job search | Guardian Jobs
+- | 30 | t | https://www.economist.com/letters/2026/03/12/letters-to-the-editor | Letters to the editor | The Economist

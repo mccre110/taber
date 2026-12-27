@@ -85,3 +85,13 @@ run | 18 | t | https://docs.google.com/spreadsheets/d/8rA/edit | Charity run vol
 run | 22 | t | https://www.canva.com/design/DAF2/edit | Charity run poster - Canva
 gala | 29 | t | https://docs.google.com/document/d/8gB/edit | Winter gala speeches - Google Docs
 - | 34 | t | https://trello.com/u/samr/boards | Boards | Trello
+
+# Q10 | project | Repos named after everyday words, and other tabs that use those words
+tick | 0 | t | https://github.com/venue/tickets/issues/14 | Seat map forgets the selection · Issue #14 · venue/tickets
+tick | 3 | t | https://linear.app/venue/issue/TIC-51/chosen-seats-disappear-on-refresh | TIC-51 Chosen seats disappear on refresh
+tick | 6 | <1 | https://github.com/venue/tickets/pull/20 | Store seats in the session by amy · Pull Request #20 · venue/tickets
+cal | 14 | t | https://github.com/venue/calendar/pull/7 | Show door times by joe · Pull Request #7 · venue/calendar
+cal | 16 | t | https://linear.app/venue/issue/CAL-33/door-time-missing-from-events | CAL-33 Door time missing from events
+- | 22 | t | https://calendar.google.com/calendar/u/0/r/month | Google Calendar - March 2026
+- | 25 | t | https://www.thetrainline.com/ | Cheap train tickets | Trainline
+- | 29 | t | https://www.formula1.com/en/racing/2026 | F1 2026 race calendar | Formula 1
