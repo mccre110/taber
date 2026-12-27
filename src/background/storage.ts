@@ -167,15 +167,27 @@ export async function loadClusterState(): Promise<Cluster[]> {
 function clusterPersistenceSignature(clusters: Cluster[]): string {
   return JSON.stringify(
     clusters
-      .map(({ id, name, tabIds, color, windowId, userNamed, incognito }) => ({
-        id,
-        name,
-        tabIds: [...tabIds].sort((a, b) => a - b),
-        color,
-        windowId,
-        userNamed,
-        incognito,
-      }))
+      .map(
+        ({
+          id,
+          name,
+          tabIds,
+          color,
+          windowId,
+          userNamed,
+          userColored,
+          incognito,
+        }) => ({
+          id,
+          name,
+          tabIds: [...tabIds].sort((a, b) => a - b),
+          color,
+          windowId,
+          userNamed,
+          userColored,
+          incognito,
+        })
+      )
       .sort((a, b) => a.id.localeCompare(b.id))
   );
 }

@@ -24,6 +24,8 @@ type DragItem = { kind: 'tab'; id: number } | { kind: 'group'; id: number };
 interface TabMoveValue {
   enabled: boolean;
   dragging: DragItem | null;
+  /** True after the pointer has moved far enough to count as a drag. */
+  draggingMoved: boolean;
   announcement: string;
   dropTab: TabDrop | null;
   dropGroup: GroupDrop | null;
@@ -122,6 +124,7 @@ export function TabMoveProvider({
   children: React.ReactNode;
 }) {
   const [dragging, setDragging] = useState<DragItem | null>(null);
+  const [draggingMoved, setDraggingMoved] = useState(false);
   const [dropTab, setDropTab] = useState<TabDrop | null>(null);
   const [dropGroup, setDropGroup] = useState<GroupDrop | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -141,6 +144,7 @@ export function TabMoveProvider({
     dropTabRef.current = null;
     dropGroupRef.current = null;
     setDragging(null);
+    setDraggingMoved(false);
     setDropTab(null);
     setDropGroup(null);
     if (!item || !moved.current) return;
@@ -167,6 +171,7 @@ export function TabMoveProvider({
       origin.current = { x: event.clientX, y: event.clientY };
       dragRef.current = item;
       setDragging(item);
+      setDraggingMoved(false);
 
       const stopNativeDrag = (dragEvent: Event) => {
         dragEvent.preventDefault();
@@ -180,6 +185,7 @@ export function TabMoveProvider({
         ) {
           moved.current = true;
           skipClick.current = true;
+          setDraggingMoved(true);
         }
         const hit = readDrop(
           document.elementFromPoint(moveEvent.clientX, moveEvent.clientY),
@@ -299,6 +305,7 @@ export function TabMoveProvider({
     () => ({
       enabled,
       dragging,
+      draggingMoved,
       announcement,
       dropTab,
       dropGroup,
@@ -313,6 +320,7 @@ export function TabMoveProvider({
       announcement,
       consumeClick,
       dragging,
+      draggingMoved,
       dropGroup,
       dropTab,
       enabled,
@@ -338,6 +346,7 @@ export function useTabMove(): TabMoveValue {
   return {
     enabled: false,
     dragging: null,
+    draggingMoved: false,
     announcement: '',
     dropTab: null,
     dropGroup: null,

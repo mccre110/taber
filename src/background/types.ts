@@ -66,6 +66,8 @@ export interface Cluster {
   windowId?: number;
   /** True when the user renamed the Chrome group; automatic naming must leave it. */
   userNamed?: boolean;
+  /** True when the user picked the group color; automatic coloring must leave it. */
+  userColored?: boolean;
   /** True in private windows. Only clusters marked false may be saved to disk. */
   incognito?: boolean;
 }

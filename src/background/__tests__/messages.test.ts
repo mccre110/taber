@@ -227,6 +227,36 @@ describe('Background Message Handlers', () => {
     expect(sendResponse).not.toHaveBeenCalled();
   });
 
+  it('recolors a group and rejects an unknown color', async () => {
+    mockTabGroupsUpdate.mockResolvedValue(undefined);
+    (chrome.tabGroups.get as jest.Mock).mockResolvedValue({
+      id: 9,
+      title: 'Lisbon',
+      color: 'blue',
+    });
+    const sendResponse = jest.fn();
+
+    messageHandler(
+      { action: 'recolorGroup', groupId: 9, color: 'pink' },
+      {},
+      sendResponse
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(mockTabGroupsUpdate).toHaveBeenCalledWith(9, { color: 'pink' });
+    expect(sendResponse).toHaveBeenCalledWith({ success: true });
+
+    const badResponse = jest.fn();
+    messageHandler(
+      { action: 'recolorGroup', groupId: 9, color: 'magenta' },
+      {},
+      badResponse
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(badResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false })
+    );
+  });
+
   it('renames a group and rejects an empty name', async () => {
     mockTabGroupsUpdate.mockResolvedValue(undefined);
     const sendResponse = jest.fn();

@@ -469,6 +469,25 @@ describe.each(EVENTS)('after %s', (_name, happen) => {
     expect(logText()).toContain('has its name');
   });
 
+  it('keeps a color chosen in Taber after the restart', async () => {
+    const respond = jest.fn();
+    emit(
+      'runtime.onMessage',
+      { action: 'recolorGroup', groupId: falcon.id, color: 'pink' },
+      {},
+      respond
+    );
+    await wait(500);
+    expect(respond).toHaveBeenCalledWith({ success: true });
+    expect(falcon.color).toBe('pink');
+    expect(saved()[0]).toMatchObject({ color: 'pink', userColored: true });
+
+    await happen();
+    await send('regroup');
+    expect(falcon.color).toBe('pink');
+    expect(saved()[0]).toMatchObject({ color: 'pink', userColored: true });
+  });
+
   it('keeps a name chosen in Taber after the restart', async () => {
     const respond = jest.fn();
     emit(

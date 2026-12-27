@@ -135,6 +135,30 @@ describe('TabBrowser', () => {
     await waitFor(() => expect(chrome.tabs.ungroup).toHaveBeenCalledWith(4));
   });
 
+  it('shows a drag handle on each tab', () => {
+    expect(document.querySelectorAll('li svg').length).toBeGreaterThan(0);
+    expect(screen.getByText('Flights').closest('li')).toHaveClass('group/tab');
+  });
+
+  it('recolors a group from the popup', async () => {
+    (chrome.runtime.sendMessage as jest.Mock).mockResolvedValue({
+      success: true,
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Change color of Lisbon' })
+    );
+    fireEvent.click(screen.getByRole('option', { name: 'pink' }));
+
+    await waitFor(() =>
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+        action: 'recolorGroup',
+        groupId: 9,
+        color: 'pink',
+      })
+    );
+  });
+
   it('renames a group from the popup', async () => {
     (chrome.runtime.sendMessage as jest.Mock).mockResolvedValue({
       success: true,

@@ -1,6 +1,7 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DragHandle } from '@/components/DragHandle';
 import { dropAttr, dropHighlight, useTabMove } from '@/hooks/useTabMove';
 import { closeTab, tabHost } from '@/lib/tabs';
 import { cn } from '@/lib/utils';
@@ -18,10 +19,15 @@ export const TabRow: React.FC<{ tab: chrome.tabs.Tab }> = React.memo(
       tab.id !== undefined
         ? ({ kind: 'before-tab', tabId: tab.id } as const)
         : null;
+    const grabbed =
+      move.draggingMoved &&
+      move.dragging?.kind === 'tab' &&
+      move.dragging.id === tab.id;
     return (
       <li
         className={cn(
           'group/row relative',
+          grabbed && 'cursor-grabbing opacity-50',
           drop &&
             dropHighlight(
               move.isDropTab(drop) ||
@@ -49,6 +55,7 @@ export const TabRow: React.FC<{ tab: chrome.tabs.Tab }> = React.memo(
             if (tab.id !== undefined) move.tabKeyDown(tab.id, event);
           }}
         >
+          <DragHandle />
           <Favicon url={tab.url} fallback={tab.favIconUrl} />
           <span className="min-w-0 flex-1 truncate">{title}</span>
           <span className="text-muted-foreground max-w-32 shrink-0 truncate text-xs group-focus-within/row:hidden group-hover/row:hidden">

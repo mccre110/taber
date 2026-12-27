@@ -39,11 +39,15 @@ Landing page: [mccre110.github.io/taber](https://mccre110.github.io/taber/)
 
 On startup, and then on a timer, Taber scores every pair of open tabs, clusters the ones that match well enough, and creates or updates tab groups for clusters with two or more tabs. A tab on its own stays ungrouped.
 
-Drag a tab into or out of a group and Taber leaves that tab where you put it until you close it.
+Drag a tab into or out of a group and Taber remembers that choice. It leaves the tab where you put it, including after a restart. Tabs you put together stay linked, so a later similar tab can join that group.
 
-The popup lists the current window's tabs by group. From there you can search, focus or close a tab, turn auto-grouping on or off, group now, ungroup everything, and open settings.
+Settings can list sites that should stay out of grouping. Tabs on those hosts stay ungrouped. The list starts empty.
 
-Taber also replaces the new tab page with search, most visited sites, open groups from every window, minimized groups, and recently closed tabs.
+The popup lists the current window's tabs by group. From there you can search, focus or close a tab, drag a tab or a group to move it, rename a group, turn auto-grouping on or off, group now, ungroup Taber's groups, and open settings. **Ungroup all** removes the groups Taber made and leaves groups you made.
+
+Keyboard shortcuts can pause or resume auto-grouping, and run **Group tabs now**. Taber ships with no default keys. Bind them on Chrome's `chrome://extensions/shortcuts` page, or on Firefox's Manage Extension Shortcuts page.
+
+Taber also replaces the new tab page with search, most visited sites, open groups from every window, minimized groups, and recently closed tabs. You can move tabs and groups, and rename a group, from that page too.
 
 ## How grouping works
 
@@ -66,7 +70,7 @@ Tickets that nothing links to a repo are only compared by title, site and switch
 
 Title vectors come from MiniLM L6 (`Xenova/all-MiniLM-L6-v2`), which runs in a hidden extension page on your device (Chrome `offscreen`, Firefox background iframe). The model reads **English titles**. Taber keeps one vector per title and hostname for the browser session, and drops a vector when no open tab still uses it. If the model cannot load, grouping falls back to keyword overlap.
 
-Default match threshold is **0.325**. Higher values keep groups smaller and stricter. Settings let you pick a threshold from 0.3 to 0.6, and a check interval from 30 to 300 seconds. Defaults: auto-grouping on, interval 60 seconds.
+Default match threshold is **0.325**. Higher values keep groups smaller and stricter. Settings let you pick a threshold from 0.3 to 0.6, a check interval from 30 to 300 seconds, and a list of sites to leave out of grouping. Defaults: auto-grouping on, interval 60 seconds, no skipped sites.
 
 A group with tabs from several sites is named after their project if they show one. Other groups use title keywords shared by every tab in the group (up to three words). If those tabs only share a site name, the group is named after its project or else the site.
 
@@ -137,11 +141,11 @@ That writes `release-assets/taber-chrome-<version>.zip` and `release-assets/tabe
 
 ## Chrome Web Store releases
 
-Pushing a stable tag `vX.Y.Z` still builds the packages and attaches them to the GitHub release. After that, the Release workflow uploads the Chrome zip to the existing [Chrome Web Store item](https://chromewebstore.google.com/detail/taber/pcchmnanagcpncilcncnpphcpljiojii) and submits it for review. Google publishes the update after review passes. Prerelease tags such as `v1.0.2-beta.1` stay on GitHub only.
+Pushing a stable tag `vX.Y.Z` still builds the packages and attaches them to the GitHub release. After that, the Release workflow uploads the Chrome zip to the existing [Chrome Web Store item](https://chromewebstore.google.com/detail/taber/pcchmnanagcpncilcncnpphcpljiojii) and submits it for review. Google publishes the update after review passes. A stable tag `vX.Y.Z` publishes to the Chrome Web Store. Prerelease tags such as `v1.0.3-beta.1` stay on GitHub only.
 
 The store job signs in with Workload Identity Federation. It does not use a stored service-account key. These repository variables must already be set: `CWS_PUBLISHER_ID`, `CWS_EXTENSION_ID`, `CWS_WIF_PROVIDER`, and `CWS_SERVICE_ACCOUNT`. If any is missing, the job skips with a message and the GitHub release still succeeds. The job reads the store status first and stops if the package version is not higher than the published version, or if a review is already pending.
 
-The Chrome Web Store currently serves **1.0.1**. The next store version must be above 1.0.1.
+The Chrome Web Store currently serves **1.0.2**. The next store version must be above 1.0.2.
 
 The manual **Chrome Web Store status** workflow reads the listing without uploading.
 
@@ -156,6 +160,8 @@ npm run format
 ```
 
 End-to-end tests need a display and Playwright's Chromium and Firefox builds. See `package.json` for `test:e2e`, `test:e2e:chrome`, `test:e2e:firefox`, and `test:all`.
+
+CI runs those Chrome and Firefox browser tests on every pull request and on `main`. The Release workflow runs the same suites before it packages a tagged build, so a tag cannot package or publish if Chrome or Firefox e2e fails.
 
 `npm run bench` measures the speed and quality of the grouping. [bench/README.md](bench/README.md) explains how to compare a change with `main` and tune parameters.
 
