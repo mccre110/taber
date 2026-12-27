@@ -30,8 +30,8 @@ export const UngroupAllDialog: React.FC<UngroupAllDialogProps> = ({
         <AlertDialogHeader>
           <AlertDialogTitle>Ungroup all tabs?</AlertDialogTitle>
           <AlertDialogDescription>
-            This removes the tab groups in every window, including ones you
-            made. Your tabs stay open.
+            This removes the tab groups Taber made in every window. Groups you
+            made stay as they are. Your tabs stay open.
             {willRegroup &&
               ' Auto-grouping is on, so Taber will group them again at its next check.'}
           </AlertDialogDescription>

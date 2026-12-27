@@ -168,6 +168,66 @@ test.describe('User Controls E2E', () => {
     }
   });
 
+  test('should leave a group the user made', async ({ page }) => {
+    await sendMessageToExtension(page, { action: 'pause' });
+
+    const userTabIds: number[] = [];
+    for (const path of ['lesson', 'bow']) {
+      userTabIds.push(
+        await createTab(page, `https://example.com/user/${path}`, false)
+      );
+      await wait(100);
+    }
+    const userGroupId = await page.evaluate(async (ids: number[]) => {
+      const groupId = await chrome.tabs.group({
+        tabIds: ids as [number, ...number[]],
+        createProperties: {
+          windowId: (await chrome.tabs.get(ids[0])).windowId,
+        },
+      });
+      await chrome.tabGroups.update(groupId, {
+        title: 'MY GROUP',
+        color: 'red',
+      });
+      return groupId;
+    }, userTabIds);
+
+    const taberTabIds: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      taberTabIds.push(
+        await createTab(page, `https://example.com/page${i}`, false)
+      );
+      await wait(100);
+    }
+
+    await sendMessageToExtension(page, { action: 'regroup' });
+    await wait(1000);
+
+    const groupsBefore = await getTabGroups(page);
+    expect(groupsBefore.length).toBeGreaterThan(1);
+
+    const response = await sendMessageToExtension(page, {
+      action: 'ungroupAll',
+    });
+    expect(response).toEqual({ success: true });
+    await wait(500);
+
+    const groupsAfter = await getTabGroups(page);
+    expect(groupsAfter.map((group) => group.id)).toEqual([userGroupId]);
+    expect(groupsAfter[0].title).toBe('MY GROUP');
+
+    const remaining = await page.evaluate(async (ids: number[]) => {
+      return Promise.all(
+        ids.map(async (id) => (await chrome.tabs.get(id)).groupId)
+      );
+    }, userTabIds);
+    expect(remaining).toEqual([userGroupId, userGroupId]);
+
+    for (const tabId of [...userTabIds, ...taberTabIds]) {
+      await removeTab(page, tabId);
+    }
+  });
+
   test('should resume and group after unpause', async ({ page }) => {
     // Pause
     await sendMessageToExtension(page, { action: 'pause' });

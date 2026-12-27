@@ -103,6 +103,9 @@ describe('ControlPanel', () => {
     fireEvent.click(ungroupButton());
     const dialog = await screen.findByRole('alertdialog');
     expect(ungroupAll).not.toHaveBeenCalled();
+    expect(dialog).toHaveTextContent('tab groups Taber made');
+    expect(dialog).toHaveTextContent('Groups you made stay as they are');
+    expect(dialog).not.toHaveTextContent('including ones you made');
     expect(dialog).toHaveTextContent('will group them again');
 
     fireEvent.click(ungroupButton());
@@ -115,6 +118,7 @@ describe('ControlPanel', () => {
 
     fireEvent.click(ungroupButton());
     const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Groups you made stay as they are');
     expect(dialog).not.toHaveTextContent('will group them again');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 

@@ -825,16 +825,19 @@ async function cleanupStaleMappings(): Promise<void> {
 }
 
 /**
- * Ungroups tabs in groups this extension created, or every group when asked.
- * Does not record the result as a user removal.
+ * Ungroups tabs in groups this extension created.
+ * Leaves groups Taber did not create. Does not record the result as a user
+ * removal.
  */
 export async function ungroupAll(): Promise<void> {
+  const managed = getManagedGroupIds();
   const tabs = await chrome.tabs.query({});
   const groupedTabIds = tabs
     .filter(
       (tab) =>
         tab.groupId !== undefined &&
         tab.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE &&
+        managed.has(tab.groupId) &&
         tab.id !== undefined
     )
     .map((tab) => tab.id!);
@@ -846,7 +849,7 @@ export async function ungroupAll(): Promise<void> {
   log(
     'groups',
     () =>
-      `Ungroup all: took ${plural(groupedTabIds.length, 'tab')} out of groups`
+      `Ungroup all: took ${plural(groupedTabIds.length, 'tab')} out of Taber's groups`
   );
 
   groupMapping.clear();
