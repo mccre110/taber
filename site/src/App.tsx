@@ -1,5 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { Hand, Lock, Pause, SlidersHorizontal } from "lucide-react"
+import {
+  Ban,
+  Hand,
+  Keyboard,
+  Lock,
+  Move,
+  Pause,
+  Pencil,
+  SlidersHorizontal,
+} from "lucide-react"
 import { DemoVideo, Screenshot } from "@/components/media"
 import { TabDemo } from "@/components/tab-demo"
 import { Button } from "@/components/ui/button"
@@ -45,12 +54,32 @@ const CONTROLS = [
   {
     icon: Hand,
     title: "Your moves win",
-    text: "Drag a tab into or out of a group and automatic grouping leaves it where you put it.",
+    text: "Drag a tab into or out of a group and Taber remembers that choice, including after a restart. Tabs you put together stay linked.",
+  },
+  {
+    icon: Move,
+    title: "Move tabs from Taber",
+    text: "Drag a tab or a group in the popup or on the new tab page to move it.",
+  },
+  {
+    icon: Pencil,
+    title: "Rename a group",
+    text: "Give a group your own name from the popup or the new tab page. Taber keeps that name.",
   },
   {
     icon: Pause,
     title: "Pause any time",
-    text: "Stop automatic grouping, regroup on demand, or ungroup everything from the popup.",
+    text: "Stop automatic grouping, regroup on demand, or ungroup Taber's groups from the popup. Ungroup all leaves groups you made.",
+  },
+  {
+    icon: Keyboard,
+    title: "Keyboard shortcuts",
+    text: "Bind keys to pause auto-grouping or run Group tabs now. Taber ships with no default shortcuts.",
+  },
+  {
+    icon: Ban,
+    title: "Skip sites",
+    text: "List sites that should stay out of grouping. Tabs on those hosts stay ungrouped.",
   },
   {
     icon: SlidersHorizontal,
