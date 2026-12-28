@@ -20,7 +20,7 @@ test.describe('Automatic Grouping E2E', () => {
   test('should create tab groups for related tabs after clustering', async ({
     page,
   }) => {
-    // Create related GitHub tabs
+    // Create tabs of one GitHub repo
     const tab1 = await createTab(
       page,
       'https://github.com/microsoft/vscode',
@@ -29,13 +29,13 @@ test.describe('Automatic Grouping E2E', () => {
     await wait(100);
     const tab2 = await createTab(
       page,
-      'https://github.com/microsoft/TypeScript',
+      'https://github.com/microsoft/vscode/issues',
       false
     );
     await wait(100);
     const tab3 = await createTab(
       page,
-      'https://github.com/microsoft/playwright',
+      'https://github.com/microsoft/vscode/pulls',
       false
     );
     await wait(100);
@@ -109,7 +109,7 @@ test.describe('Automatic Grouping E2E', () => {
     await wait(100);
     const githubTab2 = await createTab(
       page,
-      'https://github.com/microsoft/TypeScript',
+      'https://github.com/microsoft/vscode/issues',
       false
     );
     await wait(100);

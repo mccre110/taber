@@ -123,12 +123,11 @@ describe('calculateDomainScore', () => {
     expect(score).toBeGreaterThan(0.9);
   });
 
-  it('should return 0.7+ for same domain with different base paths', () => {
+  it('should score one site with different base paths below a shared path', () => {
     const tab1 = createTab(1, 'https://github.com/user1/repo1', 'Tab 1', 0, []);
     const tab2 = createTab(2, 'https://github.com/user2/repo2', 'Tab 2', 0, []);
     const score = calculateDomainScore(tab1, tab2);
-    expect(score).toBeGreaterThanOrEqual(0.7);
-    expect(score).toBeLessThan(1.0);
+    expect(score).toBeCloseTo(0.45);
   });
 
   it('should return 0.5 for related subdomains', () => {
@@ -308,8 +307,8 @@ describe('calculateSimilarity', () => {
     );
     const result = calculateSimilarity(tab1, tab2, createHistory());
 
-    // Domain 0.7 * 0.25 + temporal 1.0 * 0.30 = 0.475, even with title 0.
-    expect(result.breakdown.domain).toBeGreaterThanOrEqual(0.7);
+    // Domain 0.45 * 0.25 + temporal 1.0 * 0.30 = 0.4125, even with title 0.
+    expect(result.breakdown.domain).toBeCloseTo(0.45);
     expect(result.breakdown.title).toBe(0);
     expect(result.score).toBeGreaterThanOrEqual(0.4);
   });

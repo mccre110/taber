@@ -10,7 +10,8 @@ import {
   TabSimilarityStore,
 } from './similarity';
 import { WeightedGraph } from './utils/graph';
-import { siteNameFromUrl } from './utils/keywords';
+import type { TabProject, TabProjects } from './projects';
+import { parseUrl, siteNameFromUrl } from './utils/keywords';
 
 /**
  * Configuration for clustering
@@ -114,60 +115,82 @@ export function buildGlobalKeywordCount(
   return globalTabCount;
 }
 
+/** The project that at least half of these tabs belong to. */
+function mainProject(
+  tabs: TabMetadata[],
+  projects: TabProjects | undefined
+): TabProject | undefined {
+  const counts = new Map<string, { project: TabProject; count: number }>();
+  for (const tab of tabs) {
+    const project = projects?.get(tab.id);
+    if (!project) continue;
+    const entry = counts.get(project.id) ?? { project, count: 0 };
+    entry.count += 1;
+    counts.set(project.id, entry);
+  }
+  const [first, second] = [...counts.values()].sort(
+    (a, b) => b.count - a.count
+  );
+  if (!first || first.count === second?.count) return undefined;
+  return first.count * 2 >= tabs.length ? first.project : undefined;
+}
+
+const spansSites = (tabs: TabMetadata[]) =>
+  tabs.length > 1 &&
+  new Set(tabs.map((tab) => parseUrl(tab.url).hostKey)).size > 1;
+
 /**
- * Generates a cluster name from keywords shared by every tab in the cluster,
- * preferring words that are rare outside the cluster. Mixed same-host tabs
- * fall back to the site name instead of a mashup of unrelated titles.
+ * Generates a cluster name. Tabs of several sites are named after their project
+ * if they show one. Otherwise the name comes from keywords shared by every tab,
+ * preferring words that are rare outside the cluster. Failing that, tabs of
+ * several sites get the words most of them share, and mixed tabs of one site
+ * get the site name instead of a mashup of unrelated titles.
  */
 export function generateClusterName(
   tabIds: number[],
   tabMap: Map<number, TabMetadata>,
   allTabs?: TabMetadata[],
-  globalKeywordCount?: Map<string, number>
+  globalKeywordCount?: Map<string, number>,
+  projects?: TabProjects
 ): string {
-  const keywordTabCount = new Map<string, number>();
+  const tabs = tabIds.flatMap((id) => tabMap.get(id) ?? []);
+  if (tabs.length === 0) return 'Untitled Group';
+
+  const project = mainProject(tabs, projects);
+  if (project && spansSites(tabs)) return project.name;
+
+  const keywordTabCount = buildGlobalKeywordCount(tabs);
   const globalTabCount =
     globalKeywordCount ??
     buildGlobalKeywordCount(allTabs ?? Array.from(tabMap.values()));
+  const rarity = (keyword: string) => 1 / (globalTabCount.get(keyword) || 1);
+  const isSiteName = (keyword: string) => SITE_NAME_KEYWORDS.has(keyword);
+  const sharedBy = (requiredTabs: number) =>
+    Array.from(keywordTabCount.entries())
+      .filter(([, count]) => count >= requiredTabs)
+      .sort(
+        (a, b) =>
+          (requiredTabs < tabs.length ? b[1] - a[1] : 0) ||
+          rarity(b[0]) - rarity(a[0]) ||
+          a[0].localeCompare(b[0])
+      )
+      .map(([keyword]) => keyword);
+  const nameFrom = (keywords: string[]) =>
+    keywords.slice(0, 3).map(capitalize).join(' ');
 
-  let namedTabs = 0;
-  for (const tabId of tabIds) {
-    const tab = tabMap.get(tabId);
-    if (!tab) continue;
-    namedTabs += 1;
-    const seen = new Set(tab.keywords);
-    for (const keyword of seen) {
-      keywordTabCount.set(keyword, (keywordTabCount.get(keyword) || 0) + 1);
-    }
+  const ranked = sharedBy(tabs.length);
+  const distinctive = ranked.filter((keyword) => !isSiteName(keyword));
+  if (distinctive.length > 0) return nameFrom(distinctive);
+  if (project) return project.name;
+  if (ranked.length > 0) return nameFrom(ranked);
+
+  if (spansSites(tabs)) {
+    const common = sharedBy(Math.max(2, Math.ceil(tabs.length / 2))).filter(
+      (keyword) => !isSiteName(keyword)
+    );
+    if (common.length > 0) return nameFrom(common.slice(0, 1));
   }
-
-  const requiredTabs = Math.max(1, namedTabs);
-  const ranked = Array.from(keywordTabCount.entries())
-    .filter(([, count]) => count >= requiredTabs)
-    .sort((a, b) => {
-      const rarityA = 1 / (globalTabCount.get(a[0]) || 1);
-      const rarityB = 1 / (globalTabCount.get(b[0]) || 1);
-      if (rarityB !== rarityA) return rarityB - rarityA;
-      return a[0].localeCompare(b[0]);
-    })
-    .map(([keyword]) => keyword);
-
-  const distinctive = ranked.filter(
-    (keyword) => !SITE_NAME_KEYWORDS.has(keyword)
-  );
-  const topKeywords = (distinctive.length > 0 ? distinctive : ranked).slice(
-    0,
-    3
-  );
-  if (topKeywords.length > 0) {
-    return topKeywords.map(capitalize).join(' ');
-  }
-
-  const firstTab = tabIds.map((id) => tabMap.get(id)).find(Boolean);
-  if (firstTab) {
-    return siteNameFromUrl(firstTab.url);
-  }
-  return 'Untitled Group';
+  return siteNameFromUrl(tabs[0].url);
 }
 
 function namesDiffer(a: string, b: string): boolean {
@@ -344,7 +367,7 @@ export function clusterTabs(
   config: Partial<ClusteringConfig> = {}
 ): Cluster[] {
   const cfg = { ...DEFAULT_CONFIG, ...config };
-  const { components, tabMap } = componentsForTabs(tabs, history, cfg);
+  const { components, tabMap, matrix } = componentsForTabs(tabs, history, cfg);
   const globalKeywordCount = buildGlobalKeywordCount(tabs);
 
   const clusters: Cluster[] = [];
@@ -356,7 +379,8 @@ export function clusterTabs(
       component,
       tabMap,
       tabs,
-      globalKeywordCount
+      globalKeywordCount,
+      matrix.projects
     );
     const windowId = tabMap.get(component[0])?.windowId;
     const color = component.length >= 2 ? pickLeastUsedColor(used) : 'grey';
@@ -390,7 +414,7 @@ export function updateClusters(
   config: Partial<ClusteringConfig> = {}
 ): Cluster[] {
   const cfg = { ...DEFAULT_CONFIG, ...config };
-  const { components, tabMap } = componentsForTabs(tabs, history, cfg);
+  const { components, tabMap, matrix } = componentsForTabs(tabs, history, cfg);
   const globalKeywordCount = buildGlobalKeywordCount(tabs);
 
   const pairs: Array<{
@@ -469,7 +493,8 @@ export function updateClusters(
         component,
         tabMap,
         tabs,
-        globalKeywordCount
+        globalKeywordCount,
+        matrix.projects
       );
       const shouldRename =
         !cluster.userNamed && namesDiffer(cluster.name, generated);
@@ -498,7 +523,8 @@ export function updateClusters(
       component,
       tabMap,
       tabs,
-      globalKeywordCount
+      globalKeywordCount,
+      matrix.projects
     );
     const color = component.length >= 2 ? pickLeastUsedColor(used) : 'grey';
     if (component.length >= 2) {

@@ -51,6 +51,8 @@ export interface SimilarityScore {
     domain: number;
     title: number;
     switch: number;
+    /** Left out when the tabs do not both show a project. */
+    project?: number;
   };
 }
 

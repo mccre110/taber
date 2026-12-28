@@ -21,6 +21,7 @@ export const MINILM_SIMILARITY_CONFIG = {
   domainWeight: 0.2,
   titleWeight: 0.7,
   switchWeight: 0.1,
+  projectWeight: 0.5,
 };
 
 export type TitleEmbeddings = Map<number, Float32Array>;

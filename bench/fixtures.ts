@@ -425,6 +425,7 @@ export function loadFixtures(directory: string): Fixtures {
       bank,
       scenarios: [
         ...parseSessions(read(`sessions-${split}.txt`)),
+        ...parseSessions(read(`projects-${split}.txt`)),
         ...generated,
       ],
     };

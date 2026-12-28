@@ -206,10 +206,9 @@ test.describe('Similarity Engine E2E', () => {
     await removeTab(page, tab3);
   });
 
-  test('should extract keywords from tab titles correctly', async ({
+  test('should score tabs of one repo above tabs of two repos', async ({
     page,
   }) => {
-    // Create tabs with specific titles
     const tab1 = await createTab(
       page,
       'https://github.com/facebook/react',
@@ -217,6 +216,12 @@ test.describe('Similarity Engine E2E', () => {
     );
     await wait(500);
     const tab2 = await createTab(
+      page,
+      'https://github.com/facebook/react/issues',
+      false
+    );
+    await wait(500);
+    const tab3 = await createTab(
       page,
       'https://github.com/vercel/next.js',
       false
@@ -227,21 +232,24 @@ test.describe('Similarity Engine E2E', () => {
     await sendMessageToExtension(page, { action: 'recalculateSimilarities' });
     await wait(1000);
 
-    // Both should have "github" keyword, leading to some similarity
     const result = await sendMessageToExtension(page, {
       action: 'getSimilarityScores',
     });
     const scores = result.scores || [];
 
-    expect(scores).toBeDefined();
-    expect(scores.length).toBeGreaterThan(0);
-
-    // Verify at least one pair has reasonable similarity
-    const reasonableSimilarities = scores.filter((s: any) => s.score > 0.3);
-    expect(reasonableSimilarities.length).toBeGreaterThan(0);
+    const scoreOf = (a: number, b: number) =>
+      scores.find(
+        (s: any) =>
+          [s.tab1Id, s.tab2Id].includes(a) && [s.tab1Id, s.tab2Id].includes(b)
+      )?.score;
+    const matchThreshold = 0.325;
+    expect(scoreOf(tab1, tab2)).toBeGreaterThan(matchThreshold);
+    expect(scoreOf(tab1, tab3)).toBeLessThan(matchThreshold);
+    expect(scoreOf(tab2, tab3)).toBeLessThan(matchThreshold);
 
     // Clean up
     await removeTab(page, tab1);
     await removeTab(page, tab2);
+    await removeTab(page, tab3);
   });
 });

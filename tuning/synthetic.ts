@@ -134,24 +134,24 @@ const TIGHT: Behavior = { ...HAPPY, movedIn: 0.9 };
 export const CASES: Record<string, SyntheticCase> = {
   'too-loose': {
     about:
-      'The threshold is too loose at 0.3, and people move tabs out. 0.325 wins on the tuning sets but not on the held-out sets.',
+      'The threshold is too loose at 0.3, and people move tabs out. 0.325 wins on the tuning sets and on the held-out sets.',
     pretend: { settings: { threshold: 0.3 } },
-    expected: 'not-confirmed',
+    expected: 'change',
     build: () =>
       totalsFrom('too-loose', [{ weeks: 8, people: 240, behavior: LOOSE }]),
   },
   'too-tight': {
     about:
-      'The threshold is too tight at 0.45, and people move tabs in. 0.4 wins on the tuning sets but puts more held-out tabs in wrong groups.',
-    pretend: { settings: { threshold: 0.45 } },
+      'The threshold is too tight at 0.4, and people move tabs in. 0.35 wins on the tuning sets but puts more held-out tabs in wrong groups.',
+    pretend: { settings: { threshold: 0.4 } },
     expected: 'not-confirmed',
     build: () =>
       totalsFrom('too-tight', [{ weeks: 8, people: 240, behavior: TIGHT }]),
   },
   'too-tight-wrong-tabs': {
     about:
-      'The threshold is too tight at 0.4, but every lower one puts more tabs in wrong groups.',
-    pretend: { settings: { threshold: 0.4 } },
+      'The threshold is too tight at 0.45, but every lower one puts more tabs in wrong groups.',
+    pretend: { settings: { threshold: 0.45 } },
     expected: 'not-better',
     build: () =>
       totalsFrom('too-tight', [{ weeks: 8, people: 240, behavior: TIGHT }]),
@@ -175,7 +175,7 @@ export const CASES: Record<string, SyntheticCase> = {
     about:
       'Version 2 lowered the threshold to 0.3, and corrections became more common. The report should point to a rollback.',
     pretend: { version: 2, settings: { threshold: 0.3 } },
-    expected: 'not-confirmed',
+    expected: 'change',
     build: () =>
       totalsFrom('worse-release', [
         { tuning: 1, weeks: 6, people: 240, behavior: HAPPY },

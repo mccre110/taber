@@ -121,19 +121,19 @@ Weekly totals can hold counts below 50. Do not commit, upload or print them. Rep
 
 ## Synthetic cases
 
-| Case                   | Problem                                       | Result                                                                 |
-| ---------------------- | --------------------------------------------- | ---------------------------------------------------------------------- |
-| `too-loose`            | Threshold too loose at 0.3                    | Tries higher ones. 0.325 wins on tuning, fails on held-out             |
-| `too-tight`            | Threshold too tight at 0.45                   | Tries lower ones. 0.4 wins on tuning, fails on held-out                |
-| `too-tight-wrong-tabs` | Threshold too tight at 0.4                    | Tries lower ones. Each puts more tabs in wrong groups                  |
-| `site-weight-too-high` | Site weight far too high at 0.4               | **Passes:** site weight 0.35, switch weight 0.15                       |
-| `wrong-groups`         | The same corrections, with the real settings  | Tries six weight changes. None is clearly better                       |
-| `worse-release`        | Version 2 has more corrections than version 1 | Reports it as more common. No candidate passes, so consider a rollback |
-| `noise`                | A few corrections without a pattern           | No candidates                                                          |
-| `too-few-reports`      | A strong pattern in fewer than 50 reports     | Shows no numbers, no candidates                                        |
-| `poisoned-weeks`       | Three weeks flooded with fake reports         | Leaves those weeks out, no candidates                                  |
-| `poisoned-slowly`      | Fake reports every week, too few to stand out | Is fooled into trying 0.3, and the benchmarks refuse it                |
-| `edited-counters`      | One counter raised by hand                    | Refuses the file                                                       |
+| Case                   | Problem                                       | Result                                                                    |
+| ---------------------- | --------------------------------------------- | ------------------------------------------------------------------------- |
+| `too-loose`            | Threshold too loose at 0.3                    | **Passes:** threshold 0.325                                               |
+| `too-tight`            | Threshold too tight at 0.4                    | Tries lower ones. 0.35 wins on tuning, fails on held-out                  |
+| `too-tight-wrong-tabs` | Threshold too tight at 0.45                   | Tries lower ones. Each puts more tabs in wrong groups                     |
+| `site-weight-too-high` | Site weight far too high at 0.4               | **Passes:** site weight 0.35, switch weight 0.15                          |
+| `wrong-groups`         | The same corrections, with the real settings  | Tries six weight changes. None is clearly better                          |
+| `worse-release`        | Version 2 has more corrections than version 1 | Reports it as more common, so consider a rollback. Threshold 0.325 passes |
+| `noise`                | A few corrections without a pattern           | No candidates                                                             |
+| `too-few-reports`      | A strong pattern in fewer than 50 reports     | Shows no numbers, no candidates                                           |
+| `poisoned-weeks`       | Three weeks flooded with fake reports         | Leaves those weeks out, no candidates                                     |
+| `poisoned-slowly`      | Fake reports every week, too few to stand out | Is fooled into trying 0.3, and the benchmarks refuse it                   |
+| `edited-counters`      | One counter raised by hand                    | Refuses the file                                                          |
 
 Cases with a problem that Taber does not have pretend that a setting has another value. The report says so.
 
