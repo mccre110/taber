@@ -43,11 +43,11 @@ Drag a tab into or out of a group and Taber remembers that choice. It leaves the
 
 Settings can list sites that should stay out of grouping. Tabs on those hosts stay ungrouped. The list starts empty.
 
-The popup lists the current window's tabs by group. From there you can search, focus or close a tab, drag a tab or a group to move it, rename a group, turn auto-grouping on or off, group now, ungroup Taber's groups, and open settings. **Ungroup all** removes the groups Taber made and leaves groups you made.
+The popup lists the current window's tabs by group. From there you can search, focus or close a tab, drag a tab or a group to move it, rename a group, change a group's color, turn auto-grouping on or off, group now, ungroup Taber's groups, and open settings. Hover a tab to show a six-dot handle. The tab you are dragging fades until you drop it. Rename a group with the pencil, or double-click its title. Click the color dot to pick one of Chrome's tab-group colors; Taber keeps that color. Settings shows the installed version. **Ungroup all** removes the groups Taber made and leaves groups you made.
 
 Keyboard shortcuts can pause or resume auto-grouping, and run **Group tabs now**. Taber ships with no default keys. Bind them on Chrome's `chrome://extensions/shortcuts` page, or on Firefox's Manage Extension Shortcuts page.
 
-Taber also replaces the new tab page with search, most visited sites, open groups from every window, minimized groups, and recently closed tabs. You can move tabs and groups, and rename a group, from that page too.
+Taber also replaces the new tab page with search, most visited sites, open groups from every window, minimized groups, and recently closed tabs. You can move tabs and groups, rename a group, and change a group's color from that page too. The same hover handles, faded drag, and double-click rename work there. Settings on that page also shows the installed version.
 
 ## How grouping works
 
@@ -145,7 +145,7 @@ Pushing a stable tag `vX.Y.Z` still builds the packages and attaches them to the
 
 The store job signs in with Workload Identity Federation. It does not use a stored service-account key. These repository variables must already be set: `CWS_PUBLISHER_ID`, `CWS_EXTENSION_ID`, `CWS_WIF_PROVIDER`, and `CWS_SERVICE_ACCOUNT`. If any is missing, the job skips with a message and the GitHub release still succeeds. The job reads the store status first and stops if the package version is not higher than the published version, or if a review is already pending.
 
-The Chrome Web Store currently serves **1.0.2**. The next store version must be above 1.0.2.
+The Chrome Web Store currently serves **1.0.3**. The next store version must be above 1.0.3.
 
 The manual **Chrome Web Store status** workflow reads the listing without uploading.
 
