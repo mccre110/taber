@@ -9,6 +9,7 @@ Your tabs, grouped by task.
 Taber is a Manifest V3 extension for Chrome and Firefox. It watches open tabs, scores which ones belong together, and files them into named tab groups while you work. Grouping runs on your machine: MiniLM title scoring for English titles, plus site and switching. No account, no Taber server.
 
 [![Chrome Web Store](https://img.shields.io/badge/chrome%20web%20store-available-brightgreen)](https://chromewebstore.google.com/detail/taber/pcchmnanagcpncilcncnpphcpljiojii)
+[![Firefox Add-ons](https://img.shields.io/badge/firefox%20add--ons-available-orange)](https://addons.mozilla.org/en-US/firefox/addon/taber-tabs/)
 [![CI](https://github.com/mccre110/taber/actions/workflows/ci.yml/badge.svg)](https://github.com/mccre110/taber/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/mccre110/taber)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/mccre110/taber?include_prereleases)](https://github.com/mccre110/taber/releases)
@@ -84,7 +85,11 @@ Add Taber from the **[Chrome Web Store](https://chromewebstore.google.com/detail
 
 ### Firefox
 
-The Firefox package is unsigned. Load it as a temporary add-on:
+Add Taber from **[Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/taber-tabs/)**, then pin it from the extensions menu.
+
+The listing currently serves **1.0.1**. GitHub releases can be newer.
+
+To load a GitHub package, use the unsigned xpi as a temporary add-on:
 
 1. Download `taber-firefox-<version>.xpi` from the newest [GitHub release](https://github.com/mccre110/taber/releases).
 2. Open `about:debugging#/runtime/this-firefox`.

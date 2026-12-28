@@ -24,6 +24,7 @@ import {
   CHROME_STORE_URL,
   DEMO_VIDEO,
   FALLBACK_RELEASE,
+  FIREFOX_ADDONS_URL,
   REPO_URL,
   SCREENSHOTS,
   type ReleasePackages,
@@ -149,6 +150,22 @@ function AddToChromeButton({ size }: { size?: "lg" }) {
   )
 }
 
+function AddToFirefoxButton({
+  size,
+  variant = "outline",
+  className,
+}: {
+  size?: "lg"
+  variant?: "default" | "outline"
+  className?: string
+}) {
+  return (
+    <Button asChild size={size} variant={variant} className={className}>
+      <a href={FIREFOX_ADDONS_URL}>Add to Firefox</a>
+    </Button>
+  )
+}
+
 function Header() {
   return (
     <header className="sticky top-0 z-10 border-b bg-background">
@@ -168,6 +185,7 @@ function Header() {
             <a href={REPO_URL}>GitHub</a>
           </Button>
           <AddToChromeButton />
+          <AddToFirefoxButton className="max-sm:hidden" />
         </nav>
       </div>
     </header>
@@ -224,14 +242,22 @@ export function App() {
               Taber groups open tabs into named tasks using titles, sites, and
               how you switch between them.
             </p>
-            <div className="mt-8 flex justify-center gap-3">
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
               <AddToChromeButton size="lg" />
+              <AddToFirefoxButton size="lg" />
               <Button asChild size="lg" variant="outline">
                 <a href="#video">Watch the demo</a>
               </Button>
             </div>
             <p className="mt-4 text-sm text-muted-foreground">
               Using Firefox?{" "}
+              <a
+                href={FIREFOX_ADDONS_URL}
+                className="text-foreground underline underline-offset-4"
+              >
+                Add Taber from Firefox Add-ons
+              </a>
+              .{" "}
               <a
                 href="#install"
                 className="text-foreground underline underline-offset-4"
@@ -282,7 +308,7 @@ export function App() {
         <Section
           id="install"
           title="Install"
-          intro="Add Taber to Chrome from the Chrome Web Store. For Firefox, download the package from GitHub and load it."
+          intro="Add Taber from the Chrome Web Store or Firefox Add-ons. GitHub packages are for trying a newer build."
         >
           <div className="grid gap-10 md:grid-cols-2">
             <div className="min-w-0">
@@ -335,6 +361,22 @@ export function App() {
             </div>
             <div className="min-w-0">
               <h3 className="mb-4 font-medium">Firefox</h3>
+              <AddToFirefoxButton variant="default" />
+              <ol className="mt-6 grid list-decimal gap-3 pl-5 text-muted-foreground marker:text-foreground">
+                <li>
+                  On the listing, choose Add to Firefox, then Add.
+                </li>
+                <li>
+                  Pin Taber from the extensions menu to reach its popup.
+                </li>
+              </ol>
+              <h4 className="mt-10 font-medium">
+                Try the {release.tag} {releaseKind}
+              </h4>
+              <p className="mt-2 mb-4 text-muted-foreground">
+                GitHub packages can be newer than the Firefox Add-ons listing.
+                This xpi is unsigned, so Firefox keeps it until you restart.
+              </p>
               <Button asChild variant="outline">
                 <a href={release.firefoxXpiUrl}>Download Firefox xpi</a>
               </Button>
@@ -358,8 +400,7 @@ export function App() {
                   Pin Taber from the extensions menu to reach its popup.
                 </li>
                 <li>
-                  This package is unsigned, so Firefox keeps it until you
-                  restart. Load it again after a restart.
+                  Load it again after a restart.
                 </li>
               </ol>
             </div>
