@@ -5,6 +5,7 @@ import {
   Keyboard,
   Lock,
   Move,
+  Palette,
   Pause,
   Pencil,
   SlidersHorizontal,
@@ -59,12 +60,17 @@ const CONTROLS = [
   {
     icon: Move,
     title: "Move tabs from Taber",
-    text: "Drag a tab or a group in the popup or on the new tab page to move it.",
+    text: "Drag a tab or a group in the popup or on the new tab page to move it. Hover a tab to show a six-dot handle. The tab you are dragging fades until you drop it.",
   },
   {
     icon: Pencil,
     title: "Rename a group",
-    text: "Give a group your own name from the popup or the new tab page. Taber keeps that name.",
+    text: "Give a group your own name from the popup or the new tab page, with the pencil or by double-clicking the title. Taber keeps that name.",
+  },
+  {
+    icon: Palette,
+    title: "Recolor a group",
+    text: "Click the color dot on a group in the popup or on the new tab page and pick a Chrome tab-group color. Taber keeps that color.",
   },
   {
     icon: Pause,
@@ -84,7 +90,7 @@ const CONTROLS = [
   {
     icon: SlidersHorizontal,
     title: "Tune it",
-    text: "Choose how alike tabs must be, and check every 30 seconds to 5 minutes.",
+    text: "Choose how alike tabs must be, and check every 30 seconds to 5 minutes. Settings also shows the installed version.",
   },
   {
     icon: Lock,
