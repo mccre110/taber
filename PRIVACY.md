@@ -29,7 +29,7 @@ A search from the new tab page is handled by the browser's default search engine
 All stored data stays in the local browser profile. Taber keeps these kinds of data:
 
 - **Settings**, such as grouping preferences and other choices you make in Taber
-- **Grouping state**, such as the groups Taber is managing, their names, and which tabs belong to them. Group names can contain words taken from tab titles
+- **Grouping state**, such as the groups Taber is managing, their names, and which tabs belong to them. Group names can contain words taken from tab titles and addresses
 - **Saved groups**, including each tab's title and URL, so a group can be reopened
 - **Choices you make about groups**, such as putting tabs together, moving a tab into a group, or taking a tab out. These choices can include the addresses of the tabs involved
 - **Working data for the current browser session**, such as title vectors used to group tabs, and the titles and URLs of groups that are open so Taber can save a group if it is closed
