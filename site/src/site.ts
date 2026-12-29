@@ -3,6 +3,9 @@ export const REPO_URL = "https://github.com/mccre110/taber"
 export const CHROME_STORE_URL =
   "https://chromewebstore.google.com/detail/taber/pcchmnanagcpncilcncnpphcpljiojii"
 
+export const FIREFOX_ADDONS_URL =
+  "https://addons.mozilla.org/en-US/firefox/addon/taber-tabs/"
+
 export const RELEASES_API_URL =
   "https://api.github.com/repos/mccre110/taber/releases?per_page=20"
 
