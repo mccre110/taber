@@ -14,6 +14,8 @@ on:
       - 'scripts/package-release.sh'
       - 'scripts/publish-chrome-store.mjs'
       - 'scripts/publish-chrome-store.test.mjs'
+      - 'scripts/publish-firefox-addons.mjs'
+      - 'scripts/publish-firefox-addons.test.mjs'
       - 'manifest.json'
       - 'package.json'
       - 'package-lock.json'
@@ -262,3 +264,36 @@ jobs:
           CWS_SERVICE_ACCOUNT: ${{ vars.CWS_SERVICE_ACCOUNT }}
           CWS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: node scripts/publish-chrome-store.mjs
+
+  firefox-addons:
+    if: github.event_name != 'pull_request'
+    needs: [package, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency:
+      group: firefox-addons
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: extension-packages
+          path: release-assets
+      - name: Check Firefox Add-ons configuration
+        id: store
+        env:
+          TAG: ${{ needs.package.outputs.tag }}
+          FIREFOX_STORE_JWT: ${{ secrets.FIREFOX_STORE_JWT }}
+        run: node scripts/publish-firefox-addons.mjs --check
+      - name: Upload and submit to Firefox Add-ons
+        if: steps.store.outputs.proceed == 'true'
+        env:
+          TAG: ${{ needs.package.outputs.tag }}
+          FIREFOX_STORE_JWT: ${{ secrets.FIREFOX_STORE_JWT }}
+        run: node scripts/publish-firefox-addons.mjs

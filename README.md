@@ -156,6 +156,12 @@ The manual **Chrome Web Store status** workflow reads the listing without upload
 
 Listing text, screenshots, and Privacy tab answers stay in the Developer Dashboard. The API only ships a new package.
 
+## Firefox Add-ons releases
+
+After the GitHub release, the Release workflow uploads `taber-firefox-<version>.xpi` to the existing [Firefox Add-ons listing](https://addons.mozilla.org/en-US/firefox/addon/taber-tabs/) (`taber-tabs`, GUID `taber@mccre110.github.io`) and submits it for review. A stable tag `vX.Y.Z` publishes to Firefox Add-ons. Prerelease tags stay on GitHub only.
+
+The job signs in with the repository secret `FIREFOX_STORE_JWT`. Mozilla's API needs a JWT issuer and secret, so that one secret must contain both values as JSON `{"issuer":"...","secret":"..."}` or as two lines, issuer then secret. Store the long-lived AMO credentials: request tokens expire within five minutes. If the secret is missing, the job skips with a message and the GitHub release still succeeds. The job attaches a source zip because the Firefox package is bundled.
+
 ### Tests, lint, format
 
 ```bash
